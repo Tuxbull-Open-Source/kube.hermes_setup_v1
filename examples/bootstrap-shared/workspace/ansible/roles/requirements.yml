@@ -1,0 +1,4 @@
+---
+# Install with:
+# ansible-galaxy role install -r /opt/data/workspace/ansible/roles/requirements.yml -p /opt/data/workspace/ansible/roles
+roles: []

@@ -1,0 +1,5 @@
+# Writable project/controller additions, reviewed and installed only with approval.
+# Baseline dependencies are installed from /opt/ansible-bootstrap/requirements.txt.
+# Keep additions compatible with that immutable policy's exact constraints.
+# Example (already in baseline; add only if your project's desired state needs it):
+# requests==2.34.2

@@ -1,0 +1,4 @@
+---
+# Install with:
+# ansible-galaxy collection install -r /opt/data/workspace/ansible/collections/requirements.yml -p /opt/data/workspace/ansible/collections
+collections: []

@@ -1,0 +1,20 @@
+# Controller addons: resolve with Python 3.13.18; never upgrade these core pins.
+ansible==15.1.0
+ansible-core==2.22.1
+requests
+urllib3
+paramiko
+netaddr
+jmespath
+xmltodict
+lxml
+python-dateutil
+pytz
+dnspython
+jsonschema
+passlib
+pyOpenSSL
+six
+psutil
+# Python terminal editor, not pyvmomi or the OS vim package.
+pyvim==3.0.3
