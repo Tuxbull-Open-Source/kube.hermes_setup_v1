@@ -56,13 +56,15 @@ class SkillsApproval(unittest.TestCase):
             source.write_text(json.dumps({k:v for k,v in CONFIG.items() if k != 'installation_id'}))
             args = SimpleNamespace(config=str(root / 'instance.json'), source=str(source), non_interactive=False)
             def answer(prompt):
-                return 'yes' if prompt.startswith(('Require approval', 'Save desired')) else ''
-            with (patch.dict(os.environ, {'HERMES_SETUP_SKILLS_WRITE_APPROVAL':'false'}, clear=True),
+                return 'yes' if prompt.lstrip().startswith(('Require approval', 'Save desired')) else ''
+            with (patch('walkthrough.discover', return_value=[]),
+                  patch.dict(os.environ, {'HERMES_SETUP_SKILLS_WRITE_APPROVAL':'false'}, clear=True),
                   patch('builtins.input', side_effect=answer), contextlib.redirect_stdout(io.StringIO())):
                 app.configure(args)
             self.assertIs(app.load(args.config)['skills_write_approval'], True)
             before = Path(args.config).read_bytes()
-            with (patch.dict(os.environ, {}, clear=True),
+            with (patch('walkthrough.discover', return_value=[]),
+                  patch.dict(os.environ, {}, clear=True),
                   patch('builtins.input', side_effect=lambda p: 'false' if p.startswith('Require approval') else ''),
                   contextlib.redirect_stdout(io.StringIO()), self.assertRaises(app.InputError)):
                 app.configure(args)

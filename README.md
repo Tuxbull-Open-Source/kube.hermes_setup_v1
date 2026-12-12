@@ -2,7 +2,7 @@
 
 A lightweight Kubernetes installer for the official Hermes Agent 1.x image and its integrated Webapp, with persistent storage, an Ingress route, and a choice of native username/password login or external OIDC SSO.
 
-> **v0.1.0 — MS1 reached.** MS1 is accepted based on the recorded k3s checks and operator feedback, including end-user SSO. Backup/recovery coverage belongs to MS2, not an MS1 blocker. See [Changelog](CHANGELOG.md) and [acceptance status](PROJECT_DESCRIPTION.md#ms1-acceptance-status). Existing installations never auto-upgrade.
+> **v0.2.0 — MS2 reached.** Configuration walkthrough, installation output and configuration-aware doctor diagnostics are implemented, tested and operator-accepted. MS1 remains accepted. Maintenance is planned for MS3; general profiles/seeding for MS4. See [Changelog](CHANGELOG.md) and [MS2 acceptance](PROJECT_DESCRIPTION.md#ms2-acceptance-status). Existing installations never auto-upgrade.
 
 ## Prerequisites
 
@@ -40,18 +40,25 @@ Ingress proxy IPs/CIDRs for Secure cookies. Settings are retained in
 
 For automation use `./configure.sh --non-interactive --from FILE`. Both modes resolve
 supported ENV over partial JSON over saved settings over safe defaults; missing
-required target/auth facts fail without saving. Configure never contacts the cluster.
+required target/auth facts fail without saving. **Noninteractive configuration is offline.**
+The interactive walkthrough first asks `Where should kubectl run (local/user@host) ? [local]:`.
+Enter uses local execution unless an explicit remote target is already configured.
+It then offers bounded read-only context/class/Pod-CIDR discovery through that transport;
+cluster reads always use your confirmed context. Suggestions never deploy anything.
 See [input fields and precedence](OPERATIONS.md#configure-inputs-and-desired-state).
 Saving edits does not deploy them. Normal install reviews supported auth, public-URL,
 proxy and optional-feature changes; unsupported/destructive drift still stops.
 
 ### Trusted proxy network
 
-Fresh interactive configuration offers `10.42.0.0/24` as a **single-node k3s
-example**, not automatic discovery. Verify it before accepting with Enter and saving.
-ENV, JSON and saved values (including narrower IPs/CIDRs) take precedence; existing
-files with no proxy field retain loopback-only trust. Noninteractive configuration
-never guesses a Pod CIDR: supply an explicit value to trust an Ingress network.
+Fresh interactive configuration can offer a **single uniquely discovered node Pod CIDR**
+for confirmation. This is a suggestion, not proof of the actual Ingress peer network.
+There is no hardcoded k3s fallback: failed, empty or ambiguous discovery leaves the
+field unset for manual input (Enter retains loopback-only trust). Verify any suggestion
+before accepting with Enter and saving. ENV, JSON and saved values (including narrower
+IPs/CIDRs) take precedence; existing files with no proxy field retain loopback-only trust.
+Noninteractive configuration never discovers a Pod CIDR: supply an explicit value to
+trust an Ingress network.
 
 On the intended cluster/context, discover assigned node Pod CIDRs read-only:
 
@@ -90,7 +97,12 @@ Review and confirm the target. First native installation asks for a password pri
 ./doctor.sh
 ```
 
-Review the diagnostic results and follow any reported actions. Pending model-provider onboarding is not an installation failure. Complete login and SSO checks in your browser.
+Review the grouped OK/WARN/FAIL/SKIP results and summary counts. Failed or blocked
+mandatory checks return nonzero; independent checks continue. Diagnostics use saved
+settings and read-only bounded probes, including optional tooling as runtime UID
+10000. Pending model-provider onboarding is informational. Complete login and SSO
+checks in your browser. Effective agent PATH/aliases are explicitly unverified
+without running user startup scripts. See [Doctor checks and limits](docs/DOCTOR.md).
 
 Repeat installation verifies existing owned resources without changing passwords, provider settings, user data or Pods. Foreign resources and drift are rejected; there is no automatic upgrade, reset or uninstall.
 

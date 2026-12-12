@@ -240,23 +240,29 @@ def configure(a):
     require(all(all(ch.isprintable() for ch in value) for value in c.values() if isinstance(value, str)),
             "Configuration values must be printable text.")
     if not a.non_interactive:
-        print("Review desired settings (offline). Enter retains the suggestion. No passwords here.")
-        print("TLS/DNS/classes are operator-managed; no context discovery or cluster access.")
+        from walkthrough import CONTEXT, suggestion, transport
+        print("Review desired settings. Enter retains the suggestion. No passwords here.")
+        print("Read-only bounded discovery supplies suggestions; TLS/DNS/classes remain operator-managed.")
 
-        def ask(key, label):
-            if key == "trusted_proxies":
-                print("Proxy trust includes other pods in each selected CIDR. Verify the actual "
-                      "Ingress source network; see README. Use 127.0.0.1/32 for loopback only.")
-                if not old and key not in c:
-                    print("Fresh interactive k3s example, NOT discovered: 10.42.0.0/24. "
-                          "Enter accepts this trust boundary; override for your cluster before saving.")
-                    c[key] = "10.42.0.0/24"
-            default = c.get(key, "")
-            # JSON quoting prevents terminal control injection in suggested values.
-            display = default
+        def section(title):
+            print("\n" + title + "\n" + "-" * len(title))
+
+        section('Context')
+        transport(c)
+
+        def ask(key, label, hint=None):
+            print()
+            if hint:
+                print(hint)
+            proposed = suggestion(c, key, legacy=bool(old))
+            default = c.get(key, proposed)
+            display = ('yes' if default else 'no') if isinstance(default, bool) else default
             if key in ("public_url", "issuer") and any(ch in default for ch in "@?#"):
                 display = "<invalid URL hidden; replace with a non-secret HTTPS URL>"
-            answer = input(f"{label} [{json.dumps(display)}]: ").strip()
+            suffix = f" [{display}]" if display else ''
+            answer = input(f"{label}{suffix}: ").strip()
+            if not answer and key not in c and proposed:
+                answer = proposed
             if answer:
                 if key == 'skills_write_approval':
                     require(answer in ('yes', 'no'), 'Skill write approval: answer yes or no.')
@@ -265,34 +271,56 @@ def configure(a):
                     c[key] = answer
 
         for key, label in (
-            ("context", "Explicit kubectl context (required)"),
+            ("context", "Kubernetes context (required)"),
             ("namespace", "Dedicated namespace (required)"),
-            ("public_url", "Public HTTPS origin (required; TLS is operator-owned)"),
-            ("storage_class", "Existing StorageClass (required)"),
-            ("ingress_class", "Existing IngressClass (required)"),
+            ("storage_class", "Storage class for persistent data"),
+            ("ingress_class", "Ingress class for Webapp routing"),
+            ("public_url", "Webapp URL (required, e.g. https://hermes.example.com)"),
             ("storage_size", "Home capacity (Mi/Gi)"),
             ("workspace_size", "Workspace capacity (Mi/Gi; absent legacy value keeps single PVC)"),
-            ("ansible_bootstrap", "Optional Ansible bootstrap: enabled/disabled (absent means disabled)"),
-            ("ssh_keygen", "Optional outgoing SSH key generation: enabled/disabled (unencrypted; absent means disabled)"),
-            ("skills_write_approval", "Require approval for skill_manage writes: yes/no (default true)"),
             ("trusted_proxies", "Trusted proxy IPs/CIDRs, comma separated (absent means loopback only)"),
-            ("ssh_target", "SSH user@host (absent means local kubectl)"),
+            ("ansible_bootstrap", "Optional Ansible bootstrap: enabled/disabled"),
+            ("ssh_keygen", "Optional SSH key generation inside Hermes Agent: enabled/disabled"),
+            ("skills_write_approval", "Require approval for skill_manage writes: yes/no (default true)"),
         ):
+            if key in ('namespace', 'public_url', 'ansible_bootstrap'):
+                section({'namespace': 'Kubernetes', 'public_url': 'Application',
+                         'ansible_bootstrap': 'Options'}[key])
             ask(key, label)
-        if c.get("ssh_target") or c.get("ssh_identity"):
-            ask("ssh_identity", "Absolute SSH identity path (key contents are never read)")
+            if key == 'context':
+                require(re.fullmatch(CONTEXT, c.get('context', ''), re.ASCII),
+                        'Invalid explicit kubectl context; no cluster discovery performed.')
+        section('Authentication / SSO')
         ask("mode", "Authentication: username-password or oidc (required)")
         require(c.get("mode") in EXTRA, "Choose username-password or oidc.")
-        for key in EXTRA[c["mode"]]:
-            ask(key, key + " (required)")
+        if c['mode'] == 'oidc':
+            ask('issuer', 'SSO provider URL (required, e.g. https://sso.example.com)',
+                "Use the identity provider's issuer URL, not the Hermes Webapp URL. Provider paths are allowed.\n"
+                "Hint: Check your provider's OpenID Connect discovery document (.well-known/openid-configuration) and use its issuer value.\n"
+                "Docs: OPERATIONS.md#authentication-and-exposure")
+            ask('client_id', 'SSO application ID (required, e.g. hermes-test)',
+                "Use the client ID of the Hermes application registered with the SSO provider, not a username or password.\n"
+                "Hint: Use the same client ID in your SSO provider's application registration.")
+        else:
+            ask('username', 'username (required)')
         if c["mode"] == "oidc":
             require(all(not any(ch in c.get(key, '') for ch in '@?#') for key in ('issuer', 'public_url')),
                     'Use credential-free issuer/public URLs before acknowledging client registration.')
             registration = c.get("issuer", "") + "|" + c.get("client_id", "") + "|" + c.get("public_url", "") + "/auth/callback"
+            print("\nOIDC application registration required at your provider:\n"
+                  "  Issuer: " + c.get('issuer', '') + "\n"
+                  "  Client ID: " + c.get('client_id', '') + "\n"
+                  "  Redirect URI: " + c.get('public_url', '') + "/auth/callback\n"
+                  "  Client type: Public (no client secret)\n"
+                  "  PKCE: S256\n"
+                  "This installer does not register or modify the provider's application.\n"
+                  "Acknowledgment is not proof of registration or successful login.")
             if c.get("oidc_registration") != registration:
                 c.pop("oidc_registration", None)
-                if input("Public S256 client registered for " + registration + "? Type yes to acknowledge (Enter defers): ").strip() == "yes":
+                if input("\nType yes to acknowledge this registration (Enter defers): ").strip() == "yes":
                     c["oidc_registration"] = registration
+            else:
+                print('Matching registration acknowledgment retained.')
     required = FIELDS + EXTRA.get(c.get("mode"), [])
     missing = [key for key in required if not c.get(key)]
     require(not missing, "Missing required configuration: " + ", ".join(missing) +
@@ -310,12 +338,13 @@ def configure(a):
                 "Cannot change an existing instance target (context/namespace/SSH). "
                 "Use a separate --config in a private directory for a new instance and unused namespace; "
                 "this is not adoption or migration.")
+    print("\nSummary\n-------")
     print("Desired configuration (non-secret operator fields):")
     print(json.dumps({key: c[key] for key in OPERATOR_FIELDS if key in c}, indent=2))
     print("Saving does not deploy. Unsupported/destructive changes remain rejected; "
           "install.sh reviews supported authentication/exposure and optional-feature changes.")
     if not a.non_interactive:
-        require(input("Save desired configuration? Type yes: ").strip() == "yes",
+        require(input("\nSave desired configuration? Type yes: ").strip() == "yes",
                 "Save cancelled; configuration unchanged.")
     require(path.read_bytes() == before if before is not None else not path.exists(),
             "Configuration changed during review; rerun configure.sh.")
@@ -1174,7 +1203,7 @@ def reconcile_features(c, objects, a, render_fn=render):
 def approve(c, a):
     target = c["context"] + "/" + c["namespace"]
     if not a.confirm and sys.stdin.isatty():
-        a.confirm = input("Apply displayed plan: type " + target + " to confirm: ")
+        a.confirm = input("\nApply displayed plan: type " + target + " to confirm: ")
     require(a.confirm == target, "No changes approved; use --confirm CONTEXT/NAMESPACE or an interactive terminal.")
 
 
@@ -1245,7 +1274,7 @@ def install(c, a, objects):
                 'Incomplete base release; operator recovery required.')
             reconcile_features(c, objects, a)
             return
-    print("Create plan: " + ", ".join(o["kind"] + "/" + o["metadata"]["name"]
+    print("\nCreate plan:\n" + "\n".join("  " + o["kind"] + "/" + o["metadata"]["name"]
           for o in ([] if exists else objects[:1]) + missing), flush=True)
     approve(c, a)
     if c["mode"] == "oidc" and not present.get("Deployment/gateway"):
@@ -1261,14 +1290,15 @@ def install(c, a, objects):
     if c is not previous_config:
         save_image_selection(a.config, previous_config, c)
     # Create-only: ownership collisions/races are never overwritten. Partial runs resume.
+    print(flush=True)
     for obj in ([] if exists else objects[:1]) + missing:
         kind, name = obj["kind"], obj["metadata"]["name"]
         print(f"Create: {kind}/{name}", flush=True)
         kube(c, "create", "-f", "-", "-o", "name", data=json.dumps(obj))
-    print("Readiness: waiting up to 300 seconds for gateway.", flush=True)
+    print("\nReadiness: waiting up to 300 seconds for gateway.", flush=True)
     kube(c, "rollout", "status", "deployment/gateway", "--timeout=300s")
     verify_release(c, objects)
-    print("Gateway and configured persistent claims verified. URL: " + c["public_url"], flush=True)
+    print("\nGateway and configured persistent claims verified. URL: " + c["public_url"], flush=True)
     print(
         "Run doctor.sh for HTTPS checks; complete browser login separately. Provider setup remains operator-owned.",
         flush=True,
@@ -1353,14 +1383,18 @@ def main():
         help="local non-secret installation configuration",
     )
     if action == "configure":
-        parser.epilog = ("Offline walkthrough: fresh proxy suggestion 10.42.0.0/24 is a k3s example, "
-                         "not discovery; verify before accepting. ENV/file/saved overrides win. "
-                         "Unattended configuration never guesses proxy networks. "
+        parser.epilog = ("Interactive walkthrough: bounded read-only discovery through your chosen local/SSH transport. "
+                         "Confirm context, class and unique Pod-CIDR suggestions; explicit ENV/file/saved values win. "
+                         "Noninteractive configuration is offline and never guesses targets or proxy networks. "
                          "Skill write approval defaults to true: interactive yes/no, JSON boolean skills_write_approval, "
                          "or HERMES_SETUP_SKILLS_WRITE_APPROVAL=true/false. See README.")
         parser.add_argument("--from", dest="source", help="partial non-secret JSON preseed (still interactive)")
         parser.add_argument("--non-interactive", action="store_true",
                             help="resolve inputs, validate and save without any prompts")
+    if action == "doctor":
+        parser.epilog = ("Grouped read-only diagnostics using saved settings; bounded API, HTTPS and runtime UID probes. "
+                         "Mandatory failures or blocked checks return nonzero. No repairs, credential reads or paid inference. "
+                         "Effective agent PATH/aliases and browser acceptance remain manual. See docs/DOCTOR.md.")
     if action == "install":
         group = parser.add_mutually_exclusive_group()
         group.add_argument(
@@ -1390,15 +1424,8 @@ def main():
     c = validate(load(a.config))
     objects = render(c)
     if action == "doctor":
-        from reconcile import selected_objects
-        objects = selected_objects(sys.modules[__name__], c, objects)
-        verify_release(c, objects)
-        probe_https(c)
-        print(
-            "Healthy: pinned Deployment ready, configured claims bound; HTTPS gate requires "
-            + c["mode"]
-            + " and rejects anonymous identity requests (401). Provider setup is not checked."
-        )
+        from doctor import run
+        sys.exit(run(sys.modules[__name__], c))
     elif a.render:
         require(not a.password_stdin, "Offline render never needs a password.")
         if 'image' not in c:

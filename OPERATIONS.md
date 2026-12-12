@@ -35,9 +35,76 @@ Precedence is **interactive answer > supported nonempty ENV > explicit `--from`
 file > saved configuration > documented defaults**. Enter keeps the displayed
 suggestion. Review the non-secret final summary and type `yes` to save. Cancellation,
 EOF, Ctrl-C or invalid/incomplete answers leave the saved file byte-identical.
-Configure is fully offline: it never invokes kubectl/SSH, discovers an authoritative
-context, installs anything or changes a cluster. Install and doctor consume only the
-saved file; none of the configuration ENV below overrides it at execution time.
+**Noninteractive configure is offline:** no kubectl, SSH, key inspection or discovery.
+Interactive configure performs bounded read-only discovery through the selected
+transport; it never installs anything or changes a cluster. Install and doctor consume
+only the saved file; none of the configuration ENV below overrides it at execution time.
+
+### Interactive suggestions and transport
+
+The walkthrough groups questions into Context, Kubernetes, Application, Options,
+Authentication / SSO, and Summary, with a blank line before each question block.
+Optional Ansible and agent SSH-key prompts use concise enabled/disabled labels;
+their defaults and security/preservation behavior remain as documented below.
+Install lists one resource per line in its create plan and separates confirmation,
+creation, readiness and the final result. This formatting does not change approvals
+or deployment behavior.
+
+The first question is `Where should kubectl run (local/user@host) ? [local]:`.
+Parentheses show accepted inputs; brackets show the effective suggestion. Enter retains
+an explicit saved/JSON/ENV remote target, otherwise selects local. Running configure on
+your Kubernetes administration host normally needs no additional SSH connection.
+Invalid remote syntax is rejected immediately and the question repeats, before key
+selection or discovery. Local execution skips all SSH key questions. For remote execution,
+`SSH private key file for user@host (absolute path)` names the actual selected target.
+It prefers a usable configured key, otherwise an existing `id_ed25519`, `id_ecdsa` or
+`id_rsa` under the **local operator's** `~/.ssh/`, in that order. Metadata checks require
+a readable regular file owned by the operator with private permissions (0600 or stricter).
+No key contents are inspected or displayed by configure; OpenSSH reads the key to
+authenticate. No suitable key means no invented default: supply an absolute path.
+This transport is unrelated to Webapp login or generated outgoing agent keys.
+SSH uses batch mode and strict known-host checking; host-key enrollment and unlocking
+keys remain operator tasks. A failed connection does not relax these protections.
+
+Discovery is restricted to context names (`kubectl config get-contexts -o name`),
+StorageClass/IngressClass names and default annotations, and node Pod CIDRs. It does
+not fetch kubeconfig contents, Secrets, ConfigMaps, workloads or provider configuration.
+Context-name listing uses the chosen local/remote kubeconfig; cluster reads occur only
+after confirming a syntactically valid context and always pass `--context` explicitly.
+Each subprocess has an 8-second wall-clock and 64-KiB stdout limit, with a 5-second API
+request/SSH connection timeout. Stdin is closed to discovery so it cannot consume
+walkthrough answers. Failures are sanitized; manual input remains possible. Discovery
+uses the operator's existing kubectl authentication (including any configured exec
+credential plugin); it does not inspect or display those credentials.
+
+- **Kubernetes context** is the cluster/user connection, not the deployment namespace.
+  A sole context is offered, never silently saved; multiple contexts need explicit input.
+- **Webapp URL** is the HTTPS browser address used for Ingress and login redirects;
+  the operator must already supply DNS and a valid certificate.
+- **Storage class for persistent data** lists existing provisioners and marks defaults.
+  A unique default or sole class is suggested; ambiguous choices need explicit input.
+- **Ingress class for Webapp routing** lists existing routing controllers and marks
+  defaults. A sole class or unique default is suggested; controllers are never modified.
+- **Trusted proxies** preserves explicit values; only fresh configuration without one
+  can suggest a unique node Pod CIDR. No hardcoded fallback or expansion of absent
+  legacy trust. See [trust boundary](README.md#trusted-proxy-network).
+
+Lookup hints remain visible even with suggestions. Run them on the chosen kubectl host
+and intended context (`kubectl --context CONTEXT ...` for cluster reads). Enter accepts
+the displayed suggestion, while final save still requires `yes`. Existing target-change
+protection remains in place; choosing another transport does not migrate an installation.
+
+OIDC-only questions use **SSO provider URL** (issuer, optional provider path) and **SSO
+application ID** (registered client ID, not a username/password). Their examples are
+not defaults. The provider discovery-document hint and [SSO setup](#authentication-and-exposure)
+explain where to obtain them. Registration is displayed as separate issuer, client ID,
+redirect URI, Public/no-secret and PKCE/S256 lines. Type `yes` to acknowledge or Enter
+to defer; configure does not register or modify the provider's application. A matching
+saved acknowledgment is retained, and changed registration details require a new one.
+Deferral can save desired settings but does not satisfy install's OIDC registration gate.
+The saved `oidc_registration` wire format is unchanged.
+
+### Input fields
 
 Fresh unattended configuration must explicitly supply `context`, `namespace`,
 `public_url`, `storage_class`, `ingress_class`, `mode`, and the selected mode's fields.
@@ -63,7 +130,7 @@ This schema has no version field; no saved schema version or layout is silently 
 | `ansible_bootstrap` | `HERMES_SETUP_ANSIBLE_BOOTSTRAP` | `disabled`; `enabled` requires workspace PVC |
 | `ssh_keygen` | `HERMES_SETUP_SSH_KEYGEN` | `disabled`; optional create-only outgoing Ed25519 key, independent of Ansible; see [SSH.md](docs/SSH.md) |
 | `skills_write_approval` | `HERMES_SETUP_SKILLS_WRITE_APPROVAL` | **true**, also for legacy absence; JSON boolean, interactive yes/no, ENV exactly true/false. See [runtime enforcement and limits](docs/SKILLS.md). |
-| `trusted_proxies` | `HERMES_SETUP_TRUSTED_PROXIES` | Fresh interactive example `10.42.0.0/24` (verify before accepting); absent in saved/unattended settings trusts only `127.0.0.1/32`. See [discovery and trust boundary](README.md#trusted-proxy-network). |
+| `trusted_proxies` | `HERMES_SETUP_TRUSTED_PROXIES` | Fresh interactive unique Pod-CIDR suggestion only (verify before accepting); absent in saved/unattended settings trusts only `127.0.0.1/32`. See [discovery and trust boundary](README.md#trusted-proxy-network). |
 | `mode` | `HERMES_SETUP_MODE` | Required `username-password` or `oidc` |
 | `username` | `HERMES_SETUP_USERNAME` | Required for native form login |
 | `issuer` | `HERMES_SETUP_ISSUER` | Required for OIDC; HTTPS, port 443, optional path |
@@ -153,6 +220,16 @@ TLS termination, DNS, access restrictions and backups are operator responsibilit
 Supply bounded `trusted_proxies` IPs/CIDRs for the actual proxy peers so forwarded
 HTTPS is recognized and cookies receive Secure/HttpOnly flags. A proxy IP change
 requires reviewed reconfiguration; do not broaden trust to `*` or a `/0` network.
+
+## Doctor diagnostics
+
+`./doctor.sh [--config FILE]` produces a grouped read-only report with per-check
+statuses and counts. Mandatory failures or blocked checks return nonzero; public
+HTTPS checks continue independently of Kubernetes failures. Optional probes follow
+the saved feature flags and run as runtime UID 10000. No repairs, key generation,
+credential-content reads, user startup scripts or model inference are performed.
+See [complete coverage, exit codes and limitations](docs/DOCTOR.md). The v0.2.0 MS2
+report is locally tested, live-verified on the designated k3s checkout and operator-accepted.
 
 ## Safe authentication and exposure reconciliation
 
@@ -253,7 +330,7 @@ optional Ansible templates.
 
 ### Image selection and upgrade boundary
 
-Configure remains offline. For a first install into an absent namespace, install
+Configure never resolves images (noninteractive configuration remains fully offline). For a first install into an absent namespace, install
 queries the official Docker Hub registry with an anonymous public pull token,
 follows bounded same-registry tag pagination, selects the highest numeric
 `v1.MINOR.PATCH`, and excludes canary/RC/desktop/mutable aliases and other majors.
@@ -299,4 +376,4 @@ The two-claim layout was also exercised through a fresh configure/install on k3s
 both claims bound, markers survived Pod recreation, doctor passed, and repeat
 configure/install left resource UIDs/resourceVersions unchanged. End-user SSO is
 accepted through operator feedback; see the current [MS1 status](PROJECT_DESCRIPTION.md#ms1-acceptance-status).
-Model-provider setup remains operator-owned; backup/recovery acceptance belongs to MS2.
+Model-provider setup remains operator-owned; maintenance, including full backup/clean restore, is planned for MS3; general profiles/seeding for MS4.

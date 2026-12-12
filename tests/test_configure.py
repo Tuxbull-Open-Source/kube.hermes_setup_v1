@@ -1,4 +1,4 @@
-"""Offline configure contract; fixtures never use the active saved configuration."""
+"""Configure contract; stubbed discovery never uses active targets or saved state."""
 import json
 import os
 import subprocess
@@ -21,6 +21,13 @@ class Configure(unittest.TestCase):
         self.source = self.root / 'answers.json'
         self.source.write_text(json.dumps(BASE))
         self.env = {k: v for k, v in os.environ.items() if not k.startswith('HERMES_SETUP_')}
+        tools = self.root / 'bin'
+        tools.mkdir()
+        for name in ('kubectl', 'ssh'):
+            stub = tools / name
+            stub.write_text('#!' + sys.executable + '\nimport sys\nsys.exit(1)\n')
+            stub.chmod(0o700)
+        self.env['PATH'] = str(tools) + os.pathsep + os.environ.get('PATH', '')
 
     def run_configure(self, *args, env=None, data=None):
         return subprocess.run([ROOT / 'configure.sh', '--config', self.config, *args],
@@ -29,6 +36,21 @@ class Configure(unittest.TestCase):
 
     def saved(self):
         return json.loads(self.config.read_text())
+
+    def test_walkthrough_sections_and_concise_options(self):
+        p = self.run_configure('--from', self.source, data='\n' * 14 + 'yes\n')
+        self.assertEqual(p.returncode, 0, p.stderr)
+        sections = ['Context', 'Kubernetes', 'Application', 'Options', 'Authentication / SSO', 'Summary']
+        positions = []
+        for title in sections:
+            heading = '\n' + title + '\n' + '-' * len(title) + '\n'
+            self.assertIn(heading, p.stdout)
+            positions.append(p.stdout.index(heading))
+        self.assertEqual(positions, sorted(positions))
+        self.assertIn('\n\nOptional Ansible bootstrap: enabled/disabled [disabled]:', p.stdout)
+        self.assertIn('\nOptional SSH key generation inside Hermes Agent: enabled/disabled [disabled]:', p.stdout)
+        self.assertLess(p.stdout.index('Ingress class for Webapp routing'), p.stdout.index('Webapp URL (required'))
+        self.assertLess(p.stdout.index('Trusted proxy IPs/CIDRs'), p.stdout.index('Optional Ansible'))
 
     def test_noninteractive_sources_and_partial_precedence(self):
         p = self.run_configure('--non-interactive', '--from', self.source,
@@ -49,14 +71,15 @@ class Configure(unittest.TestCase):
         self.assertEqual(saved['installation_id'], original['installation_id'])
         self.assertNotIn('Save', p.stdout)
 
-    def test_fresh_interactive_proxy_example_requires_review_and_save(self):
+    def test_failed_discovery_never_invents_proxy_example(self):
         answers = {k: v for k, v in BASE.items() if k != 'trusted_proxies'}
         self.source.write_text(json.dumps(answers))
         p = self.run_configure('--from', self.source, data='\n' * 14 + 'yes\n')
         self.assertEqual(p.returncode, 0, p.stderr)
-        self.assertIn('k3s example, NOT discovered', p.stdout)
-        self.assertIn('other pods', p.stdout)
-        self.assertEqual(self.saved()['trusted_proxies'], '10.42.0.0/24')
+        self.assertIn('Discovery unavailable', p.stdout)
+        self.assertIn('Docs: README.md#trusted-proxy-network', p.stdout)
+        self.assertNotIn('10.42.0.0/24', p.stdout)
+        self.assertNotIn('trusted_proxies', self.saved())
 
     def test_proxy_defaults_never_expand_unattended_or_saved_trust(self):
         answers = {k: v for k, v in BASE.items() if k != 'trusted_proxies'}
@@ -79,7 +102,7 @@ class Configure(unittest.TestCase):
         self.assertEqual(p.returncode, 0, p.stderr)
         self.assertEqual(self.saved()['trusted_proxies'], '192.0.2.10/32')
         p = self.run_configure(env={'HERMES_SETUP_TRUSTED_PROXIES': '10.42.0.0/24'},
-                               data='\n' * 10 + '192.0.2.77/32\n' + '\n' * 3 + 'yes\n')
+                               data='\n' * 8 + '192.0.2.77/32\n' + '\n' * 5 + 'yes\n')
         self.assertEqual(p.returncode, 0, p.stderr)
         self.assertEqual(self.saved(), dict(original, trusted_proxies='192.0.2.77/32'))
 
@@ -195,11 +218,15 @@ class Configure(unittest.TestCase):
                   patch.dict(os.environ, {'HERMES_SETUP_NAMESPACE': 'evil',
                                           'HERMES_SETUP_MODE': 'wrong'}),
                   patch.object(app, 'install') as install,
-                  patch('reconcile.selected_objects', side_effect=lambda app, c, objects: objects),
-                  patch.object(app, 'verify_release') as verify,
-                  patch.object(app, 'probe_https')):
-                app.main()
-                consumed = install.call_args.args[0] if action == 'install' else verify.call_args.args[0]
+                  patch.object(app, 'kube', side_effect=AssertionError('unexpected cluster access')),
+                  patch('doctor.run', return_value=0) as diagnose):
+                if action == 'doctor':
+                    with self.assertRaises(SystemExit) as result:
+                        app.main()
+                    self.assertEqual(result.exception.code, 0)
+                else:
+                    app.main()
+                consumed = install.call_args.args[0] if action == 'install' else diagnose.call_args.args[1]
                 self.assertEqual(consumed, original)
 
     def test_configure_never_calls_kubernetes(self):
@@ -286,14 +313,14 @@ class Configure(unittest.TestCase):
                     process.wait()
                 os.close(master)
 
-        answers = ['lab', 'hermes-lab', BASE['public_url'], 'local-path', 'traefik',
-                   '', '', '', 'enabled', 'no', '', '', 'username-password', 'owner', 'yes']
+        answers = ['local', 'lab', 'hermes-lab', 'local-path', 'traefik', BASE['public_url'],
+                   '', '', '192.0.2.10/32', '', 'enabled', 'no', 'username-password', 'owner', 'yes']
         rc, output = walk(answers)
         self.assertEqual(rc, 0, output)
         self.assertIn('Save desired configuration?', output)
         self.assertEqual(self.saved()['ssh_keygen'], 'enabled')
         self.assertIs(self.saved()['skills_write_approval'], False)
-        self.assertEqual(self.saved()['trusted_proxies'], '10.42.0.0/24')
+        self.assertEqual(self.saved()['trusted_proxies'], '192.0.2.10/32')
         original = self.saved()
         before = self.config.read_bytes()
         rc, output = walk([''] * 14 + ['no'])
