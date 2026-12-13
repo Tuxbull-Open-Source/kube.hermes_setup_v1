@@ -37,7 +37,7 @@ class Configure(unittest.TestCase):
     def saved(self):
         return json.loads(self.config.read_text())
 
-    def test_fresh_single_pvc_with_ansible_and_legacy_dual_refused(self):
+    def test_fresh_single_pvc_and_unknown_fields_refused(self):
         self.source.write_text(json.dumps(dict(BASE, ansible_bootstrap='enabled')))
         p = self.run_configure('--non-interactive', '--from', self.source)
         self.assertEqual(p.returncode, 0, p.stderr)
@@ -50,7 +50,7 @@ class Configure(unittest.TestCase):
         self.source.write_text(json.dumps({'workspace_size': '5Gi'}))
         p = self.run_configure('--non-interactive', '--from', self.source)
         self.assertNotEqual(p.returncode, 0)
-        self.assertIn('v0.3.0', p.stderr)
+        self.assertIn('Unexpected input fields', p.stderr)
         self.assertEqual(self.config.read_bytes(), before)
         legacy = dict(self.saved(), workspace_size='5Gi')
         self.config.write_text(json.dumps(legacy))
@@ -58,7 +58,7 @@ class Configure(unittest.TestCase):
         for args in (('--non-interactive',), ()):
             p = self.run_configure(*args)
             self.assertNotEqual(p.returncode, 0)
-            self.assertIn('docs/bevore_v0.3.0_deployment.md', p.stderr)
+            self.assertIn('unexpected configuration fields', p.stderr)
             self.assertEqual(self.config.read_bytes(), before)
 
     def test_walkthrough_sections_and_concise_options(self):

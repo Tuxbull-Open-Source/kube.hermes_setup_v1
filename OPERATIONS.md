@@ -320,7 +320,7 @@ on the selected StorageClass. `storage_size` covers all persistent data, includi
 workspace as an ordinary `/opt/data/workspace` directory. No workspace symlink
 or `/workspace` mount is used. The terminal working directory stays
 `/opt/data/workspace`; the container's own working directory remains `/opt/data`.
-Fresh roots are initialized as UID/GID 10000; repeat startup preserves contents.
+The fresh home volume root is initialized as UID/GID 10000; repeat startup preserves contents.
 Never delete an active namespace or claim without explicit approval for loss of its data and credentials.
 The official entrypoint remains intact; immutable installer policy is mounted
 separately. User/provider configuration remains writable in the home and is never

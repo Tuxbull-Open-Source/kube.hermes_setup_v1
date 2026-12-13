@@ -192,13 +192,11 @@ def validate_inventory(c, backup, objects, pvbs):
     """Prove required objects and FSB associations before planning deletion."""
     import maintenance_backup as b
     try:
-        b.require_single(c)
         ann = backup['metadata']['annotations']
         if ann.get('hermes-setup.io/format') != b.payload.FORMAT:
             raise ValueError('Only fresh single-home full archives are supported; nothing deleted.')
         payload_evidence = b.validate_payload_evidence(strict_json(ann['hermes-setup.io/payload']))
         saved = strict_json(ann['hermes-setup.io/config'])
-        b.require_single(saved)
         capacity = b.capacity_bytes(saved['storage_size'])
         if payload_evidence['archive_bytes'] > capacity or payload_evidence['logical_bytes'] + payload_evidence['entries']*4096 > capacity:
             raise ValueError('Payload exceeds declared staging or fresh PVC capacity; nothing deleted.')
@@ -220,7 +218,7 @@ def validate_inventory(c, backup, objects, pvbs):
             raise ValueError('Unsupported controller inventory.')
         claims = {'home'}
         if {k[1] for k in objects if k[0] == 'persistentvolumeclaims'} != claims:
-            raise ValueError('Backup does not contain every configured claim.')
+            raise ValueError('Backup must contain exactly the home PVC.')
         volumes = strict_json(ann['hermes-setup.io/volumes'])
         if len(volumes) != len(claims) or {v['claim'] for v in volumes} != claims:
             raise ValueError('Incomplete claim/volume inventory.')
@@ -375,7 +373,7 @@ def verify_restore_warnings(velero, backup, restored, objects):
                 for line in lines} != {name + '.json: no such file or directory' for name in allowed}
             or not all('/resources/persistentvolumes/cluster/' in line for line in lines)):
         raise ValueError('Unclassified restore warnings; application remains gated.')
-    print('Verified expected missing archived PV warnings: fresh PVCs are dynamically provisioned.', flush=True)
+    print('Verified expected missing archived PV warnings: the fresh home PVC is dynamically provisioned.', flush=True)
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -539,7 +537,7 @@ def verify_config_objects(app, saved, objects):
 
 
 def execute_clean(velero, c, backup, plan, objects, before, namespace, config_path):
-    """Destructive phase. No rollback to populated claims and no automatic retry."""
+    """Destructive phase. No rollback to populated home data and no automatic retry."""
     import maintenance_backup as b
     app = velero.app
     target = b.Client(app, c, c['namespace'])
@@ -709,7 +707,7 @@ def execute_clean(velero, c, backup, plan, objects, before, namespace, config_pa
         if app.load(config_path) != saved:
             raise ValueError('Saved restored configuration readback failed.')
         remove_exact(target, 'configmaps', get_metadata(target, 'configmaps', lock_name))
-        print('Clean restore completed: fresh claims, all required FSB snapshots and saved configuration verified; original replicas='+str(plan['replicas'])+'. Browser login and application-data acceptance remain manual.', flush=True)
+        print('Clean restore completed: fresh home PVC, required FSB snapshot and saved configuration verified; original replicas='+str(plan['replicas'])+'. Browser login and application-data acceptance remain manual.', flush=True)
         return 0
     except BaseException:
         if resumed is not None:
@@ -730,7 +728,6 @@ def clean_restore(velero, c, backup, pvbs, config_path):
     app = velero.app
     target = b.Client(app, c, c['namespace'])
     try:
-        b.require_single(c)
         if backup.get('metadata', {}).get('annotations', {}).get(b.PREFIX+'format') != b.payload.FORMAT:
             raise ValueError('Only fresh single-home full archives are supported; nothing deleted.')
         config_path_ready(app, config_path, c)
@@ -775,7 +772,7 @@ def clean_restore(velero, c, backup, pvbs, config_path):
         print('Clean replacement in '+c['context']+'/'+c['namespace']+'. ALL post-backup conversations, provider settings, skills, workspace files and SSH identities will be lost/reverted.', flush=True)
         for key in sorted(before):
             print('  delete '+key[0]+'/'+key[1]+(' (absent from backup)' if key not in objects else ' (replace from backup)'), flush=True)
-        print('Restore onto newly provisioned PVCs; namespace identity/shared infrastructure retained. ReplicaSets/endpoints are regenerated. Original replicas='+str(plan['replicas'])+'.', flush=True)
+        print('Restore onto a newly provisioned home PVC; namespace identity/shared infrastructure retained. ReplicaSets/endpoints are regenerated. Original replicas='+str(plan['replicas'])+'.', flush=True)
         b.confirm(app, 'Confirm irreversible clean replacement, including saved installer configuration.', c['context']+'/'+c['namespace'])
         config_path_ready(app, config_path, c)
         return execute_clean(velero, c, backup, plan, objects, before, namespace, config_path)

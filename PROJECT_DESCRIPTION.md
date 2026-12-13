@@ -1,4 +1,4 @@
-# kube.hermes_setup_v1 — v0.3.0 breaking change: single-PVC only
+# kube.hermes_setup_v1 — v0.3.1 cleanup; single-PVC only since v0.3.0
 
 ## Goal and document ownership
 
@@ -32,7 +32,8 @@ No automatic conversion or deletion is provided. Operators own data preservation
 and any manual fresh deployment. Never bypass refusal by removing legacy settings
 or mounts.
 
-MS1/MS2 acceptance below is historical and remains recorded. The bounded maintenance
+MS1/MS2 acceptance below is historical and remains recorded; struck-through storage
+claims are obsolete and do not describe the supported layout. The bounded maintenance
 release does not imply acceptance of every MS3 scenario; see the verified scope below.
 
 ## Milestone 1 — Installation and optional tooling
@@ -60,7 +61,7 @@ Configuration is protected, Git-ignored JSON under `.state/`. Internal installat
 ### Application, storage and authentication
 
 - Resolve the latest stable official 1.x image for a new installation and save its digest. Existing installations do not silently upgrade. The live acceptance baseline is v1.0.2.
-- Separate PVCs: `home` at `/opt/data`, `workspace` directly at `/opt/data/workspace`; default capacity 10Gi each. The workspace mount is not a symlink.
+- ~~Separate PVCs: `home` at `/opt/data`, `workspace` directly at `/opt/data/workspace`; default capacity 10Gi each. The workspace mount is not a symlink.~~
 - Create the Ingress route only. TLS and DNS remain operator-owned.
 - Select native **username/password** or **OIDC/SSO**. No HTTP Basic Auth or additional Ingress auth layer.
 - OIDC uses a registered public client with PKCE/S256 and callback `PUBLIC_URL/auth/callback`. Registration acknowledgment is not proof of a successful user login.
@@ -113,7 +114,7 @@ Release: **v0.1.0 — MS1 reached** ([Changelog](CHANGELOG.md)).
 
 - [x] Interactive/JSON/ENV configuration, noninteractive failure paths, precedence, cancellation and protected persistence.
 - [x] Fresh stable-1.x selection and digest persistence; no implicit existing-instance upgrade.
-- [x] Fresh k3s installation, separate bound home/workspace PVCs, HTTPS routing and read-only diagnostics.
+- [x] ~~Fresh k3s installation, separate bound home/workspace PVCs, HTTPS routing and read-only diagnostics.~~
 - [x] Earlier live volume-persistence checks across Pod replacement; repeat configure/install/bootstrap without unintended writes.
 - [x] Native password login and real-image isolated OIDC/PKCE/signature exchange.
 - [x] Auth/URL/proxy changes tested on an isolated real Kubernetes API, including cancellation, concurrency and rollback attempts; simulated readiness is not live proof.
@@ -180,7 +181,7 @@ The collected requirements below are implemented in source and locally regressio
 **Implemented, locally tested, synchronized and operator-accepted. Live doctor verification on the designated checkout passes with exit 0 (30 OK, 0 WARN, 0 FAIL, 3 SKIP).** See [Doctor diagnostics](docs/DOCTOR.md) for the field coverage, read-only probes and verification limits. Use the clear per-check reporting style of `kube.hermes_setup/doctor.sh`, adapted to v1 rather than copying its legacy component checks. Keep diagnostics read-only, bounded and based on the saved configuration, not configuration-input ENV overrides.
 
 - [x] **Target:** display local/SSH execution, explicit context and namespace; check API connectivity, namespace existence and installation ownership. For remote transport, distinguish connection failure from cluster failure. Never print credential contents.
-- [x] **Deployment and storage:** check gateway existence/current rollout readiness, saved image digest and managed-configuration drift. Check each configured PVC is Bound and matches the saved class/capacity and expected Deployment mount. Distinguish specification checks from actual filesystem access; do not write test files. Preserve legacy single-PVC semantics.
+- [x] **Deployment and storage:** check gateway existence/current rollout readiness, saved image digest and managed-configuration drift. ~~Check each configured PVC is Bound and matches the saved class/capacity and expected Deployment mount.~~ The current check targets the single home PVC and its `/opt/data` mount. Distinguish specification checks from actual filesystem access; do not write test files. ~~Preserve legacy single-PVC semantics.~~
 - [x] **Routing and authentication:** verify Service/Ingress backend, hostname and IngressClass, and deployed trusted proxies against saved settings. Check internal application health, public HTTPS with certificate validation, status/authentication mode and expected anonymous HTTP 401 rejection. Explain that 401 is success for this check, not an application failure.
 - [x] **Selected login mode:** for native login, verify selected policy and required Secret references/existence without reading passwords. For OIDC, verify issuer, client ID, callback and native-login disablement; check login initiation's provider endpoint, client/callback, code flow and PKCE S256 without following redirects or displaying state/challenge values. Registration acknowledgment is not proof of provider acceptance, browser login or MFA; retain explicit manual follow-up.
 - [x] **Optional Ansible tooling:** as the runtime user, verify the addon Python/version, pinned required packages, executable Ansible version commands, workspace/configuration and seeded README, AGENTS.md and tbo-ansible guidance. Preserve customized files; do not require seed-template equality. No playbooks, remote connections or package installation.
@@ -194,7 +195,7 @@ The collected requirements below are implemented in source and locally regressio
 - [x] Audit every configure field against a check or explicit limitation: context, namespace, ssh_target/ssh_identity; public_url, storage_class, ingress_class, storage_size; trusted_proxies; ansible_bootstrap, ssh_keygen and skills_write_approval; mode, username or issuer/client_id, and oidc_registration. Also check saved installation identity and image digest. Never present a configured value as a verified runtime fact without evidence.
 - [x] Local execution requires no installer SSH target/key. Ansible disabled skips addon packages, workspace, seeded guidance and Ansible-specific shell checks. SSH generation disabled skips generated-key requirements: missing user-managed keys are not errors. Generic SSH command availability is distinct from key generation.
 - [x] Native login skips OIDC; OIDC does not require an inactive native password Secret. Workspace is an ordinary directory on the home PVC. Explicit skill approval false is an expected setting, not failure. Apply documented compatibility defaults to absent legacy optional fields without rewriting configuration.
-- [x] Verify configured resource capacities/classes as specifications, not free-space or backup guarantees. Proxy-setting equality does not prove the actual ingress peer network. Existing custom files/keys remain untouched; structural checks must respect create-only bootstrap preservation rules.
+- [x] Verify the configured home PVC capacity/class as specifications, not free-space or backup guarantees. Proxy-setting equality does not prove the actual ingress peer network. Existing custom files/keys remain untouched; structural checks must respect create-only bootstrap preservation rules.
 - [x] Test enabled/disabled combinations, both authentication modes, legacy absence, preserved custom files, drift, timeout, dependency skips, independent-check continuation, summary counts and exit codes. Verify no writes/repairs/restarts, credential-content reads, provider calls for paid inference or external enrollment. Keep implementation, isolated tests and operator acceptance separate.
 - [x] Operator accepted the completed doctor for the designated checkout after live verification: 30 OK, 0 WARN, 0 FAIL, 3 SKIP; exit 0. Effective agent PATH/aliases remain an intentional, documented verification limitation, not unfinished implementation. Ansible checks run real version entrypoints with isolated temporary HOME/config/cache paths and cleanup, not audit hooks or monkeypatches; persistent deployment state is unchanged. Publication of v0.2.0 was subsequently authorized separately.
 
@@ -227,6 +228,12 @@ infrastructure administration or automatic application upgrade is included.
 - The single-PVC-only release checkpoint passed 273 isolated tests, Ruff, shell
   syntax and whitespace checks. Earlier development checkpoints included removed
   compatibility code and are not the release test count.
+- v0.3.1 cleanup: 267 isolated tests pass, plus Ruff,
+  shell syntax and whitespace checks. Management rejects more than one namespace
+  PVC before writes; configuration uses the strict current schema without storage
+  compatibility fields. The optional real-image smoke was not rerun.
+- Operator acceptance of v0.3.1 is pending the planned test; cleanup implementation
+  is complete, but the live verification limits below remain unchanged.
 
 ### Remaining verification limits
 

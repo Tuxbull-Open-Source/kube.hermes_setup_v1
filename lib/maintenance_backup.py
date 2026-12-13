@@ -85,7 +85,6 @@ def backup_manifest(c, namespace, storage, name, mode, volumes, replicas, invent
 
 
 def helper_pod(c, name):
-    require_single(c)
     return {'apiVersion': 'v1', 'kind': 'Pod',
             'metadata': {'name': name, 'namespace': c['namespace'],
                          'labels': {OWNER: c['installation_id'], PREFIX+'cold-helper': 'true'},
@@ -102,12 +101,6 @@ def helper_pod(c, name):
                                                       {'name': 'payload', 'mountPath': '/backup/payload'}]}],
                      'volumes': [{'name': 'home', 'persistentVolumeClaim': {'claimName': 'home'}},
                                  {'name': 'payload', 'emptyDir': {'sizeLimit': c['storage_size']}}]}}
-
-
-def require_single(c, error=ValueError):
-    if 'workspace_size' in c:
-        from installer import SINGLE_PVC_ONLY
-        raise error(SINGLE_PVC_ONLY)
 
 
 def capacity_bytes(value):
@@ -308,7 +301,7 @@ def delete_backup(velero, c, name):
         raise velero.app.InputError('A deletion request is already in progress.')
     pvbs = velero.get('podvolumebackups.velero.io', selector='velero.io/backup-name='+name)['items']
     print(' | '.join(backup_row(backup, pvbs)))
-    confirm(velero.app, 'Delete this recovery point and associated volume data/snapshots. Displayed size is not guaranteed reclaimed space. Application/PVCs remain untouched.', name)
+    confirm(velero.app, 'Delete this recovery point and associated volume data/snapshots. Displayed size is not guaranteed reclaimed space. Application and home PVC remain untouched.', name)
     require_no_restore_lock(velero.app, c)
     live = owned_backup(velero.app, c, velero.get('backups.velero.io', name))
     if live['metadata']['uid'] != backup['metadata']['uid'] or live.get('status', {}).get('phase') not in TERMINAL:
@@ -345,29 +338,24 @@ def discover(app, c):
 
 
 def required_volumes(app, c, pods, claims):
-    require_single(c)
-    expected = ['home']
-    result = []
-    for name in expected:
-        pvcs = [v for v in claims if v['metadata']['name'] == name]
-        if len(pvcs) != 1 or pvcs[0]['metadata'].get('labels', {}).get(OWNER) != c['installation_id'] or pvcs[0].get('status', {}).get('phase') != 'Bound':
-            raise app.InputError(name+': require an owned Bound claim.')
-        matches = [(p, v) for p in pods for v in p.get('spec', {}).get('volumes', []) if v.get('persistentVolumeClaim', {}).get('claimName') == name]
-        if any(p['metadata'].get('labels', {}).get(OWNER) != c['installation_id'] for p, _ in matches):
-            raise app.InputError(name+': foreign claim consumer; refusing capture.')
-        if len(matches) != 1 or matches[0][0].get('status', {}).get('phase') != 'Running' or matches[0][0]['metadata'].get('deletionTimestamp'):
-            raise app.InputError(name+': require exactly one stable Running pod mounting the claim.')
-        pod, volume = matches[0]
-        annotations = pod['metadata'].get('annotations', {})
-        excluded = annotations.get('backup.velero.io/backup-volumes-excludes', '').split(',')
-        if volume['name'] in excluded or pod['metadata'].get('labels', {}).get('velero.io/exclude-from-backup') == 'true':
-            raise app.InputError(name+': explicitly excluded from filesystem backup.')
-        mounts = [m for container in pod['spec'].get('containers', []) for m in container.get('volumeMounts', []) if m['name'] == volume['name']]
-        if any(m.get('subPath') or m.get('subPathExpr') for m in mounts):
-            raise app.InputError(name+': subPath backup is unsupported.')
-        result.append({'pod_uid': pod['metadata']['uid'], 'pod': pod['metadata'].get('name'),
-                       'volume': volume['name'], 'claim': name, 'claim_uid': pvcs[0]['metadata']['uid']})
-    return result
+    pvcs = [v for v in claims if v['metadata']['name'] == 'home']
+    if len(pvcs) != 1 or pvcs[0]['metadata'].get('labels', {}).get(OWNER) != c['installation_id'] or pvcs[0].get('status', {}).get('phase') != 'Bound':
+        raise app.InputError('home: require an owned Bound claim.')
+    matches = [(p, v) for p in pods for v in p.get('spec', {}).get('volumes', []) if v.get('persistentVolumeClaim', {}).get('claimName') == 'home']
+    if any(p['metadata'].get('labels', {}).get(OWNER) != c['installation_id'] for p, _ in matches):
+        raise app.InputError('home: foreign claim consumer; refusing capture.')
+    if len(matches) != 1 or matches[0][0].get('status', {}).get('phase') != 'Running' or matches[0][0]['metadata'].get('deletionTimestamp'):
+        raise app.InputError('home: require exactly one stable Running pod mounting the claim.')
+    pod, volume = matches[0]
+    annotations = pod['metadata'].get('annotations', {})
+    excluded = annotations.get('backup.velero.io/backup-volumes-excludes', '').split(',')
+    if volume['name'] in excluded or pod['metadata'].get('labels', {}).get('velero.io/exclude-from-backup') == 'true':
+        raise app.InputError('home: explicitly excluded from filesystem backup.')
+    mounts = [m for container in pod['spec'].get('containers', []) for m in container.get('volumeMounts', []) if m['name'] == volume['name']]
+    if any(m.get('subPath') or m.get('subPathExpr') for m in mounts):
+        raise app.InputError('home: subPath backup is unsupported.')
+    return [{'pod_uid': pod['metadata']['uid'], 'pod': pod['metadata'].get('name'),
+             'volume': volume['name'], 'claim': 'home', 'claim_uid': pvcs[0]['metadata']['uid']}]
 
 
 def inventory(client, identity, *, online=False):
@@ -415,7 +403,6 @@ def preflight(velero, c, offline):
     if any(v.get('status', {}).get('phase') not in TERMINAL for v in active):
         raise app.InputError('Another backup may still be capturing this installation.')
     claims = target.get('persistentvolumeclaims')['items']
-    require_single(c)
     configured = {'home'}
     owned = {p['metadata']['name'] for p in claims if p['metadata'].get('labels', {}).get(OWNER) == c['installation_id']}
     if owned != configured or {p['metadata']['name'] for p in claims} != configured:
@@ -435,7 +422,7 @@ def preflight(velero, c, offline):
     if offline and deployment['spec'].get('replicas') == 0 and not volumes:
         for claim in claims:
             if claim['metadata']['name'] in configured and claim.get('status', {}).get('phase') != 'Bound':
-                raise app.InputError('Cold capture requires Bound claims before downtime.')
+                raise app.InputError('Cold capture requires the Bound home PVC before downtime.')
     return deployment, volumes, inventory(target, c['installation_id'], online=not offline)
 
 
@@ -515,12 +502,11 @@ def capture_configuration(app, c):
 
 
 def create_backup(velero, c, storage, offline):
-    require_single(c, velero.app.InputError)
     saved = capture_configuration(velero.app, c)
     deployment, volumes, resources = preflight(velero, c, offline)
     replicas = deployment['spec']['replicas']
     mode = 'offline' if offline else 'online'
-    print(f'Context {c["context"]}; namespace {c["namespace"]}; mode {mode}; all configured PVCs and owned resources. Contains credentials and SSH identities.', flush=True)
+    print(f'Context {c["context"]}; namespace {c["namespace"]}; mode {mode}; home PVC and owned resources. Contains credentials and SSH identities.', flush=True)
     print('Full archive: source PVC mounted read-only; separate disk emptyDir stages ALL bytes including tagged caches. Node ephemeral reservation/limit='+saved['storage_size']+'. Sparse files expand to logical bytes; insufficient capacity/unsupported types fail closed. No global Velero policy is changed.', flush=True)
     warning = ('Offline capture causes downtime and may leave the gateway stopped on interruption.' if offline else
                'Online capture never stops, restarts or pauses the app. One bounded attempt; changing files fail closed. This is NOT a database-consistent or point-in-time snapshot.')
@@ -612,7 +598,6 @@ def create_backup(velero, c, storage, offline):
 def restore_backup(velero, c, name, config_path=None):
     """Clean replacement with archive validation and fail-closed init gating."""
     exact_name(name)
-    require_single(c, velero.app.InputError)
     backup = owned_backup(velero.app, c, velero.get('backups.velero.io', name))
     if backup.get('metadata', {}).get('annotations', {}).get(PREFIX+'format') != payload.FORMAT:
         raise velero.app.InputError('Only the fresh single-home full archive format is supported; nothing deleted.')
@@ -655,7 +640,7 @@ def configure_parser(subparsers):
     delete = actions.add_parser('delete', help='Delete one recovery point and associated data after exact-name confirmation')
     delete.add_argument('backup', type=exact_name)
     restore = subparsers.add_parser('restore', help='Destructive clean replacement from a full Velero FSB backup',
-                                    description='Requires a verified single-home-tar-v1 inventory/configuration, Velero 1.19 node-agent, local-path/Delete storage, reachable certificate-valid HTTPS archive download, --accept-data-loss and interactive context/namespace confirmation. Recreates claims, gates restored Pods, reconciles saved settings and resumes original replicas only after complete recovery. Never overlays populated volumes.')
+                                    description='Requires a verified single-home-tar-v1 inventory/configuration, Velero 1.19 node-agent, local-path/Delete storage, reachable certificate-valid HTTPS archive download, --accept-data-loss and interactive context/namespace confirmation. Recreates the home PVC, gates restored Pods, reconciles saved settings and resumes original replicas only after complete recovery. Never overlays populated home data.')
     restore.add_argument('backup', type=exact_name)
     restore.add_argument('--accept-data-loss', action='store_true', required=True,
                          help='Acknowledge loss of post-backup conversations, settings, skills, workspace and SSH identities')

@@ -15,7 +15,6 @@ FIELD_COVERAGE = {
     'ssh_target': 'separate SSH transport probe', 'ssh_identity': 'metadata and transport only',
     'public_url': 'route and validated HTTPS', 'storage_class': 'PVC specification',
     'ingress_class': 'Ingress specification', 'storage_size': 'home PVC request',
-    'workspace_size': 'unsupported earlier-deployment field; rejected before diagnostics',
     'trusted_proxies': 'managed policy equality, not observed source network',
     'ansible_bootstrap': 'conditional runtime addon probes', 'ssh_keygen': 'conditional key metadata',
     'skills_write_approval': 'deployed policy boolean; no mutation test',
@@ -251,7 +250,7 @@ def run(app, c, stream=None):
     else:
         r.skip('Deployment and configured PVC checks', 'owned active namespace not verified', required=True)
     r.info('PVC binding/class/request and mounts are specifications, not filesystem writability, free space or backup proof.')
-    r.info('Single home PVC: workspace is an ordinary directory under /opt/data/workspace; no separate workspace claim required.')
+    r.info('Home PVC: /opt/data/workspace is an ordinary directory on /opt/data.')
     r.info('Saved platform digests are resolution metadata; no registry query or running-platform attestation is performed.')
 
     r.section('Routing and authentication')

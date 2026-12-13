@@ -143,7 +143,7 @@ class Walkthrough(unittest.TestCase):
         self.config.parent.mkdir(mode=0o700)
         self.config.parent.chmod(0o700)
         legacy = {k: v for k, v in dict(CONFIG, skills_write_approval=True).items()
-                  if k not in ('trusted_proxies', 'workspace_size', 'ansible_bootstrap', 'ssh_keygen')}
+                  if k not in ('trusted_proxies', 'ansible_bootstrap', 'ssh_keygen')}
         self.config.write_text(json.dumps(legacy))
         self.config.chmod(0o600)
         before = self.config.read_bytes()

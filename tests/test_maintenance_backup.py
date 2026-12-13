@@ -227,13 +227,13 @@ class PreflightTests(unittest.TestCase):
         self.assertEqual(client.c['namespace'], 'backup-system')
         self.assertEqual(store, 'rustfs')
 
-    def test_all_claims_required_and_foreign_writer_rejected(self):
+    def test_home_claim_required_and_foreign_writer_rejected(self):
         import maintenance_backup as b
         c = {'installation_id': 'id', 'namespace': 'test', 'storage_size': '10Gi'}
         class App:
             InputError = ValueError
         pod = {'metadata': {'uid': 'pod-u', 'labels': {b.OWNER: 'id'}}, 'spec': {'volumes': [{'name': 'home', 'persistentVolumeClaim': {'claimName': 'home'}}]}, 'status': {'phase': 'Running'}}
-        claims = [{'metadata': {'name': name, 'uid': name+'-u', 'labels': {b.OWNER: 'id'}}, 'status': {'phase': 'Bound'}} for name in ['home', 'workspace']]
+        claims = [{'metadata': {'name': name, 'uid': name+'-u', 'labels': {b.OWNER: 'id'}}, 'status': {'phase': 'Bound'}} for name in ['home']]
         with self.assertRaisesRegex(ValueError, 'home'):
             b.required_volumes(App, c, [pod], [])
         self.assertEqual(len(b.required_volumes(App, c, [pod], claims)), 1)

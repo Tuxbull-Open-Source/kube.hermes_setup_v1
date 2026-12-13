@@ -28,11 +28,10 @@ def run(root, proot, mode, persistent=None, signing=None):
     with tempfile.TemporaryDirectory() as tmp, contextlib.ExitStack() as stack:
         d = Path(tmp)
         home = (persistent or d) / "home"
-        work = (persistent or d) / "work"
+        work = home / "workspace"
         policy = d / "policy"
         for folder in [home, work, policy, d / "tmp"]:
             folder.mkdir(exist_ok=True)
-        (home / 'workspace').mkdir(exist_ok=True)
         with socket.socket() as s:
             s.bind(("127.0.0.1", 0))
             port = s.getsockname()[1]
@@ -127,8 +126,6 @@ def run(root, proot, mode, persistent=None, signing=None):
             "/proc",
             "-b",
             str(home) + ":/opt/data",
-            "-b",
-            str(work) + ":/opt/data/workspace",
             "-b",
             str(policy) + ":/opt/webapp-policy",
             "-b",

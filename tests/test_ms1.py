@@ -160,7 +160,6 @@ class Safety(unittest.TestCase):
         from unittest.mock import patch
 
         with (
-            patch.object(app, "require_single_layout"),
             patch("reconcile.handle", return_value=False),
             patch.object(app, "namespace_state", return_value=True),
             patch.object(app, "object_exists", return_value=True),
@@ -168,7 +167,7 @@ class Safety(unittest.TestCase):
             patch.object(app, "deployment_spec", return_value=next(o for o in app.render(CONFIG)
                          if o["kind"] == "Deployment")["spec"]["template"]["spec"]),
             patch.object(app, "lookup", side_effect=lambda c, k, n, *a, **kw: n),
-            patch.object(app, "kube") as kube,
+            patch.object(app, "kube", return_value='{"items": [{"metadata": {"name": "home"}}]}') as kube,
             patch.object(
                 app, "basic_secret", side_effect=AssertionError("password accessed")
             ),
@@ -191,7 +190,6 @@ class Safety(unittest.TestCase):
         from unittest.mock import patch
 
         with (
-            patch.object(app, "require_single_layout"),
             patch("reconcile.handle", return_value=False),
             patch.object(app, "namespace_state", return_value=True),
             patch.object(
@@ -200,7 +198,7 @@ class Safety(unittest.TestCase):
                 side_effect=lambda c, o: o["kind"] != "PersistentVolumeClaim",
             ),
             patch.object(app, "lookup", side_effect=lambda c, k, n, *a, **kw: n),
-            patch.object(app, "kube") as kube,
+            patch.object(app, "kube", return_value='{"items": []}') as kube,
             self.assertRaises(app.InputError),
         ):
             app.install(
@@ -208,7 +206,7 @@ class Safety(unittest.TestCase):
                 SimpleNamespace(confirm="default/test", password_stdin=False),
                 app.render(CONFIG),
             )
-        kube.assert_not_called()
+        kube.assert_called_once_with(CONFIG, "get", "persistentvolumeclaims", "-n", CONFIG["namespace"], "-o", "json")
 
     def test_partial_install_resumes_only_missing_owned_resources(self):
         from types import SimpleNamespace

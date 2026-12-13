@@ -43,7 +43,7 @@ Unchanged repeat install verifies without writes or a restart.
 - Install environment: `UV_PYTHON_INSTALL_DIR=/opt/data/uv/python`,
   `UV_CACHE_DIR=/opt/data/uv/cache`, `UV_LINK_MODE=copy`.
 - Linux glibc x86_64/aarch64 only. Init and main use the identical image/architecture.
-  The init process prepares volume roots as before, then drops to **10000:10000**.
+  The init process prepares the home volume root, then drops to **10000:10000**.
 - Fresh installs check PyPI metadata, a SHA-256-verified uv wheel, exact managed-Python
   availability and dependency resolution before publishing the addon environment.
   Network access to PyPI/files.pythonhosted.org and Astral's Python distribution is

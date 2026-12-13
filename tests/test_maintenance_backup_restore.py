@@ -381,9 +381,9 @@ class RestoreEvidenceTests(unittest.TestCase):
 
 
 class BoundaryTests(unittest.TestCase):
-    def test_retired_or_extra_claim_is_never_in_deletion_boundary(self):
+    def test_extra_claim_is_never_in_deletion_boundary(self):
         owned = {'name': 'gateway', 'uid': 'd', 'labels': {r.OWNER: 'id'}}
-        for extra in ({('persistentvolumeclaims', 'workspace'): dict(owned, name='workspace', uid='w')},):
+        for extra in ({('persistentvolumeclaims', 'extra-data'): dict(owned, name='extra-data', uid='extra-uid')},):
             metadata = {('deployments.apps', 'gateway'): owned, **extra}
             with self.assertRaisesRegex(ValueError, 'single-home'):
                 r.check_boundary(metadata, 'id')
@@ -455,16 +455,12 @@ class PlanTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'payload bytes'):
             r.validate_inventory(c, backup, objects, pvbs)
 
-    def test_old_formats_and_dual_storage_are_refused(self):
+    def test_unknown_archive_formats_are_refused(self):
         for form in ('fsb-v1', 'fsb-v2', 'unknown'):
             c, backup, objects, pvbs = self.fixture()
             backup['metadata']['annotations']['hermes-setup.io/format'] = form
             with self.assertRaises(ValueError):
                 r.validate_inventory(c, backup, objects, pvbs)
-        c, backup, objects, pvbs = self.fixture()
-        c['workspace_size'] = '10Gi'
-        with self.assertRaises(ValueError):
-            r.validate_inventory(c, backup, objects, pvbs)
 
     def test_inventory_and_snapshot_identity_are_exact(self):
         c, backup, objects, pvbs = self.fixture()

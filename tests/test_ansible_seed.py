@@ -92,59 +92,18 @@ class Seed(unittest.TestCase):
                 check.assert_not_called()
                 self.assertEqual(list(Path(tmp).iterdir()), [])
 
-    def test_reviewed_pre_dependency_revision_reconciles(self):
-        self.test_reviewed_pre_agents_revision_reconciles(with_agents=True)
-
-    def test_reviewed_pre_agents_revision_reconciles(self, with_agents=False):
+    def test_unrecognized_addon_policy_is_not_adopted(self):
         import copy
-        import hashlib
         c = dict(CONFIG, ansible_bootstrap='enabled')
-        objects = self.objects()
-        policy = next(o for o in objects if o['metadata']['name'].startswith('gateway-ansible-'))
-        previous_data = json.loads((Path(__file__).parent / 'fixtures/ansible-policy-v1.json').read_text())
-        templates = json.loads(previous_data['templates.json'])
-        if not with_agents:
-            del templates['workspace/ansible/AGENTS.md']
-        previous_data['templates.json'] = json.dumps(templates, sort_keys=True)
-        digest = hashlib.sha256(json.dumps(previous_data, sort_keys=True).encode()).hexdigest()
-        self.assertEqual(digest, 'eeedd504835abd5bd237ebcb22ea7ef6a2a02f9d05684052c5905462c9941224'
-                         if with_agents else '190e41d846b8d1a0527581944a33001d3c935ef3cd0a8823549db17b858c04cc')
-        old_name = 'gateway-ansible-' + digest[:16]
-        actual = copy.deepcopy(next(o for o in objects if o['kind'] == 'Deployment')['spec']['template']['spec'])
+        expected = self.objects()
+        actual = copy.deepcopy(next(o for o in expected if o['kind'] == 'Deployment')['spec']['template']['spec'])
         for volume in actual['volumes']:
             if volume['name'] == 'ansible-bootstrap':
-                volume['configMap']['name'] = old_name
-        def lookup(c, kind, name, fields, **kw):
-            if fields == ['metadata.uid', 'metadata.resourceVersion']:
-                return 'uid|rv'
-            return json.dumps(previous_data if name == old_name else policy['data'])
-        def verify(config, expected):
-            expected_pod = next(o for o in expected if o['kind'] == 'Deployment')['spec']['template']['spec']
-            if verify_mock.call_count == 1:
-                self.assertEqual(expected_pod, actual)
-        with (patch.object(app, 'deployment_spec', return_value=actual),
-              patch.object(app, 'lookup', side_effect=lookup),
-              patch.object(app, 'verify_release', side_effect=verify) as verify_mock,
-              patch.object(app, 'object_exists', return_value=False),
-              patch.object(app, 'kube', return_value='ok') as kube):
-            app.reconcile_features(c, objects, type('Args', (), {'confirm': c['context'] + '/' + c['namespace']})())
-        self.assertEqual(verify_mock.call_count, 2)
-        self.assertEqual(sum(call.args[1] == 'patch' for call in kube.call_args_list), 1)
-
-    def test_unknown_legacy_content_rejected_before_writes(self):
-        for name in ['gateway-ansible-925d41c6f39af8cc', 'gateway-ansible-190e41d846b8d1a0',
-                     'gateway-ansible-eeedd504835abd5b']:
-            with self.subTest(policy=name):
-                c = dict(CONFIG, ansible_bootstrap='enabled')
-                objects = self.objects()
-                actual = next(o for o in objects if o['kind'] == 'Deployment')['spec']['template']['spec']
-                actual['volumes'][-1]['configMap']['name'] = name
-                with (patch.object(app, 'deployment_spec', return_value=actual),
-                      patch.object(app, 'lookup', return_value='{}'),
-                      patch.object(app, 'kube') as kube,
-                      self.assertRaisesRegex(app.InputError, 'Unrecognized previous')):
-                    app.reconcile_features(c, self.objects(), type('Args', (), {'confirm': c['context'] + '/' + c['namespace']})())
-                kube.assert_not_called()
+                volume['configMap']['name'] = 'gateway-ansible-' + '0' * 16
+        with patch.object(app, 'lookup') as lookup:
+            baseline = app.reviewed_feature_baseline(c, copy.deepcopy(expected), actual)
+        self.assertEqual(baseline, expected)
+        lookup.assert_not_called()
 
 
 if __name__ == '__main__':

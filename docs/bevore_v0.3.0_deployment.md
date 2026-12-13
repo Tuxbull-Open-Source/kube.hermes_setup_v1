@@ -2,8 +2,8 @@
 
 ## Why this is a breaking change
 
-The early v0.1.x and v0.2.0 installer releases used separate home and workspace
-PVCs. That layout added storage-management and recovery complexity without a
+~~The early v0.1.x and v0.2.0 installer releases used separate home and workspace
+PVCs.~~ That obsolete layout added storage-management and recovery complexity without a
 necessary benefit for this installer's full-backup/full-restore workflow.
 
 v0.3.0 uses one home PVC mounted at `/opt/data`. The workspace is an ordinary

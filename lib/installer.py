@@ -57,16 +57,7 @@ def load(path):
     return json.loads(Path(path).read_text(), object_pairs_hook=pairs)
 
 
-SINGLE_PVC_ONLY = ('Earlier deployments are unsupported by v0.3.0. '
-                   'See docs/bevore_v0.3.0_deployment.md before proceeding.')
-
-
-def require_single_config(c):
-    require(not isinstance(c, dict) or 'workspace_size' not in c, SINGLE_PVC_ONLY)
-
-
 def validate(c, *, configured=True):
-    require_single_config(c)
     require(
         isinstance(c, dict) and all(type(v) is bool if k == 'skills_write_approval' else isinstance(v, str)
                                     for k, v in c.items()),
@@ -189,7 +180,7 @@ def validate(c, *, configured=True):
 
 
 # Only these non-secret operator fields are accepted from preseed/ENV.
-OPERATOR_FIELDS = tuple(FIELDS + ["workspace_size", "trusted_proxies",
+OPERATOR_FIELDS = tuple(FIELDS + ["trusted_proxies",
     "ansible_bootstrap", "ssh_keygen", "skills_write_approval", "username", "issuer", "client_id", "oidc_registration", "ssh_target", "ssh_identity"])
 CONFIG_ENV = {key: "HERMES_SETUP_" + key.upper() for key in OPERATOR_FIELDS}
 
@@ -212,7 +203,6 @@ def configure(a):
     c.setdefault('skills_write_approval', True)
     if a.source:
         source = load(a.source)
-        require_single_config(source)
         require(isinstance(source, dict) and all(type(v) is bool if k == 'skills_write_approval' else isinstance(v, str)
                                                for k, v in source.items()),
                 "Use non-secret strings except skills_write_approval, which must be a JSON boolean.")
@@ -239,7 +229,6 @@ def configure(a):
                 c[key] = value == 'true'
             else:
                 c[key] = value
-    require_single_config(c)
     require(all(all(ch.isprintable() for ch in value) for value in c.values() if isinstance(value, str)),
             "Configuration values must be printable text.")
     if not a.non_interactive:
@@ -501,7 +490,6 @@ sys.exit(0 if conn.getresponse().status == 401 else 1)
 
 
 def render(c, *, legacy_skills_policy=False):
-    require_single_config(c)
     label = {OWNER: c["installation_id"], "app.kubernetes.io/name": "hermes-gateway"}
     sel = {"matchLabels": label}
     settings = {
@@ -554,19 +542,16 @@ def render(c, *, legacy_skills_policy=False):
             "volumes.py": Path(__file__).with_name("volumes.py").read_text(),
         },
     )
-    claims = [
-        resource(
-            c,
-            "PersistentVolumeClaim",
-            n,
-            spec={
-                "accessModes": ["ReadWriteOnce"],
-                "storageClassName": c["storage_class"],
-                "resources": {"requests": {"storage": c["storage_size"]}},
-            },
-        )
-        for n in ("home",)
-    ]
+    home = resource(
+        c,
+        "PersistentVolumeClaim",
+        "home",
+        spec={
+            "accessModes": ["ReadWriteOnce"],
+            "storageClassName": c["storage_class"],
+            "resources": {"requests": {"storage": c["storage_size"]}},
+        },
+    )
     container = {
         "name": "gateway",
         "image": c.get('image', IMAGE),
@@ -727,7 +712,7 @@ def render(c, *, legacy_skills_policy=False):
             ],
         },
     )
-    return [namespace, config, *claims, deploy, service, ingress, *addon]
+    return [namespace, config, home, deploy, service, ingress, *addon]
 
 
 def revision_objects(c, password_secret='gateway-basic', *, legacy_skills_policy=False):
@@ -1079,13 +1064,6 @@ def verify_release(c, objects):
 def reviewed_feature_baseline(c, previous, actual):
     """Only exact reviewed predecessor policies/launcher, followed by full release verification."""
     digests = {
-        'ansible-bootstrap': (
-            '925d41c6f39af8cc00bc5ce3c2db8618d665391bc13a58a641bd592f960a9a92',
-            '190e41d846b8d1a0527581944a33001d3c935ef3cd0a8823549db17b858c04cc',
-            'eeedd504835abd5bd237ebcb22ea7ef6a2a02f9d05684052c5905462c9941224',
-            '6b35fc1beedcf7797960fa561e33b703b15e151a26d21fa747a09dc4f02df711',
-            '04514993d4936653fd7a0cc6b25200ed48a198c9c3ee36f2348c2c67656a1e17',
-        ),
         'ssh-bootstrap': (
             'a59c2d0b33dbf9f30b909c08adf7fe9339b393db8d689ff82243e84acbaff8f9',
             '6e46f3bdf5e83b93843f234a1bb093fe70da055f0d84b530e954dbea67f9a71c',
@@ -1166,7 +1144,7 @@ def reconcile_features(c, objects, a, render_fn=render):
     for label, spec in (("previous", actual), ("desired", desired)):
         print("  " + label + " policies: " + ", ".join(v["configMap"]["name"] for v in spec["volumes"]
               if v["name"] in ("ansible-bootstrap", "ssh-bootstrap")), flush=True)
-    print("One gateway restart; PVCs, keys, provider settings and authentication preserved.", flush=True)
+    print("One gateway restart; home PVC, keys, provider settings and authentication preserved.", flush=True)
     approve(c, a)
     require(len(stamp) == 2 and all(stamp), 'Missing Deployment concurrency metadata.')
     feature_preflight(c)
@@ -1196,7 +1174,7 @@ def reconcile_features(c, objects, a, render_fn=render):
             patch.append({'op': 'add', 'path': path, 'value': desired[group][0]['command']})
         elif 'command' in actual[group][0]:
             patch.append({'op': 'remove', 'path': path})
-    print('Reconcile: optional-feature-only Deployment patch; gateway will restart, PVCs and authentication remain unchanged.', flush=True)
+    print('Reconcile: optional-feature-only Deployment patch; gateway will restart, home PVC and authentication remain unchanged.', flush=True)
     kube(c, 'patch', 'deployment', 'gateway', '--type=json', '-p', json.dumps(patch))
     kube(c, 'rollout', 'status', 'deployment/gateway', '--timeout=300s')
     verify_release(c, objects)
@@ -1212,17 +1190,12 @@ def approve(c, a):
 
 def require_single_layout(c):
     """Read-only guard before management, independent of editable saved fields."""
-    require_single_config(c)
-    require(not lookup(c, 'persistentvolumeclaim', 'workspace', ['metadata.name'], optional=True), SINGLE_PVC_ONLY)
-    raw = lookup(c, 'deployment', 'gateway', ['spec.template.spec'], optional=True)
-    if raw:
-        pod = json.loads(raw)
-        require(not any(v.get('persistentVolumeClaim', {}).get('claimName') == 'workspace'
-                        for v in pod.get('volumes', [])), SINGLE_PVC_ONLY)
-        require(not any(m.get('mountPath', '').rstrip('/') == '/opt/data/workspace'
-                        or m.get('mountPath', '').startswith('/opt/data/workspace/')
-                        for group in ('containers', 'initContainers') for entry in pod.get(group, [])
-                        for m in entry.get('volumeMounts', [])), SINGLE_PVC_ONLY)
+    inventory = json.loads(kube(c, 'get', 'persistentvolumeclaims', '-n', c['namespace'], '-o', 'json'))
+    require(isinstance(inventory, dict) and isinstance(inventory.get('items'), list),
+            'Cannot verify namespace PVC count.')
+    require(len(inventory['items']) <= 1,
+            'More than one PVC in the namespace is unsupported. '
+            'See docs/bevore_v0.3.0_deployment.md before proceeding.')
 
 
 def install(c, a, objects):
@@ -1311,7 +1284,7 @@ def install(c, a, objects):
     print("\nReadiness: waiting up to 300 seconds for gateway.", flush=True)
     kube(c, "rollout", "status", "deployment/gateway", "--timeout=300s")
     verify_release(c, objects)
-    print("\nGateway and configured persistent claims verified. URL: " + c["public_url"], flush=True)
+    print("\nGateway and home PVC verified. URL: " + c["public_url"], flush=True)
     print(
         "Run doctor.sh for HTTPS checks; complete browser login separately. Provider setup remains operator-owned.",
         flush=True,

@@ -134,7 +134,7 @@ class FlowTests(unittest.TestCase):
 
     def test_unowned_extra_claim_fails_before_writes(self):
         api = API()
-        claim = {'metadata': api.meta('workspace', 'retired'), 'status': {'phase': 'Bound'}}
+        claim = {'metadata': api.meta('extra-data', 'extra-uid'), 'status': {'phase': 'Bound'}}
         claim['metadata']['labels'] = {}
         api.claims.append(claim)
         with self.assertRaisesRegex(ValueError, 'PVC'):
@@ -288,13 +288,6 @@ class FlowTests(unittest.TestCase):
             b.create_backup(b.Client(api, api.c, 'velero'), api.c, 'rustfs', False)
         self.assertIsNone(api.backup)
         self.assertEqual([p['metadata']['uid'] for p in api.pods], ['p'])
-
-    def test_dual_configuration_refuses_before_writes(self):
-        api = API()
-        api.c['workspace_size'] = '10Gi'
-        with self.assertRaisesRegex(ValueError, 'Earlier deployments are unsupported'):
-            b.create_backup(b.Client(api, api.c, 'velero'), api.c, 'rustfs', True)
-        self.assertEqual(api.writes, [])
 
     def test_foreign_namespace_stops_before_writes(self):
         api = API()

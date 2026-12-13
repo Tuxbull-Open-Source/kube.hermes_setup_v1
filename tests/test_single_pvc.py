@@ -14,38 +14,22 @@ from test_ms1 import CONFIG
 
 
 class SinglePVC(unittest.TestCase):
-    def test_removed_command(self):
-        parser, _ = maintenance.parser()
-        with self.assertRaises(SystemExit):
-            parser.parse_args(['migrate-storage'])
-
-    def test_live_dual_refused_before_any_writes_even_without_saved_field(self):
-        for evidence in ('claim', 'mount', 'volume', 'init-mount'):
+    def test_multiple_claims_refused_before_any_writes_without_saved_field(self):
+        for names in (('home', 'arbitrary-data'), ('other', 'unlabelled', 'third')):
             for command in ('install', 'doctor', 'restart', 'status', 'plan', 'upgrade', 'backup', 'restore', 'rotate-passwords', 'show-passwords'):
-                with self.subTest(evidence=evidence, command=command), tempfile.TemporaryDirectory() as d:
+                with self.subTest(names=names, command=command), tempfile.TemporaryDirectory() as d:
                     path = Path(d) / 'instance.json'
                     path.write_text(json.dumps(CONFIG))
                     path.chmod(0o600)
                     before = path.read_bytes()
-                    pod = {'containers': [{'volumeMounts': []}]}
-                    if evidence == 'mount':
-                        pod['containers'][0]['volumeMounts'] = [{'mountPath': '/opt/data/workspace'}]
-                    if evidence == 'init-mount':
-                        pod['initContainers'] = [{'volumeMounts': [{'mountPath': '/opt/data/workspace/nested'}]}]
-                    if evidence == 'volume':
-                        pod['volumes'] = [{'persistentVolumeClaim': {'claimName': 'workspace'}}]
                     calls = []
-                    def kube(c, *args, calls=calls, evidence=evidence, pod=pod, **kw):
+                    def kube(c, *args, calls=calls, names=names, **kw):
                         calls.append(args)
-                        self.assertEqual(args[0], 'get', 'API write before rejection')
-                        if args[1:3] == ('persistentvolumeclaim', 'workspace'):
-                            return 'workspace' if evidence == 'claim' else ''
-                        if args[1:3] == ('deployment', 'gateway'):
-                            return json.dumps(pod)
-                        self.fail('unexpected API read: ' + str(args))
+                        self.assertEqual(args, ('get', 'persistentvolumeclaims', '-n', c['namespace'], '-o', 'json'))
+                        return json.dumps({'items': [{'metadata': {'name': name}} for name in names]})
                     with (patch.object(app, 'kube', side_effect=kube),
                           patch('sys.stdout', new=io.StringIO()),
-                          self.assertRaisesRegex(app.InputError, 'Earlier deployments are unsupported')):
+                          self.assertRaisesRegex(app.InputError, 'docs/bevore_v0.3.0_deployment.md')):
                         if command in ('install', 'doctor'):
                             with patch.object(sys, 'argv', ['installer.py', command, '--config', str(path)]):
                                 app.main()
@@ -56,36 +40,17 @@ class SinglePVC(unittest.TestCase):
                     self.assertEqual(path.read_bytes(), before)
                     self.assertFalse((path.parent / 'install.lock').exists())
 
-    def test_saved_dual_refused_offline(self):
-        with (patch.object(app, 'kube') as kube,
-              self.assertRaisesRegex(app.InputError, 'docs/bevore_v0.3.0_deployment.md')):
-            app.validate(dict(CONFIG, workspace_size='10Gi'))
-        kube.assert_not_called()
-    def test_saved_legacy_cli_preserves_bytes_without_api_access(self):
-        with tempfile.TemporaryDirectory() as d:
-            path = Path(d) / 'instance.json'
-            path.write_text(json.dumps(dict(CONFIG, workspace_size='10Gi')))
-            path.chmod(0o600)
-            before = path.read_bytes()
-            for command in ('install', 'doctor', 'status', 'restart', 'plan', 'upgrade', 'backup', 'restore', 'show-passwords', 'rotate-passwords'):
-                with (self.subTest(command=command), patch.object(app, 'kube') as kube,
-                      self.assertRaisesRegex(app.InputError, 'Earlier deployments are unsupported')):
-                    if command in ('install', 'doctor'):
-                        with patch.object(sys, 'argv', ['installer.py', command, '--config', str(path)]):
-                            app.main()
-                    else:
-                        extra = {'upgrade': ['unused-plan'], 'backup': ['list'], 'restore': ['backup', '--accept-data-loss']}.get(command, [])
-                        maintenance.main(['--config', str(path), command, *extra])
-                kube.assert_not_called()
-                self.assertEqual(path.read_bytes(), before)
-                self.assertEqual(list(path.parent.iterdir()), [path])
-
-    def test_single_layout_and_missing_namespace_allow_read_only_guard(self):
-        for pod in ('', json.dumps({'containers': [{'volumeMounts': [{'mountPath': '/opt/data'}]}],
-                                   'volumes': [{'persistentVolumeClaim': {'claimName': 'home'}}]})):
-            with patch.object(app, 'kube', side_effect=['', pod]) as kube:
+    def test_empty_namespace_and_single_home_allow_read_only_guard(self):
+        for names in ((), ('home',)):
+            with patch.object(app, 'kube', return_value=json.dumps({'items': [{'metadata': {'name': n}} for n in names]})) as kube:
                 app.require_single_layout(CONFIG)
-            self.assertTrue(all(call.args[1] == 'get' for call in kube.call_args_list))
+            kube.assert_called_once_with(CONFIG, 'get', 'persistentvolumeclaims', '-n', CONFIG['namespace'], '-o', 'json')
+
+    def test_malformed_claim_inventory_fails_closed(self):
+        for value in ({}, {'items': None}, {'items': {}}, [], None):
+            with (self.subTest(value=value), patch.object(app, 'kube', return_value=json.dumps(value)),
+                  self.assertRaisesRegex(app.InputError, 'Cannot verify namespace PVC count')):
+                app.require_single_layout(CONFIG)
 
     def test_unavailable_layout_read_fails_closed(self):
         with (patch.object(app, 'kube', side_effect=app.InputError('API unavailable')),

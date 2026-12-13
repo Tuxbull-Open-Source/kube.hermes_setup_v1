@@ -1,6 +1,6 @@
-# Maintenance — v0.3.0
+# Maintenance — v0.3.1
 
-v0.3.0 ships a bounded single-PVC maintenance workflow, not blanket acceptance of
+v0.3.1 ships a bounded single-PVC maintenance workflow, not blanket acceptance of
 all MS3 scenarios. Cold capture/clean restore is live-verified; successful online
 recovery and cross-version upgrades remain unverified. Review the limits below
 before changing an installation.
@@ -124,7 +124,7 @@ size is archive-data bytes, not compressed/deduplicated physical usage. Missing
 metrics remain unknown. Completed does not by itself mean restore-tested.
 
 `backup delete BACKUP` requires one exact terminal backup name and confirmation,
-submits Velero deletion and verifies absence. It does not delete live PVCs or promise
+submits Velero deletion and verifies absence. It does not delete the live home PVC or promise
 immediate storage reclamation.
 
 ### Clean restore
@@ -134,7 +134,7 @@ snapshot association and supported format before deletion. Resource archive down
 uses certificate-validated HTTPS matching the selected BSL endpoint. It rejects
 unknown/unowned objects and active overlapping operations, including wildcard-scoped
 Velero backups. A new home claim replaces populated storage; the namespace identity
-is retained. Restored PVC bindings are cleared for dynamic provisioning.
+is retained. The restored home PVC binding is cleared for dynamic provisioning.
 
 A fail-closed init gate prevents application startup while Velero restores the payload.
 The archive checksum and member graph are checked, extraction is restricted to an

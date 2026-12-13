@@ -1,5 +1,31 @@
 # Changelog
 
+## v0.3.1 — Cleanup — 2026-12-13
+
+### Single-PVC cleanup
+
+- Removed remaining storage compatibility fields, predecessor-policy fixtures and
+  obsolete tests. Current configuration, rendering and backup/restore target only
+  the home PVC; workspace is an ordinary directory on it.
+- Simplified the read-only management guard: more than one PVC in the dedicated
+  namespace is refused before writes, regardless of claim names or labels.
+  Unknown configuration fields fail strict schema validation.
+- Aligned operational messages, documentation, seeded Ansible README and the optional
+  image-smoke layout. Historical storage claims remain visibly struck through in
+  the designated history documents.
+- Kept the four shell entrypoints thin. No automatic storage conversion, data
+  deletion, cluster mutation or deployment restart is performed by updating source.
+
+### Verification and acceptance
+
+- 267 isolated tests passed; Ruff, shell syntax and whitespace checks passed.
+- Operator testing of this cleanup release is pending. The optional real-image
+  smoke was not rerun. Earlier cold backup/clean-restore evidence remains recorded;
+  it is not a new live test of this cleanup.
+- Successful online capture/restore and a cross-version application upgrade remain
+  unverified. This cleanup does not turn those limits into completed acceptance.
+
+
 ## v0.3.0 — Single-PVC installer and maintenance — 2026-12-13
 
 This replacement release consolidates the still-applicable installation, configuration,

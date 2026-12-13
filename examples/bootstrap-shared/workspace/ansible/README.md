@@ -1,8 +1,9 @@
 # Ansible home
 
 `/opt/data/workspace/ansible` is the persistent Ansible project directory
-("ansible-home"), not another package, virtualenv or service. It is on the
-workspace PVC; the addon runtime and Hermes skills are on the home PVC.
+("ansible-home"), not another package, virtualenv or service. Workspace is an
+ordinary directory on the single home PVC at `/opt/data`, alongside the addon
+runtime and Hermes skills.
 
 | Path | Purpose |
 | --- | --- |

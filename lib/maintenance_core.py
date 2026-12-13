@@ -47,7 +47,7 @@ def guard_revision(app,c,stamps,allow_rollout=False):
 
 def restart(app,c):
     before = ownership(app,c)
-    confirm(app,c,'Restart deployment/gateway only. Sessions/tasks may be interrupted. Pending settings, images, PVCs and credentials remain unchanged.')
+    confirm(app,c,'Restart deployment/gateway only. Sessions/tasks may be interrupted. Pending settings, images, home PVC and credentials remain unchanged.')
     app.require(ownership(app,c) == before, 'Gateway/namespace changed during confirmation; restart cancelled.')
     generation=app.lookup(c,'deployment','gateway',['metadata.generation'])
     app.require(generation.isdigit(),'Missing gateway generation; no restart requested.')
@@ -108,8 +108,7 @@ def status(app,c):
         'jsonpath={range .items[*]}{.metadata.name}{"|"}{.status.containerStatuses[?(@.name=="gateway")].imageID}{"\\n"}{end}')
     print('Observed labeled gateway Pod/runtime image IDs (may include a terminating revision):')
     print(runtime or '  unavailable (no runtime image reported)')
-    for name in ['home']:
-        print('Observed PVC '+name+': '+app.lookup(c,'pvc',name,['status.phase','spec.storageClassName','spec.resources.requests.storage']))
+    print('Observed home PVC: '+app.lookup(c,'pvc','home',['status.phase','spec.storageClassName','spec.resources.requests.storage']))
     try:
         old = snapshot(app,c)['config']
         defaults={'image':app.IMAGE,'skills_write_approval':True,'ansible_bootstrap':'disabled','ssh_keygen':'disabled','trusted_proxies':'127.0.0.1/32'}
@@ -165,8 +164,8 @@ def describe(payload):
     print('Running: '+payload['running_image'])
     print('Selected ('+payload['selection']+'): '+payload['selected']['image'])
     print('Affected: gateway Deployment, immutable managed policies and namespace fingerprint; Ingress only if planned settings differ.')
-    print('One gateway interruption; PVCs, credentials and unrelated configuration preserved.')
-    print('Prerequisites: verified complete backup of all volumes and resources; review upstream migration compatibility. Image rollback cannot reverse data migrations.')
+    print('One gateway interruption; home PVC, credentials and unrelated configuration preserved.')
+    print('Prerequisites: verified complete backup of the home PVC and owned resources; review upstream migration compatibility. Image rollback cannot reverse data migrations.')
     if payload['selected']['image'] != TESTED_IMAGE:
         print('Compatibility: selected stable 1.x is NOT this installer release\'s tested application baseline; runtime compatibility remains operator responsibility.')
     print('Planned managed fields: '+(', '.join(payload['changes']) or 'none'))
