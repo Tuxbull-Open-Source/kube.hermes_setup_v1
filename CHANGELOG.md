@@ -1,5 +1,24 @@
 # Changelog
 
+## v0.3.4 — Best-effort online backup and post-setup guides — 2026-12-13
+
+- Online backup now uses non-interrupting best-effort capture by default, without
+  an additional opt-in flag. A separated warning explains dirty/unverified consistency.
+- Unsupported runtime objects and disappearing entries can be omitted; detected
+  changes and omissions are recorded privately with public aggregate counts.
+  Online hardlinks become independent captured files and are reported as changes.
+- Restore accepts declared online provenance while preserving archive checksum,
+  safe-extraction and captured-tree verification. Offline capture remains strict;
+  read, storage and transport errors still fail rather than claim success.
+- Backup confirmation explicitly names the action and quoted namespace, separated
+  from the warning by a blank line.
+- Added optional post-setup skill-installation instructions in `post-setup/skills/`,
+  with a directory README and the Matt Pocock collection guide. These files are
+  manual instructions only; the installer does not execute them.
+- 284 isolated tests pass, including real filesystem online capture/restore cases.
+  Live online capture/restore acceptance remains pending.
+
+
 ## v0.3.3 — Grouped maintenance help — 2026-12-13
 
 - Separate subcommand groups in the main maintenance-help overview with blank lines,

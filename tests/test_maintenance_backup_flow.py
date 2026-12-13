@@ -69,12 +69,16 @@ class API:
                 value = self.backup if name else {'items': []}
             elif kind == 'podvolumebackups.velero.io':
                 volumes = json.loads(self.backup['metadata']['annotations'][b.PREFIX+'volumes'])
-                value = {'items': [{'metadata': {'labels': {'velero.io/backup-uid': 'b'}}, 'spec': {'pod': {'uid': v['pod_uid']}, 'volume': v['volume']}, 'status': {'phase': 'Completed', 'snapshotID': v['volume']+'-snapshot', 'progress': {'bytesDone': 10240, 'totalBytes': 10240}}} for v in volumes]}
+                archive_bytes = json.loads(self.backup['metadata']['annotations'][b.PREFIX+'payload'])['archive_bytes']
+                value = {'items': [{'metadata': {'labels': {'velero.io/backup-uid': 'b'}}, 'spec': {'pod': {'uid': v['pod_uid']}, 'volume': v['volume']}, 'status': {'phase': 'Completed', 'snapshotID': v['volume']+'-snapshot', 'progress': {'bytesDone': archive_bytes, 'totalBytes': archive_bytes}}} for v in volumes]}
             else:
                 raise AssertionError(args)
             return '' if value is None else json.dumps(value)
         if op == 'exec':
-            return json.dumps({'format': 'single-home-tar-v1', 'archive_sha256': 'a'*64, 'archive_bytes': 10240, 'tree_sha256': 'b'*64, 'entries': 2, 'logical_bytes': 1})
+            evidence = {'format': 'single-home-tar-v1', 'archive_sha256': 'a'*64, 'archive_bytes': 10240, 'tree_sha256': 'b'*64, 'entries': 2, 'logical_bytes': 1}
+            if 'pack-online' in args:
+                evidence.update(capture_mode='online', consistency='best-effort', omitted_entries=1, changed_entries=2)
+            return json.dumps(evidence)
         self.writes.append((c['namespace'], args, data))
         if op == 'create':
             obj = json.loads(data)
@@ -132,6 +136,21 @@ class FlowTests(unittest.TestCase):
                     recorded = json.loads(api.backup['metadata']['annotations'][b.PREFIX+'inventory'])
                     self.assertEqual({r['uid'] for r in recorded}, {'d', 'home-uid', 's', 'helper'})
 
+    def test_online_capture_persists_dirty_provenance_and_warning(self):
+        api = API()
+        output = io.StringIO()
+        with patch.object(b, 'confirm', side_effect=lambda app, text, expected, **kw: print(text)) as confirm, redirect_stdout(output):
+            b.create_backup(b.Client(api, api.c, 'velero'), api.c, 'rustfs', False)
+        evidence = json.loads(api.backup['metadata']['annotations'][b.PREFIX+'payload'])
+        self.assertEqual(evidence['capture_mode'], 'online')
+        self.assertEqual(evidence['consistency'], 'best-effort')
+        self.assertEqual((evidence['omitted_entries'], evidence['changed_entries']), (1, 2))
+        self.assertIn('dirty/unverified', ' | '.join(b.backup_row(api.backup, [])))
+        self.assertIn('\n\nWARNING:', output.getvalue())
+        self.assertIn('best-effort', confirm.call_args.args[1])
+        self.assertNotIn('Full archive captured:', output.getvalue())
+        self.assertEqual(api.d['spec']['replicas'], 1)
+
     def test_unowned_extra_claim_fails_before_writes(self):
         api = API()
         claim = {'metadata': api.meta('extra-data', 'extra-uid'), 'status': {'phase': 'Bound'}}
@@ -141,7 +160,7 @@ class FlowTests(unittest.TestCase):
             b.create_backup(b.Client(api, api.c, 'velero'), api.c, 'rustfs', True)
         self.assertEqual(api.writes, [])
 
-    def test_real_socket_failure_reaches_caller_before_backup_creation(self):
+    def test_real_socket_is_recorded_without_interrupting_online_capture(self):
         import socket
         import subprocess
         import tempfile
@@ -163,9 +182,11 @@ class FlowTests(unittest.TestCase):
                 return result.stdout
             api.kube = kube
             output = io.StringIO()
-            with patch.object(b, 'confirm'), redirect_stdout(output), self.assertRaisesRegex(ValueError, 'Socket/device/unknown'):
-                b.create_backup(b.Client(api, api.c, 'velero'), api.c, 'rustfs', False)
-            self.assertIsNone(api.backup)
+            with patch.object(b, 'confirm'), redirect_stdout(output):
+                self.assertEqual(b.create_backup(b.Client(api, api.c, 'velero'), api.c, 'rustfs', False), 0)
+            evidence = json.loads(api.backup['metadata']['annotations'][b.PREFIX+'payload'])
+            self.assertEqual(evidence['omitted_entries'], 1)
+            self.assertEqual(evidence['capture_mode'], 'online')
             self.assertEqual([p['metadata']['uid'] for p in api.pods], ['p'])
             self.assertFalse(any(args[0] in {'patch', 'rollout'} for _, args, _ in api.writes))
             self.assertNotIn('private-socket', output.getvalue())
@@ -193,7 +214,7 @@ class FlowTests(unittest.TestCase):
         for error in (ValueError('transport failed'), TimeoutError('transport timed out'), KeyboardInterrupt()):
             with patch.object(target, 'get', return_value=pod), patch.object(target, 'call', side_effect=error):
                 with self.assertRaises(type(error)) as caught:
-                    b.run_payload(target, pod, 'hold', 'pack', 1024)
+                    b.run_payload(target, pod, 'hold', 'pack-online', 1024)
                 self.assertIs(caught.exception, error)
 
     def test_online_pack_failure_cleans_helper_without_interrupting_app(self):
@@ -216,7 +237,10 @@ class FlowTests(unittest.TestCase):
             def pack(*args):
                 self.assertEqual(api.d['spec']['replicas'], 1)
                 self.assertIn('p', [pod['metadata']['uid'] for pod in api.pods])
-                return p.pack(root, stage, 1024*1024)
+                import subprocess
+                result = subprocess.run([sys.executable, p.__file__, '--structured-result', 'pack-online',
+                                         root, stage, str(1024*1024)], capture_output=True, text=True, check=True)
+                return b.validate_payload_evidence(json.loads(result.stdout), mode='online')
             with patch.object(b, 'confirm'), patch.object(b, 'run_payload', side_effect=pack), redirect_stdout(io.StringIO()):
                 self.assertEqual(b.create_backup(b.Client(api, api.c, 'velero'), api.c, 'rustfs', False), 0)
             evidence = json.loads(api.backup['metadata']['annotations'][b.PREFIX+'payload'])

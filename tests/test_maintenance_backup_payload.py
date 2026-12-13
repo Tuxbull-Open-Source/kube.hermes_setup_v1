@@ -11,6 +11,209 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'lib'))
 
 
 class PayloadTests(unittest.TestCase):
+    def test_online_socket_roundtrip_and_private_persistent_report(self):
+        import json
+        import socket
+        import subprocess
+        import tarfile
+
+        import maintenance_backup_payload as p
+        with (tempfile.TemporaryDirectory() as root, tempfile.TemporaryDirectory() as stage,
+              tempfile.TemporaryDirectory() as dest, socket.socket(socket.AF_UNIX) as sock):
+            sock.bind(str(Path(root)/'private-socket'))
+            (Path(root)/'file').write_bytes(b'captured')
+            (Path(root)/'external').symlink_to('/outside/never-read')
+            command = [sys.executable, '-I', '-c', Path(p.__file__).read_text(),
+                       '--structured-result', 'pack-online', root, stage, str(1024*1024)]
+            result = subprocess.run(command, capture_output=True, text=True, check=True)
+            evidence = json.loads(result.stdout)
+            self.assertEqual(evidence.get('capture_mode'), 'online')
+            self.assertEqual(evidence['consistency'], 'best-effort')
+            self.assertEqual(evidence['omitted_entries'], 1)
+            self.assertEqual(evidence['changed_entries'], 0)
+            self.assertNotIn('private-socket', result.stdout+result.stderr)
+            report = json.loads((Path(stage)/'capture-report.json').read_text())
+            self.assertEqual(report['issues'][0]['path'], 'private-socket')
+            with tarfile.open(Path(stage)/p.PAYLOAD) as archive:
+                list(archive)
+                self.assertEqual(json.loads(archive.pax_headers['hermes.capture']), report)
+            self.assertTrue(p.restore(Path(dest), Path(stage), evidence)['verified'])
+            self.assertEqual((Path(dest)/'file').read_bytes(), b'captured')
+            self.assertEqual(os.readlink(Path(dest)/'external'), '/outside/never-read')
+            self.assertFalse((Path(dest)/'private-socket').exists())
+
+    def test_online_shrinking_file_uses_captured_bytes_and_reports_change(self):
+        from unittest.mock import patch
+
+        import maintenance_backup_payload as p
+        with (tempfile.TemporaryDirectory() as root, tempfile.TemporaryDirectory() as stage,
+              tempfile.TemporaryDirectory() as dest):
+            source = Path(root)/'file'
+            source.write_bytes(b'original long contents')
+            original_read = os.read
+            changed = False
+            def shrink(fd, size):
+                nonlocal changed
+                if not changed:
+                    changed = True
+                    source.write_bytes(b'short')
+                return original_read(fd, size)
+            with patch.object(p.os, 'read', shrink):
+                evidence = p.pack_online(Path(root), Path(stage), 1024*1024)
+            self.assertTrue(changed)
+            self.assertGreaterEqual(evidence['changed_entries'], 1)
+            p.restore(Path(dest), Path(stage), evidence)
+            self.assertEqual((Path(dest)/'file').read_bytes(), b'short')
+            self.assertEqual(evidence['logical_bytes'], 5)
+
+    def test_online_disappearing_entry_is_reported_not_fatal(self):
+        from unittest.mock import patch
+
+        import maintenance_backup_payload as p
+        with tempfile.TemporaryDirectory() as root, tempfile.TemporaryDirectory() as stage:
+            source = Path(root)/'vanishing'
+            source.write_bytes(b'gone')
+            original_listdir = os.listdir
+            def removing_listdir(fd):
+                names = original_listdir(fd)
+                if 'vanishing' in names:
+                    source.unlink(missing_ok=True)
+                return names
+            with patch.object(p.os, 'listdir', removing_listdir):
+                evidence = p.pack_online(Path(root), Path(stage), 1024*1024)
+            self.assertEqual(evidence['omitted_entries'], 1)
+            self.assertEqual(evidence['entries'], 1)
+
+    def test_online_read_errors_and_capacity_are_failures(self):
+        import errno
+        from unittest.mock import patch
+
+        import maintenance_backup_payload as p
+        for number in (errno.EIO, errno.ENOSPC, errno.EACCES, errno.ENOENT):
+            with tempfile.TemporaryDirectory() as root, tempfile.TemporaryDirectory() as stage:
+                (Path(root)/'private').write_bytes(b'data')
+                with patch.object(p.os, 'read', side_effect=OSError(number, 'private')), self.assertRaises(OSError):
+                    p.pack_online(Path(root), Path(stage), 1024*1024)
+                self.assertEqual(list(Path(stage).iterdir()), [])
+        with tempfile.TemporaryDirectory() as root, tempfile.TemporaryDirectory() as stage:
+            with self.assertRaises(ValueError):
+                p.pack_online(Path(root), Path(stage), 1)
+            self.assertEqual(list(Path(stage).iterdir()), [])
+
+    def test_online_integrity_provenance_and_nonempty_checks(self):
+        import maintenance_backup_payload as p
+        with (tempfile.TemporaryDirectory() as root, tempfile.TemporaryDirectory() as stage,
+              tempfile.TemporaryDirectory() as dest):
+            (Path(root)/'file').write_bytes(b'actual')
+            evidence = p.pack_online(Path(root), Path(stage), 1024*1024)
+            self.assertEqual(evidence['consistency'], 'best-effort')
+            with self.assertRaisesRegex(ValueError, 'provenance'):
+                p.restore(Path(dest), Path(stage), dict(evidence, omitted_entries=123))
+            self.assertEqual(list(Path(dest).iterdir()), [])
+            (Path(dest)/'keep').write_bytes(b'keep')
+            with self.assertRaisesRegex(ValueError, 'empty'):
+                p.restore(Path(dest), Path(stage), evidence)
+            (Path(dest)/'keep').unlink()
+            with open(Path(stage)/p.PAYLOAD, 'r+b') as output:
+                output.seek(4000)
+                output.write(b'corrupt')
+            with self.assertRaisesRegex(ValueError, 'corrupted'):
+                p.restore(Path(dest), Path(stage), evidence)
+            self.assertEqual(list(Path(dest).iterdir()), [])
+
+    def test_online_directory_swap_never_follows_external_symlink(self):
+        from unittest.mock import patch
+
+        import maintenance_backup_payload as p
+        with (tempfile.TemporaryDirectory() as root, tempfile.TemporaryDirectory() as stage,
+              tempfile.TemporaryDirectory() as outside):
+            (Path(root)/'directory').mkdir()
+            (Path(outside)/'secret').write_bytes(b'NEVER CAPTURE')
+            original_open = os.open
+            def swapping_open(path, flags, *args, **kwargs):
+                if path == 'directory':
+                    (Path(root)/'directory').rmdir()
+                    (Path(root)/'directory').symlink_to(outside)
+                return original_open(path, flags, *args, **kwargs)
+            with patch.object(p.os, 'open', swapping_open):
+                evidence = p.pack_online(Path(root), Path(stage), 1024*1024)
+            self.assertEqual(evidence['omitted_entries'], 1)
+            self.assertNotIn(b'NEVER CAPTURE', (Path(stage)/p.PAYLOAD).read_bytes())
+
+    def test_online_bounded_omission_report(self):
+        import json
+        from unittest.mock import patch
+
+        import maintenance_backup_payload as p
+        with tempfile.TemporaryDirectory() as root, tempfile.TemporaryDirectory() as stage:
+            # FIFO is normally supported; stand in for unsupported devices here.
+            for i in range(105):
+                os.mkfifo(Path(root)/str(i))
+            with patch.object(p.stat, 'S_ISFIFO', return_value=False):
+                evidence = p.pack_online(Path(root), Path(stage), 1024*1024)
+            report = json.loads((Path(stage)/'capture-report.json').read_text())
+            self.assertEqual(evidence['omitted_entries'], 105)
+            self.assertEqual(len(report['issues']), 100)
+            self.assertTrue(report['issues_truncated'])
+
+    def test_standalone_unexpected_payload_error_is_redacted(self):
+        import io
+        from contextlib import redirect_stderr
+        from unittest.mock import patch
+
+        import maintenance_backup_payload as p
+        errors = io.StringIO()
+        with (patch.object(sys, 'argv', ['payload', 'pack', '/root', '/stage', '1']),
+              patch.object(p, 'pack', side_effect=p.PayloadError('private dynamic filename')),
+              redirect_stderr(errors), self.assertRaises(SystemExit)):
+            p.main()
+        self.assertNotIn('private', errors.getvalue())
+
+    def test_online_staging_budget_includes_spool_and_archive(self):
+        import maintenance_backup_payload as p
+        with tempfile.TemporaryDirectory() as root, tempfile.TemporaryDirectory() as stage:
+            (Path(root)/'file').write_bytes(b'x'*(600*1024))
+            with self.assertRaisesRegex(ValueError, 'capacity'):
+                p.pack_online(Path(root), Path(stage), 1024*1024)
+            self.assertEqual(list(Path(stage).iterdir()), [])
+
+    def test_online_postread_changes_and_hardlink_materialization_reported(self):
+        from unittest.mock import patch
+
+        import maintenance_backup_payload as p
+        with (tempfile.TemporaryDirectory() as root, tempfile.TemporaryDirectory() as stage,
+              tempfile.TemporaryDirectory() as dest):
+            source = Path(root)/'a'
+            source.write_bytes(b'old')
+            os.link(source, Path(root)/'b')
+            original_add = p.tarfile.TarFile.addfile
+            def change_after_read(archive, info, stream=None):
+                original_add(archive, info, stream)
+                if info.name == 'a':
+                    source.write_bytes(b'new')
+            with patch.object(p.tarfile.TarFile, 'addfile', change_after_read):
+                evidence = p.pack_online(Path(root), Path(stage), 1024*1024)
+            self.assertGreaterEqual(evidence['changed_entries'], 2)
+            p.restore(Path(dest), Path(stage), evidence)
+            self.assertEqual((Path(dest)/'a').read_bytes(), b'old')
+            self.assertEqual((Path(dest)/'b').read_bytes(), b'new')
+
+    def test_online_directory_change_is_recorded(self):
+        from unittest.mock import patch
+
+        import maintenance_backup_payload as p
+        with tempfile.TemporaryDirectory() as root, tempfile.TemporaryDirectory() as stage:
+            (Path(root)/'old').write_bytes(b'old')
+            original_listdir = os.listdir
+            def adding_listdir(fd):
+                names = original_listdir(fd)
+                if 'old' in names:
+                    (Path(root)/'new').write_bytes(b'new')
+                return names
+            with patch.object(p.os, 'listdir', adding_listdir):
+                evidence = p.pack_online(Path(root), Path(stage), 1024*1024)
+            self.assertGreaterEqual(evidence['changed_entries'], 1)
+
     def test_structured_socket_failure_and_standalone_nonzero(self):
         import json
         import socket

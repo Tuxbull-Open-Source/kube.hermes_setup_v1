@@ -188,6 +188,14 @@ def deletion_request(resource, meta, namespace):
              'preconditions': {'uid': meta['uid'], 'resourceVersion': meta['resourceVersion']}}, path)
 
 
+def capture_notice(evidence):
+    if evidence.get('capture_mode') != 'online':
+        return ''
+    return ('WARNING: Online best-effort capture has dirty/unverified consistency; omitted entries='
+            +str(evidence['omitted_entries'])+'; changed entries='+str(evidence['changed_entries'])
+            +'. Restoring and verifying the captured tree does not establish full source fidelity or database consistency.')
+
+
 def validate_inventory(c, backup, objects, pvbs):
     """Prove required objects and FSB associations before planning deletion."""
     import maintenance_backup as b
@@ -195,7 +203,8 @@ def validate_inventory(c, backup, objects, pvbs):
         ann = backup['metadata']['annotations']
         if ann.get('hermes-setup.io/format') != b.payload.FORMAT:
             raise ValueError('Only fresh single-home full archives are supported; nothing deleted.')
-        payload_evidence = b.validate_payload_evidence(strict_json(ann['hermes-setup.io/payload']))
+        payload_evidence = b.validate_payload_evidence(strict_json(ann['hermes-setup.io/payload']),
+                                                       mode=ann.get('hermes-setup.io/mode', 'offline'))
         saved = strict_json(ann['hermes-setup.io/config'])
         capacity = b.capacity_bytes(saved['storage_size'])
         if payload_evidence['archive_bytes'] > capacity or payload_evidence['logical_bytes'] + payload_evidence['entries']*4096 > capacity:
@@ -667,7 +676,9 @@ def execute_clean(velero, c, backup, plan, objects, before, namespace, config_pa
                     raise ValueError('Restore gate did not start; no extraction or application resume.')
                 time.sleep(2)
             b.run_payload(target, pod, GATE, 'restore', plan['payload'])
-            print('Full snapshot contents verified: archive SHA256='+plan['payload']['archive_sha256']+'; tree SHA256='+plan['payload']['tree_sha256']+'; entries='+str(plan['payload']['entries'])+'. Includes tagged caches, all file bytes, links and portable metadata.', flush=True)
+            print('Captured snapshot contents verified: archive SHA256='+plan['payload']['archive_sha256']+'; tree SHA256='+plan['payload']['tree_sha256']+'; entries='+str(plan['payload']['entries'])+'. Captured file bytes, links and portable metadata verified.', flush=True)
+            if capture_notice(plan['payload']):
+                print('\n'+capture_notice(plan['payload'])+'\n', flush=True)
             remove_exact(target, 'pods', pod['metadata'])
         guard()
         if target.get('pods')['items']:
@@ -773,6 +784,8 @@ def clean_restore(velero, c, backup, pvbs, config_path):
         for key in sorted(before):
             print('  delete '+key[0]+'/'+key[1]+(' (absent from backup)' if key not in objects else ' (replace from backup)'), flush=True)
         print('Restore onto a newly provisioned home PVC; namespace identity/shared infrastructure retained. ReplicaSets/endpoints are regenerated. Original replicas='+str(plan['replicas'])+'.', flush=True)
+        if capture_notice(plan['payload']):
+            print('\n'+capture_notice(plan['payload'])+'\n', flush=True)
         b.confirm(app, 'Confirm irreversible clean replacement, including saved installer configuration.', c['context']+'/'+c['namespace'])
         config_path_ready(app, config_path, c)
         return execute_clean(velero, c, backup, plan, objects, before, namespace, config_path)

@@ -1,6 +1,6 @@
-# Maintenance — v0.3.3
+# Maintenance — v0.3.4
 
-v0.3.3 ships a bounded single-PVC maintenance workflow, not blanket acceptance of
+v0.3.4 ships a bounded single-PVC maintenance workflow, not blanket acceptance of
 all MS3 scenarios. Cold capture/clean restore is live-verified; successful online
 recovery and cross-version upgrades remain unverified. Review the limits below
 before changing an installation.
@@ -27,7 +27,7 @@ Run as the operator with existing Kubernetes permissions, without sudo:
 ./maintenance.sh plan --latest-stable
 ./maintenance.sh plan --version v1.0.3
 ./maintenance.sh upgrade PLAN
-./maintenance.sh backup create --online   # Non-interrupting; fails on unsupported/changing data
+./maintenance.sh backup create --online   # Non-interrupting best-effort capture; consistency warning
 ./maintenance.sh backup create --offline
 ./maintenance.sh backup list
 ./maintenance.sh backup delete BACKUP
@@ -97,20 +97,32 @@ inside that archive cannot cause Kopia to omit their directory contents.
 
 ### Non-interrupting capture
 
-`backup create --online` makes one bounded full-archive attempt through a separate
-read-only-source helper. It never pauses, stops or restarts the application. Source
-bytes, metadata and inode/ctime identities are checked around capture; archive contents
-are independently verified. Changing files, sockets and unsupported metadata fail
-closed rather than being omitted. This is not a database-consistent or point-in-time
-snapshot. Use `--offline` when the running application cannot satisfy these conditions.
+**Behavior since v0.3.4:** `backup create --online` makes one bounded
+best-effort archive through a separate read-only-source helper. No extra opt-in flag
+is required. It never pauses, stops or restarts the application. A blank-line-separated
+warning precedes the explicit namespace confirmation.
 
-A live attempt rejected sockets as unsupported special files. The gateway Pod UID and restart
-count remained unchanged and the helper was removed. This verifies safe refusal, not
-successful online recovery. The synchronized CLI now reports the specific safe cause
-and explicitly states that no recovery point was created; this reporting was verified
-in a further live attempt, followed by unchanged gateway identity/restarts, helper
-absence, the retained cold backup and doctor exit 0. Successful online capture/restore
-remains unverified.
+Sockets/devices and disappearing or replaced entries can be omitted. Concurrently
+changing regular files are copied as observed; no database or point-in-time consistency
+is promised. Hardlinks become independent captured files in online mode and are
+reported as changes. Offline capture remains strict and preserves hardlinks.
+
+Online backups are always marked `dirty/unverified`, even with zero detected issues.
+Omission/change counts are persisted with backup metadata. A private mode-0600
+`capture-report.json` accompanies the payload, and the same report is embedded in the
+archive PAX metadata. Detailed evidence is bounded to 100 issue records with truncated
+paths explicitly marked; aggregate counts remain available. No paths or contents are
+printed in the public summary. The staging budget accounts for temporary file spooling.
+
+Checksums and the tree digest describe actual captured archive content, not a fictional
+consistent source snapshot. Restore accepts this declared provenance, warns about
+consistency before destructive confirmation, and still verifies archive integrity,
+safe extraction and the captured tree. Read/storage/transport errors, insufficient
+capacity and invalid archives remain failures. Keep a verified cold recovery point.
+
+The new behavior passes real filesystem socket/change/restore tests and simulated
+cluster-flow tests. A live online capture/restore with this implementation remains
+unverified; earlier live tests exercised the old strict refusal path only.
 
 Online resource selection excludes controller-owned Pods/ReplicaSets while retaining
 the owned application configuration and neutral payload helper. The helper is removed

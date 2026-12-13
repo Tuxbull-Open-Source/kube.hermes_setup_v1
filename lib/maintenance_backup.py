@@ -134,19 +134,29 @@ def run_payload(target, pod, container, action, value):
             raise target.app.InputError(invalid)
         message = payload.ERROR_MESSAGES.get(code, payload.ERROR_MESSAGES['operation_failed'])
         raise target.app.InputError(message)
-    if action == 'pack':
-        validate_payload_evidence(result)
+    if action in {'pack', 'pack-online'}:
+        validate_payload_evidence(result, mode='online' if action == 'pack-online' else 'offline')
     elif result.get('verified') is not True:
         raise target.app.InputError('Full restored contents were not verified.')
     return result
 
 
-def validate_payload_evidence(value):
-    if (value.get('format') != payload.FORMAT
-            or any(not re.fullmatch('[a-f0-9]{64}', value.get(k, '')) for k in ('tree_sha256', 'archive_sha256'))
+def validate_payload_evidence(value, *, mode=None):
+    if (not isinstance(value, dict) or mode not in (None, 'online', 'offline')
+            or value.get('format') != payload.FORMAT
+            or any(not isinstance(value.get(k), str) or not re.fullmatch('[a-f0-9]{64}', value[k])
+                   for k in ('tree_sha256', 'archive_sha256'))
             or any(type(value.get(k)) is not int or value[k] < 0 for k in ('archive_bytes', 'logical_bytes', 'entries'))
             or not 1 <= value['entries'] <= payload.MAX_ENTRIES or value['archive_bytes'] < 10240):
         raise ValueError('Missing or invalid full payload evidence.')
+    provenance = {'capture_mode', 'consistency', 'omitted_entries', 'changed_entries'}
+    if provenance.intersection(value):
+        if (value.get('capture_mode') != 'online' or value.get('consistency') != 'best-effort'
+                or any(type(value.get(k)) is not int or value[k] < 0 for k in ('omitted_entries', 'changed_entries'))
+                or mode == 'offline'):
+            raise ValueError('Invalid online payload provenance.')
+    elif mode == 'online':
+        raise ValueError('Missing online payload provenance.')
     return value
 
 
@@ -249,11 +259,15 @@ class Client:
         raise self.app.InputError(f'{kind}/{name} in {self.c["namespace"]}: timeout; operation may still be running. Inspect with kubectl in the saved context; do not resume cold-backup writers.')
 
 
-def confirm(app, text, expected):
+def confirm(app, text, expected, *, backup=False):
     if not sys.stdin.isatty():
         raise app.InputError('Interactive terminal confirmation is required; no changes made.')
     print(text, flush=True)
-    if input('Type '+expected+' to continue: ') != expected:
+    prompt = 'Type '+expected+' to continue: '
+    if backup:
+        print(flush=True)
+        prompt = f'Type "{expected}" to backup hermes agent in namespace "{expected}" to continue: '
+    if input(prompt) != expected:
         raise app.InputError('Canceled; no changes made.')
 
 
@@ -270,7 +284,9 @@ def backup_row(backup, pvbs):
     meta, status = backup['metadata'], backup.get('status', {})
     good, expected, size, _ = volume_evidence(backup, pvbs)
     return [meta['name'], meta.get('creationTimestamp', 'unknown'),
-            meta.get('annotations', {}).get(PREFIX+'mode', 'unknown'), status.get('phase', 'unknown'),
+            meta.get('annotations', {}).get(PREFIX+'mode', 'unknown'),
+            'dirty/unverified' if meta.get('annotations', {}).get(PREFIX+'mode') == 'online' else 'not recovery-tested',
+            status.get('phase', 'unknown'),
             f'{good}/{expected if expected is not None else "unknown"}', human_size(size),
             status.get('expiration', 'unknown'), str(status.get('warnings', 'unknown')), str(status.get('errors', 'unknown'))]
 
@@ -278,7 +294,7 @@ def backup_row(backup, pvbs):
 def list_backups(velero, c):
     backups = velero.get('backups.velero.io', selector=OWNER+'='+c['installation_id'])['items']
     print(f'Context: {c["context"]}  Namespace: {c["namespace"]}  Times: UTC')
-    print('NAME | CREATED | MODE | STATUS | VOLUMES | PROCESSED SIZE | EXPIRES | WARN | ERROR')
+    print('NAME | CREATED | MODE | CONSISTENCY | STATUS | VOLUMES | PROCESSED SIZE | EXPIRES | WARN | ERROR')
     for backup in sorted(backups, key=lambda b: b['metadata'].get('creationTimestamp', ''), reverse=True):
         pvbs = velero.get('podvolumebackups.velero.io', selector='velero.io/backup-name='+backup['metadata']['name'])['items']
         print(' | '.join(backup_row(backup, pvbs)))
@@ -507,10 +523,13 @@ def create_backup(velero, c, storage, offline):
     replicas = deployment['spec']['replicas']
     mode = 'offline' if offline else 'online'
     print(f'Context {c["context"]}; namespace {c["namespace"]}; mode {mode}; home PVC and owned resources. Contains credentials and SSH identities.', flush=True)
-    print('Full archive: source PVC mounted read-only; separate disk emptyDir stages ALL bytes including tagged caches. Node ephemeral reservation/limit='+saved['storage_size']+'. Sparse files expand to logical bytes; insufficient capacity/unsupported types fail closed. No global Velero policy is changed.', flush=True)
+    print('Archive: source PVC mounted read-only; separate disk emptyDir stages captured bytes including tagged caches. Node ephemeral reservation/limit='+saved['storage_size']+'. Sparse files expand to logical bytes; insufficient capacity and read/storage errors fail closed. No global Velero policy is changed.', flush=True)
     warning = ('Offline capture causes downtime and may leave the gateway stopped on interruption.' if offline else
-               'Online capture never stops, restarts or pauses the app. One bounded attempt; changing files fail closed. This is NOT a database-consistent or point-in-time snapshot.')
-    confirm(velero.app, warning+' Temporary node staging holds sensitive data until helper cleanup.', c['namespace'])
+               'Online best-effort capture never stops, restarts or pauses the app. Runtime objects may be omitted and files may change; omissions/changes are recorded. Consistency is dirty/unverified even when none are observed. This is NOT a database-consistent or point-in-time snapshot.')
+    if not offline:
+        print(flush=True)
+        warning = 'WARNING: ' + warning
+    confirm(velero.app, warning+' Temporary node staging holds sensitive data until helper cleanup.', c['namespace'], backup=True)
     # Revalidate after the interactive pause, before any write.
     latest, latest_volumes, latest_resources = preflight(velero, c, offline)
     if capture_configuration(velero.app, c) != saved or latest['metadata']['resourceVersion'] != deployment['metadata']['resourceVersion'] or latest_volumes != volumes or latest_resources != resources:
@@ -539,7 +558,7 @@ def create_backup(velero, c, storage, offline):
             helper = live
             volumes = required_volumes(velero.app, c, [helper], target.get('persistentvolumeclaims')['items'])
             volumes[0]['volume'] = 'payload'
-        evidence = run_payload(target, helper, 'hold', 'pack', capacity_bytes(saved['storage_size']))
+        evidence = run_payload(target, helper, 'hold', 'pack' if offline else 'pack-online', capacity_bytes(saved['storage_size']))
         resources = inventory(target, c['installation_id'], online=not offline)
         if not offline and ({r['uid'] for r in resources if r['resource'] == 'pods'} != {helper['metadata']['uid']}
                             or any(r['resource'] == 'replicasets.apps' for r in resources)):
@@ -572,7 +591,9 @@ def create_backup(velero, c, storage, offline):
             raise velero.app.InputError('Backup did not process all payload bytes; not a full recovery point.')
         if status.get('phase') != 'Completed' or status.get('errors', 0) or errors or good != expected or not expected or progress.get('itemsBackedUp') != progress.get('totalItems') or not progress.get('totalItems'):
             raise velero.app.InputError('Backup '+name+': incomplete resource/volume evidence; not a verified full backup.')
-        print('Full archive captured: '+str(evidence['entries'])+' entries; logical bytes='+str(evidence['logical_bytes'])+'; archive SHA256='+evidence['archive_sha256']+'. Snapshot content verification requires clean restore; PVB Completed alone is not proof of recovery.', flush=True)
+        if not offline:
+            print('Online best-effort capture: dirty/unverified consistency; omitted entries='+str(evidence['omitted_entries'])+'; changed entries='+str(evidence['changed_entries'])+'. Full source fidelity is not claimed.', flush=True)
+        print(('Full archive captured: ' if offline else 'Captured archive: ')+str(evidence['entries'])+' entries; logical bytes='+str(evidence['logical_bytes'])+'; archive SHA256='+evidence['archive_sha256']+'. Snapshot content verification requires clean restore; PVB Completed alone is not proof of recovery.', flush=True)
         return 0
     except BaseException:
         if not backup_creation_attempted:
@@ -634,7 +655,7 @@ def configure_parser(subparsers):
     actions = backup.add_subparsers(dest='backup_command', required=True)
     create = actions.add_parser('create', help='Create and wait for a full filesystem backup')
     mode = create.add_mutually_exclusive_group(required=True)
-    mode.add_argument('--online', action='store_true', help='Keep app running; one bounded full-archive attempt, fail on changes; not a database/point-in-time snapshot')
+    mode.add_argument('--online', action='store_true', help='Keep app running; best-effort archive with recorded omissions/changes; dirty/unverified, not a database/point-in-time snapshot')
     mode.add_argument('--offline', action='store_true', help='Stop writers; capture through a neutral helper Pod')
     actions.add_parser('list', help='List this installation; size is reported volume-data bytes processed, not PVC capacity or physical/deduplicated storage')
     delete = actions.add_parser('delete', help='Delete one recovery point and associated data after exact-name confirmation')

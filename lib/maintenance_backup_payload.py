@@ -6,16 +6,20 @@ No extraction API is trusted with paths: validate the whole graph first, then
 create entries ourselves without following symlinks. No populated destination.
 Sparse files retain all logical bytes (allocation holes are not promised).
 ctime/inode numbers are filesystem identities, not portable restore metadata.
-Online capture checks these identities for changes, verifies the archive tree
-itself, and fails closed. It does not assert database or point-in-time consistency.
+Offline capture checks these identities and fails closed on source changes.
+Online capture is explicitly dirty/best-effort: bounded private issue evidence
+and the actual archive tree are verified, not a fictional point-in-time source.
+It does not assert database or application consistency.
 """
 import base64
+import errno
 import hashlib
 import json
 import os
 import stat
 import sys
 import tarfile
+import tempfile
 from pathlib import Path, PurePosixPath
 
 MAX_ENTRIES = 100000
@@ -156,7 +160,174 @@ def pack(root, stage, limit):
         raise
 
 
+def pack_online(root, stage, limit):
+    """Capture a dirty tree, pinning directory/file descriptors, never links.
+
+    Report names stay private in staging and the archive global PAX header.
+    Public evidence contains counts only. Counts describe observed issues, not
+    proof of absence of concurrent writes or application consistency.
+    """
+    root, stage = Path(root), Path(stage)
+    if (root.is_symlink() or stage.is_symlink() or root.resolve() == stage.resolve()
+            or root.resolve() in stage.resolve().parents or stage.resolve() in root.resolve().parents):
+        raise PayloadError('Source and staging must be disjoint real directories.')
+    if list(stage.iterdir()):
+        raise PayloadError('Staging is not empty; refusing overwrite.')
+    report = {'capture_mode': 'online', 'consistency': 'best-effort', 'omitted_entries': 0,
+              'changed_entries': 0, 'issues': [], 'issues_truncated': False}
+
+    def issue(name, code, omitted=True):
+        report['omitted_entries' if omitted else 'changed_entries'] += 1
+        if len(report['issues']) < 100:
+            report['issues'].append({'path': name[:128], 'path_truncated': len(name) > 128, 'code': code})
+        else:
+            report['issues_truncated'] = True
+
+    def attrs(path):
+        result = {k: base64.b64encode(os.getxattr(path, k, follow_symlinks=False)).decode()
+                  for k in sorted(os.listxattr(path, follow_symlinks=False))}
+        if (len(json.dumps(result)) > 1024*1024 or any(not k.startswith('user.') and k not in
+                {'system.posix_acl_access', 'system.posix_acl_default', 'security.capability', 'security.selinux'} for k in result)):
+            raise PayloadError('Extended metadata cannot be faithfully captured.')
+        return result
+
+    class SourceChanged(Exception):
+        pass
+
+    def source_call(fn, *args, **kwargs):
+        try:
+            return fn(*args, **kwargs)
+        except OSError as error:
+            if error.errno in (errno.ENOENT, errno.ENOTDIR, errno.ELOOP):
+                raise SourceChanged from None
+            raise
+
+    def identity(s):
+        return (s.st_dev, s.st_ino, s.st_mode, s.st_size, s.st_mtime_ns, s.st_ctime_ns, s.st_nlink)
+
+    path, report_path = stage/PAYLOAD, stage/'capture-report.json'
+    count = 0
+    root_fd = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    device = os.fstat(root_fd).st_dev
+    try:
+        with open(path, 'xb') as output:
+            os.chmod(path, 0o600)
+            with tarfile.open(fileobj=BoundedWriter(output, limit-262144), mode='w|', format=tarfile.PAX_FORMAT,
+                              pax_headers={'hermes.capture': json.dumps(report).ljust(262144)}) as archive:
+                def visit(parent_fd, leaf, name):
+                    try:
+                        capture(parent_fd, leaf, name)
+                    except SourceChanged:
+                        if name == '.':
+                            raise PayloadError('Source root changed during capture.') from None
+                        issue(name, 'source_disappeared_or_replaced')
+
+                def capture(parent_fd, leaf, name):
+                    nonlocal count
+                    count += 1
+                    if count > MAX_ENTRIES:
+                        raise PayloadError('Inventory limit; capture refused.')
+                    s = source_call(os.stat, leaf, dir_fd=parent_fd, follow_symlinks=False)
+                    if s.st_dev != device:
+                        raise PayloadError('Nested filesystem; capture refused.')
+                    if not (stat.S_ISDIR(s.st_mode) or stat.S_ISREG(s.st_mode)
+                            or stat.S_ISLNK(s.st_mode) or stat.S_ISFIFO(s.st_mode)):
+                        issue(name, 'unsupported_file_type')
+                        return
+                    info = tarfile.TarInfo(name)
+                    info.mode, info.uid, info.gid = stat.S_IMODE(s.st_mode), s.st_uid, s.st_gid
+                    info.mtime = s.st_mtime
+                    anchored = f'/proc/self/fd/{parent_fd}/{leaf}'
+                    info.pax_headers = {'hermes.mtime_ns': str(s.st_mtime_ns),
+                                        'hermes.atime_ns': str(s.st_atime_ns),
+                                        'hermes.xattrs': json.dumps(source_call(attrs, anchored), sort_keys=True)}
+                    if stat.S_ISDIR(s.st_mode):
+                        fd = source_call(os.open, leaf, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=parent_fd)
+                        try:
+                            info.type = tarfile.DIRTYPE
+                            archive.addfile(info)
+                            for child in sorted(os.listdir(fd)):
+                                visit(fd, child, child if name == '.' else name+'/'+child)
+                            if identity(s) != identity(os.fstat(fd)):
+                                issue(name, 'directory_changed', omitted=False)
+                        finally:
+                            os.close(fd)
+                    elif stat.S_ISREG(s.st_mode):
+                        fd = source_call(os.open, leaf, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=parent_fd)
+                        with os.fdopen(fd, 'rb') as stream:
+                            if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+                                raise PayloadError('Source type changed during capture.')
+                            initial = os.fstat(stream.fileno())
+                            # Read at most the initial length: a growing writer cannot
+                            # keep capture running forever. EOF from shrink is real
+                            # captured content, never zero padding or invented bytes.
+                            with tempfile.TemporaryFile(dir=stage) as spool:
+                                remaining = initial.st_size
+                                while remaining:
+                                    chunk = os.read(stream.fileno(), min(1024*1024, remaining))
+                                    if not chunk:
+                                        break
+                                    if archive.offset + 2*(spool.tell() + len(chunk)) + 262144 + 16384 > limit:
+                                        raise PayloadError('Payload exceeds declared staging capacity.')
+                                    spool.write(chunk)
+                                    remaining -= len(chunk)
+                                info.size = spool.tell()
+                                spool.seek(0)
+                                archive.addfile(info, spool)
+                                if identity(s) != identity(os.fstat(stream.fileno())) or info.size != initial.st_size:
+                                    issue(name, 'source_changed', omitted=False)
+                                elif initial.st_nlink > 1:
+                                    # Independent bytes avoid claiming an impossible
+                                    # coherent hardlink topology across live writes.
+                                    issue(name, 'hardlink_materialized', omitted=False)
+                    elif stat.S_ISLNK(s.st_mode):
+                        info.type = tarfile.SYMTYPE
+                        info.linkname = source_call(os.readlink, leaf, dir_fd=parent_fd)
+                        archive.addfile(info)
+                    else:
+                        info.type = tarfile.FIFOTYPE
+                        archive.addfile(info)
+
+                visit(root_fd, '.', '.')
+            # Replace the fixed-width global header after observed issues are known.
+            # It is metadata, not an extra file in the restored application tree.
+            header = tarfile.TarInfo.create_pax_global_header(
+                {'hermes.capture': json.dumps(report).ljust(262144)})
+            output.seek(0)
+            output.write(header)
+            output.flush()
+            os.fsync(output.fileno())
+        evidence = {'format': FORMAT, 'archive_sha256': digest_file(path), 'archive_bytes': path.stat().st_size}
+        _, actual = inspect_archive(path, evidence)
+        evidence.update(actual)
+        validate_archive(path, evidence)
+        with open(report_path, 'x') as output:
+            os.chmod(report_path, 0o600)
+            json.dump(report, output, sort_keys=True)
+            output.flush()
+            os.fsync(output.fileno())
+        return evidence
+    except BaseException:
+        for created in (path, report_path):
+            if created.exists():
+                created.unlink()
+        raise
+    finally:
+        os.close(root_fd)
+
+
 def validate_archive(path, evidence):
+    seen, actual = inspect_archive(path, evidence)
+    for key in ('tree_sha256', 'logical_bytes', 'entries'):
+        if actual[key] != evidence[key]:
+            raise PayloadError('Archive tree differs from inspected source; no destination writes.')
+    for key in ('capture_mode', 'consistency', 'omitted_entries', 'changed_entries'):
+        if actual.get(key) != evidence.get(key):
+            raise PayloadError('Payload capture provenance mismatch.')
+    return seen
+
+
+def inspect_archive(path, evidence):
     if (evidence.get('format') != FORMAT or path.is_symlink() or not path.is_file()
             or path.stat().st_size != evidence['archive_bytes'] or digest_file(path) != evidence['archive_sha256']):
         raise PayloadError('Full payload is missing/truncated/corrupted; no destination writes.')
@@ -202,14 +373,14 @@ def validate_archive(path, evidence):
                 row += ['symlink', member.linkname]
             records.append(row)
             seen[name] = member
+    if '.' not in seen:
+        raise PayloadError('Invalid payload root.')
     raw = json.dumps(records, ensure_ascii=True, separators=(',', ':')).encode()
-    if hashlib.sha256(raw).hexdigest() != evidence['tree_sha256']:
-        raise PayloadError('Archive tree differs from inspected source; no destination writes.')
-    if logical != evidence['logical_bytes']:
-        raise PayloadError('Payload logical size mismatch; no destination writes.')
-    if len(seen) != evidence['entries']:
-        raise PayloadError('Payload entry count mismatch.')
-    return seen
+    result = {'tree_sha256': hashlib.sha256(raw).hexdigest(), 'logical_bytes': logical, 'entries': len(seen)}
+    if 'hermes.capture' in archive.pax_headers:
+        report = json.loads(archive.pax_headers['hermes.capture'])
+        result.update({k: report[k] for k in ('capture_mode', 'consistency', 'omitted_entries', 'changed_entries')})
+    return seen, result
 
 
 def restore(root, stage, evidence):
@@ -276,7 +447,12 @@ def main():
         args = args[1:]
     try:
         action, root, stage, value = args
-        result = pack(Path(root), Path(stage), int(value)) if action == 'pack' else restore(Path(root), Path(stage), json.loads(value))
+        if action in ('pack', 'pack-online'):
+            result = (pack_online if action == 'pack-online' else pack)(Path(root), Path(stage), int(value))
+        elif action == 'restore':
+            result = restore(Path(root), Path(stage), json.loads(value))
+        else:
+            raise PayloadError(ERROR_MESSAGES['operation_failed'])
     except BaseException as error:  # noqa: BLE001 -- redact all path/content-bearing failures
         code = 'operation_failed'
         if isinstance(error, PayloadError):
@@ -285,7 +461,7 @@ def main():
             # Successful transport is not successful capture: caller MUST reject.
             print(json.dumps({'payload_error': code}, sort_keys=True))
             return
-        print(str(error) if isinstance(error, PayloadError) else ERROR_MESSAGES[code], file=sys.stderr)
+        print(ERROR_MESSAGES[code], file=sys.stderr)
         sys.exit(1)
     print(json.dumps(result, sort_keys=True))
 

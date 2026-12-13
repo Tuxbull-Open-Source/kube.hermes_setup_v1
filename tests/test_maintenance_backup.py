@@ -24,6 +24,23 @@ class ParserTests(unittest.TestCase):
 
 
 class EvidenceTests(unittest.TestCase):
+    def test_online_provenance_requires_explicit_typed_fields(self):
+        import maintenance_backup as b
+        value = {'format': b.payload.FORMAT, 'archive_sha256': 'a'*64, 'tree_sha256': 'b'*64,
+                 'archive_bytes': 10240, 'logical_bytes': 0, 'entries': 1,
+                 'capture_mode': 'online', 'consistency': 'best-effort',
+                 'omitted_entries': 0, 'changed_entries': 0}
+        self.assertEqual(b.validate_payload_evidence(value, mode='online'), value)
+        for change in ({'omitted_entries': True}, {'changed_entries': -1}, {'changed_entries': '0'},
+                       {'consistency': 'verified'}, {'capture_mode': 'offline'}, {'archive_sha256': None}):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                b.validate_payload_evidence(dict(value, **change), mode='online')
+        for invalid in (None, [], 'private-content'):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                b.validate_payload_evidence(invalid)
+        with self.assertRaises(ValueError):
+            b.validate_payload_evidence(value, mode='unknown')
+
     def test_requires_exact_completed_volume_evidence(self):
         import maintenance_backup as b
         expected = [{'pod_uid': 'pod-1', 'volume': 'home', 'claim': 'home', 'claim_uid': 'pvc-1'}]

@@ -27,6 +27,16 @@ def archive(entries):
 
 
 class ConfigurationTests(unittest.TestCase):
+    def test_online_restore_notice_never_promises_source_fidelity(self):
+        evidence = {'capture_mode': 'online', 'consistency': 'best-effort',
+                    'omitted_entries': 0, 'changed_entries': 0}
+        notice = r.capture_notice(evidence)
+        self.assertIn('dirty/unverified', notice)
+        self.assertIn('omitted entries=0', notice)
+        self.assertIn('changed entries=0', notice)
+        self.assertIn('not establish full source fidelity', notice)
+        self.assertEqual(r.capture_notice({}), '')
+
     def test_https_convergence_retry_is_bounded(self):
         from types import SimpleNamespace
         from unittest.mock import Mock
@@ -438,6 +448,28 @@ class PlanTests(unittest.TestCase):
                'spec': {'pod': {'name': 'capture', 'namespace': 'test', 'uid': 'pod'}, 'volume': 'payload'},
                'status': {'phase': 'Completed', 'snapshotID': 'snapshot', 'progress': {'bytesDone': 10240, 'totalBytes': 10240}}}
         return c, backup, objects, [pvb]
+
+    def test_online_provenance_matches_mode_and_keeps_integrity_checks(self):
+        c, backup, objects, pvbs = self.fixture()
+        ann = backup['metadata']['annotations']
+        value = json.loads(ann['hermes-setup.io/payload'])
+        value.update(capture_mode='online', consistency='best-effort', omitted_entries=2, changed_entries=3)
+        ann['hermes-setup.io/payload'] = json.dumps(value)
+        ann['hermes-setup.io/mode'] = 'offline'
+        with self.assertRaisesRegex(ValueError, 'provenance'):
+            r.validate_inventory(c, backup, objects, pvbs)
+        ann['hermes-setup.io/mode'] = 'online'
+        self.assertEqual(r.validate_inventory(c, backup, objects, pvbs)['payload'], value)
+        for field in ('capture_mode', 'consistency', 'omitted_entries', 'changed_entries'):
+            bad = dict(value)
+            bad.pop(field)
+            ann['hermes-setup.io/payload'] = json.dumps(bad)
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                r.validate_inventory(c, backup, objects, pvbs)
+        ann['hermes-setup.io/payload'] = json.dumps(value)
+        pvbs[0]['status']['progress']['bytesDone'] = 1
+        with self.assertRaisesRegex(ValueError, 'payload bytes'):
+            r.validate_inventory(c, backup, objects, pvbs)
 
     def test_incomplete_or_impossible_payload_evidence_refused(self):
         for change in ({'archive_bytes': 20*1024**3}, {'logical_bytes': 20*1024**3}):

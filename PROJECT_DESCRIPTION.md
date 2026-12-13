@@ -1,4 +1,4 @@
-# kube.hermes_setup_v1 — v0.3.3; single-PVC only since v0.3.0
+# kube.hermes_setup_v1 — v0.3.4; single-PVC only since v0.3.0
 
 ## Goal and document ownership
 
@@ -248,6 +248,24 @@ infrastructure administration or automatic application upgrade is included.
 - 268 isolated tests, including help spacing, plus Ruff and whitespace checks pass.
   This is presentation-only; deployment behavior and verification limits are unchanged.
 
+### v0.3.4 online-backup contract
+
+- `backup create --online` means non-interrupting best-effort capture, without an
+  extra opt-in flag. Separate the consistency warning from prior output with a
+  blank line; retain the explicit namespace confirmation.
+- Skip unsupported runtime objects and record omissions and detected concurrent
+  changes in the recovery payload. Mark online capture as best-effort even when
+  no changes were detected; this is not database or point-in-time consistency.
+- Verify archive bytes and the captured tree; never claim omitted source data was
+  preserved. Restore warns about the online consistency limitation while retaining
+  checksum, safe-extraction and captured-tree verification.
+- Read failures, storage exhaustion, transport failures and corrupt archives remain
+  errors. Offline capture stays strict. Keep the existing verified cold recovery
+  point until the new online path has passed capture and restore testing.
+- [x] Integrated implementation passes 284 isolated tests, including real filesystem
+  socket/change capture and restore, and simulated cluster workflows.
+- [ ] Verify a real online backup and recovery path with the new implementation.
+
 ### Remaining verification limits
 
 - Successful online capture/restore is **not proven**; safe refusal is not successful recovery.
@@ -259,6 +277,12 @@ infrastructure administration or automatic application upgrade is included.
   release scope, rather than being marked tested or silently converted to guarantees.
 
 MS4 remains separate.
+
+## Optional manual post-setup guides
+
+[Skill installation guides](post-setup/skills/README.md) document optional manual
+steps, including the Matt Pocock collection. They are not executed by the installer
+and do not constitute implementation of MS4 profile/content seeding.
 
 ## Milestone 4 — Profiles and optional seeding
 
