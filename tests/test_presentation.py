@@ -21,6 +21,7 @@ class Presentation(unittest.TestCase):
             return 'default/test'
 
         with (contextlib.redirect_stdout(output),
+              patch.object(app, 'require_single_layout'),
               patch('reconcile.handle', return_value=False),
               patch('reconcile.discovery'),
               patch.object(app, 'namespace_state', return_value=False),

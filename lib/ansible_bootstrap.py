@@ -258,13 +258,9 @@ def bootstrap(templates):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--check', action='store_true')
-    parser.add_argument('--identity')
     parser.add_argument('--requirements-text', help='non-secret exact pins for metadata-only preflight')
     parser.add_argument('--templates', default='/opt/ansible-bootstrap/templates.json')
     args = parser.parse_args()
-    if args.identity:
-        run(['/opt/hermes/.venv/bin/python', '-I', '-B', '/opt/webapp-policy/volumes.py',
-             args.identity, '/opt/data/workspace'])
     if os.getuid() == 0:
         os.setgroups([])
         os.setgid(10000)

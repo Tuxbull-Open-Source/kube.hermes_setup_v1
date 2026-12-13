@@ -1,0 +1,263 @@
+"""Real filesystem fixtures, never live cluster data."""
+import importlib.util
+import os
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'lib'))
+
+
+class PayloadTests(unittest.TestCase):
+    def test_structured_socket_failure_and_standalone_nonzero(self):
+        import json
+        import socket
+        import subprocess
+
+        import maintenance_backup_payload as p
+        with (tempfile.TemporaryDirectory() as root, tempfile.TemporaryDirectory() as stage,
+              socket.socket(socket.AF_UNIX) as sock):
+            sock.bind(str(Path(root)/'private-socket'))
+            command = [sys.executable, '-I', '-c', Path(p.__file__).read_text()]
+            args = ['pack', root, stage, str(1024*1024)]
+            result = subprocess.run(command+['--structured-result']+args, capture_output=True, text=True, check=False)
+            self.assertEqual(result.returncode, 0)
+            self.assertEqual(json.loads(result.stdout), {'payload_error': 'unsupported_file_type'})
+            self.assertEqual(result.stderr, '')
+            standalone = subprocess.run(command+args, capture_output=True, text=True, check=False)
+            self.assertNotEqual(standalone.returncode, 0)
+            self.assertIn('Socket/device/unknown', standalone.stderr)
+            for private in (root, stage, 'private-socket'):
+                self.assertNotIn(private, result.stdout+result.stderr+standalone.stderr)
+            self.assertEqual(list(Path(stage).iterdir()), [])
+
+    def test_structured_unexpected_failure_is_redacted(self):
+        import io
+        import json
+        from contextlib import redirect_stderr, redirect_stdout
+        from unittest.mock import patch
+
+        import maintenance_backup_payload as p
+        for error in (OSError('/private/path: secret bytes'), p.PayloadError('private dynamic message')):
+            output, errors = io.StringIO(), io.StringIO()
+            with (patch.object(sys, 'argv', ['payload', '--structured-result', 'pack', '/root', '/stage', '1']),
+                  patch.object(p, 'pack', side_effect=error), redirect_stdout(output), redirect_stderr(errors)):
+                p.main()
+            self.assertEqual(json.loads(output.getvalue()), {'payload_error': 'operation_failed'})
+            self.assertEqual(errors.getvalue(), '')
+
+    def test_change_during_copy_even_if_reverted_fails_closed(self):
+        from unittest.mock import patch
+
+        import maintenance_backup_payload as p
+        with tempfile.TemporaryDirectory() as root, tempfile.TemporaryDirectory() as stage:
+            source = Path(root)/'file'
+            source.write_bytes(b'original')
+            original_stat = source.stat()
+            addfile = p.tarfile.TarFile.addfile
+
+            def changing_addfile(archive, info, stream=None):
+                if info.name == 'file':
+                    source.write_bytes(b'modified')
+                    addfile(archive, info, stream)
+                    source.write_bytes(b'original')
+                    os.utime(source, ns=(original_stat.st_atime_ns, original_stat.st_mtime_ns))
+                else:
+                    addfile(archive, info, stream)
+
+            with patch.object(p.tarfile.TarFile, 'addfile', changing_addfile), self.assertRaisesRegex(ValueError, 'changed|tree'):
+                p.pack(Path(root), Path(stage), 1024*1024)
+            self.assertEqual(source.read_bytes(), b'original')
+            self.assertEqual(list(Path(stage).iterdir()), [])
+
+    def test_reverted_write_before_copy_is_still_detected(self):
+        from unittest.mock import patch
+
+        import maintenance_backup_payload as p
+        with tempfile.TemporaryDirectory() as root, tempfile.TemporaryDirectory() as stage:
+            source = Path(root)/'file'
+            source.write_bytes(b'original')
+            previous = source.stat()
+            gettarinfo = p.tarfile.TarFile.gettarinfo
+
+            def change_then_revert(archive, name, arcname):
+                if arcname == 'file':
+                    # Cross a filesystem timestamp tick before the reverted write.
+                    time.sleep(0.02)
+                    source.write_bytes(b'modified')
+                    source.write_bytes(b'original')
+                    os.utime(source, ns=(previous.st_atime_ns, previous.st_mtime_ns))
+                return gettarinfo(archive, name, arcname)
+
+            with patch.object(p.tarfile.TarFile, 'gettarinfo', change_then_revert), self.assertRaisesRegex(ValueError, 'changed'):
+                p.pack(Path(root), Path(stage), 1024*1024)
+            self.assertEqual(list(Path(stage).iterdir()), [])
+
+    def test_restore_flushes_data_before_reporting_verified(self):
+        from unittest.mock import patch
+
+        import maintenance_backup_payload as p
+        with tempfile.TemporaryDirectory() as root, tempfile.TemporaryDirectory() as stage, tempfile.TemporaryDirectory() as dest:
+            (Path(root)/'file').write_bytes(b'durable')
+            evidence = p.pack(Path(root), Path(stage), 1024*1024)
+            with patch.object(p.os, 'fsync', wraps=os.fsync) as flushed:
+                self.assertTrue(p.restore(Path(dest), Path(stage), evidence)['verified'])
+                self.assertGreaterEqual(flushed.call_count, 2)
+
+    def test_logical_size_mismatch_refused_before_extraction(self):
+        import maintenance_backup_payload as p
+        with tempfile.TemporaryDirectory() as root, tempfile.TemporaryDirectory() as stage, tempfile.TemporaryDirectory() as dest:
+            (Path(root)/'file').write_bytes(b'x'*1024)
+            evidence = p.pack(Path(root), Path(stage), 1024*1024)
+            evidence['logical_bytes'] = 0
+            with self.assertRaises(ValueError):
+                p.restore(Path(dest), Path(stage), evidence)
+            self.assertEqual(list(Path(dest).iterdir()), [])
+
+    def test_isolated_python_entrypoint_and_private_error_output(self):
+        import json
+        import subprocess
+
+        import maintenance_backup_payload as p
+        source = Path(p.__file__).read_text()
+        with tempfile.TemporaryDirectory() as root, tempfile.TemporaryDirectory() as stage, tempfile.TemporaryDirectory() as dest:
+            (Path(root)/'private-name').write_text('private-content')
+            capture = subprocess.run([sys.executable, '-I', '-c', source, 'pack', root, stage, str(1024*1024)], capture_output=True, text=True, check=True)
+            evidence = json.loads(capture.stdout)
+            restored = subprocess.run([sys.executable, '-I', '-c', source, 'restore', dest, stage, json.dumps(evidence)], capture_output=True, text=True, check=True)
+            self.assertTrue(json.loads(restored.stdout)['verified'])
+            self.assertEqual((Path(dest)/'private-name').read_text(), 'private-content')
+            repeated = subprocess.run([sys.executable, '-I', '-c', source, 'restore', dest, stage, json.dumps(evidence)], check=False, capture_output=True, text=True)
+            self.assertNotEqual(repeated.returncode, 0)
+            self.assertNotIn('private-name', capture.stdout+capture.stderr+restored.stdout+restored.stderr+repeated.stderr)
+            self.assertNotIn('private-content', capture.stdout+capture.stderr+restored.stdout+restored.stderr+repeated.stderr)
+
+    def test_unrestorable_extended_metadata_refused_before_writes(self):
+        from unittest.mock import patch
+
+        import maintenance_backup_payload as p
+        with tempfile.TemporaryDirectory() as root, tempfile.TemporaryDirectory() as stage:
+            with (patch.object(p.os, 'listxattr', return_value=['trusted.private']),
+                  patch.object(p.os, 'getxattr', return_value=b'private'),
+                  self.assertRaisesRegex(ValueError, 'metadata')):
+                p.pack(Path(root), Path(stage), 1024*1024)
+            self.assertEqual(list(Path(stage).iterdir()), [])
+
+    def test_external_hardlink_refused_before_staging_writes(self):
+        import maintenance_backup_payload as p
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            root, stage = base/'source', base/'stage'
+            root.mkdir()
+            stage.mkdir()
+            (base/'outside').write_text('external inode')
+            os.link(base/'outside', root/'inside')
+            with self.assertRaisesRegex(ValueError, 'hardlink'):
+                p.pack(root, stage, 1024*1024)
+            self.assertEqual(list(stage.iterdir()), [])
+
+    def test_capacity_collision_and_socket_fail_without_source_changes(self):
+        import socket
+
+        import maintenance_backup_payload as p
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            root, stage = base/'source', base/'stage'
+            root.mkdir()
+            stage.mkdir()
+            (root/'private').write_bytes(b'unchanged')
+            with self.assertRaises(ValueError):
+                p.pack(root, stage, 1)
+            self.assertEqual(list(stage.iterdir()), [])
+            (stage/'existing').write_text('preserve')
+            with self.assertRaises(ValueError):
+                p.pack(root, stage, 1024*1024)
+            self.assertEqual((stage/'existing').read_text(), 'preserve')
+            (stage/'existing').unlink()
+            with socket.socket(socket.AF_UNIX) as sock:
+                sock.bind(str(root/'socket'))
+                with self.assertRaisesRegex(ValueError, 'Socket'):
+                    p.pack(root, stage, 1024*1024)
+            self.assertEqual((root/'private').read_bytes(), b'unchanged')
+            self.assertEqual(list(stage.iterdir()), [])
+
+    def test_checksum_and_nonempty_destination_fail_before_extraction(self):
+        import maintenance_backup_payload as p
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            root, stage, dest = (base/n for n in ('root', 'stage', 'dest'))
+            for path in (root, stage, dest):
+                path.mkdir()
+            (root/'file').write_bytes(b'private bytes')
+            evidence = p.pack(root, stage, 1024*1024)
+            (dest/'existing').write_text('do not overwrite')
+            with self.assertRaisesRegex(ValueError, 'empty'):
+                p.restore(dest, stage, evidence)
+            self.assertEqual((dest/'existing').read_text(), 'do not overwrite')
+            (dest/'existing').unlink()
+            with open(stage/p.PAYLOAD, 'r+b') as stream:
+                stream.seek(4000)
+                stream.write(b'corrupted')
+            with self.assertRaisesRegex(ValueError, 'corrupted'):
+                p.restore(dest, stage, evidence)
+            self.assertEqual(list(dest.iterdir()), [])
+
+    def test_malicious_member_graph_rejected_without_writes(self):
+        import io
+        import tarfile
+
+        import maintenance_backup_payload as p
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            stage, dest = base/'stage', base/'dest'
+            stage.mkdir()
+            dest.mkdir()
+            for bad_name, link in (('../escape', None), ('/absolute', None), ('x/y', None), ('x', '../outside')):
+                with tarfile.open(stage/p.PAYLOAD, 'w:') as tar:
+                    root = tarfile.TarInfo('.')
+                    root.type = tarfile.DIRTYPE
+                    root.pax_headers = {'hermes.mtime_ns': '0', 'hermes.atime_ns': '0', 'hermes.xattrs': '{}'}
+                    tar.addfile(root)
+                    member = tarfile.TarInfo(bad_name)
+                    member.pax_headers = dict(root.pax_headers)
+                    if link:
+                        member.type = tarfile.LNKTYPE
+                        member.linkname = link
+                    tar.addfile(member, io.BytesIO())
+                evidence = {'format': p.FORMAT, 'archive_bytes': (stage/p.PAYLOAD).stat().st_size,
+                            'archive_sha256': p.digest_file(stage/p.PAYLOAD), 'entries': 2}
+                with self.subTest(path=bad_name), self.assertRaises(ValueError):
+                    p.restore(dest, stage, evidence)
+                self.assertEqual(list(dest.iterdir()), [])
+            self.assertFalse((base/'escape').exists())
+
+    def test_tagged_tree_roundtrip(self):
+        self.assertIsNotNone(importlib.util.find_spec('maintenance_backup_payload'), 'full-fidelity payload implementation missing')
+        import maintenance_backup_payload as p
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root/'addon-venv').mkdir()
+            (root/'addon-venv/CACHEDIR.TAG').write_bytes(b'Signature: 8a477f597d28d172789f06886806bc55\nprivate marker')
+            (root/'addon-venv/private').write_bytes(bytes(range(256))*50)
+            os.link(root/'addon-venv/private', root/'hardlink')
+            (root/'symlink').symlink_to('/outside/do-not-follow')
+            (root/'.kopiaignore').write_text('*\n')
+            (root/'CACHEDIR.TAG').write_bytes(b'Signature: 8a477f597d28d172789f06886806bc55')
+            os.chmod(root/'addon-venv/private', 0o640)
+            os.setxattr(root/'addon-venv/private', 'user.synthetic', b'\x00metadata\xff')
+            os.mkfifo(root/'pipe', 0o600)
+            os.utime(root/'addon-venv/private', ns=(1234567890123456789, 1234567890123456789))
+            baseline = p.scan(root)
+            with tempfile.TemporaryDirectory() as stage, tempfile.TemporaryDirectory() as destination:
+                evidence = p.pack(root, Path(stage), 1024*1024)
+                self.assertEqual(p.scan(root), baseline)
+                p.restore(Path(destination), Path(stage), evidence)
+                restored = Path(destination)
+                self.assertEqual(p.scan(restored), baseline)
+                self.assertEqual((restored/'hardlink').stat().st_ino, (restored/'addon-venv/private').stat().st_ino)
+
+
+if __name__ == '__main__':
+    unittest.main()

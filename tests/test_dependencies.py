@@ -23,7 +23,7 @@ class Dependencies(unittest.TestCase):
         self.assertTrue(set(REQUESTED) <= pins.keys())
         self.assertEqual(pins['ansible'], '15.1.0')
         self.assertEqual(pins['ansible-core'], '2.22.1')
-        objects = app.render(dict(CONFIG, workspace_size='10Gi', ansible_bootstrap='enabled'))
+        objects = app.render(dict(CONFIG, ansible_bootstrap='enabled'))
         data = next(o['data'] for o in objects if o['metadata']['name'].startswith('gateway-ansible-'))
         self.assertEqual(data['requirements.txt'], addon.REQUIREMENTS.read_text())
         self.assertEqual(addon.IMPORTS['python-dateutil'], 'dateutil')
@@ -46,7 +46,7 @@ class Dependencies(unittest.TestCase):
         self.assertIn('not** fixed by installing into this controller', text)
         self.assertNotIn('ansible-config dump', text)
         templates = json.loads(next(o['data']['templates.json'] for o in app.render(
-            dict(CONFIG, workspace_size='10Gi', ansible_bootstrap='enabled'))
+            dict(CONFIG, ansible_bootstrap='enabled'))
             if o['metadata']['name'].startswith('gateway-ansible-')))
         self.assertIn('workspace/ansible/requirements.txt', templates)
         self.assertIn('requests==2.34.2', templates['workspace/ansible/requirements.txt'])

@@ -16,7 +16,7 @@ from test_ms1 import CONFIG
 
 class Seed(unittest.TestCase):
     def objects(self, enabled=True):
-        return app.render(dict(CONFIG, workspace_size='10Gi',
+        return app.render(dict(CONFIG,
                                ansible_bootstrap='enabled' if enabled else 'disabled'))
 
     def templates(self):
@@ -98,7 +98,7 @@ class Seed(unittest.TestCase):
     def test_reviewed_pre_agents_revision_reconciles(self, with_agents=False):
         import copy
         import hashlib
-        c = dict(CONFIG, workspace_size='10Gi', ansible_bootstrap='enabled')
+        c = dict(CONFIG, ansible_bootstrap='enabled')
         objects = self.objects()
         policy = next(o for o in objects if o['metadata']['name'].startswith('gateway-ansible-'))
         previous_data = json.loads((Path(__file__).parent / 'fixtures/ansible-policy-v1.json').read_text())
@@ -135,7 +135,7 @@ class Seed(unittest.TestCase):
         for name in ['gateway-ansible-925d41c6f39af8cc', 'gateway-ansible-190e41d846b8d1a0',
                      'gateway-ansible-eeedd504835abd5b']:
             with self.subTest(policy=name):
-                c = dict(CONFIG, workspace_size='10Gi', ansible_bootstrap='enabled')
+                c = dict(CONFIG, ansible_bootstrap='enabled')
                 objects = self.objects()
                 actual = next(o for o in objects if o['kind'] == 'Deployment')['spec']['template']['spec']
                 actual['volumes'][-1]['configMap']['name'] = name

@@ -60,7 +60,7 @@ class Matrix(unittest.TestCase):
     def test_auth_optional_and_revision_matrix(self):
         for mode, ansible, ssh, approval, revision in itertools.product(
                 ('username-password', 'oidc'), (False, True), (False, True), (False, True), (False, True)):
-            c = dict(CONFIG, workspace_size='10Gi', skills_write_approval=approval,
+            c = dict(CONFIG, skills_write_approval=approval,
                      ansible_bootstrap='enabled' if ansible else 'disabled', ssh_keygen='enabled' if ssh else 'disabled')
             if mode == 'oidc':
                 c.pop('username')
@@ -72,13 +72,13 @@ class Matrix(unittest.TestCase):
                 names = [call.args[2] for call in probes]
                 self.assertEqual('packages' in names, ansible)
                 self.assertEqual('ssh' in names, ssh)
-                self.assertIn('PVC/workspace', text)
+                self.assertNotIn('PVC/workspace', text)
                 self.assertIn('saved ' + str(approval).lower(), text)
                 counts = {name: sum(line.startswith('  ' + name + ' ') for line in text.splitlines()) for name in ('OK', 'WARN', 'FAIL', 'SKIP')}
                 self.assertIn(' '.join(f'{name}={count}' for name, count in counts.items()), text)
 
     def test_addon_policy_drift_blocks_runtime_probes(self):
-        c = dict(CONFIG, workspace_size='10Gi', ansible_bootstrap='enabled')
+        c = dict(CONFIG, ansible_bootstrap='enabled')
         code, text, _, probes = self.diagnose(c, drift='addon')
         self.assertEqual(code, 1, text)
         self.assertFalse(probes, text)

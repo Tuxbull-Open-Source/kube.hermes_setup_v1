@@ -30,7 +30,7 @@ Only normal `install.sh`, after separate review/approval, can apply supported ed
 | `ssh_target`, `ssh_identity` | When present, private-file metadata and a separate bounded batch SSH connection probe before Kubernetes access; local execution needs neither. OpenSSH handles authentication; doctor never opens the key. |
 | `image` | Gateway and init image reference equals the saved digest pin; absent legacy selection retains the documented reference pin. |
 | `image_amd64_digest`, `image_arm64_digest` | Validated saved resolution metadata, not a new registry lookup or running-platform attestation. |
-| `storage_class`, `storage_size`, optional `workspace_size` | Each configured PVC is owned/Bound and has the selected class, requested capacity and access mode; Deployment volumes/mounts match. No absent legacy workspace claim is invented. |
+| `storage_class`, `storage_size` | The single home PVC is owned/Bound and has the selected class, requested capacity and access mode; Deployment volumes/mounts match. `/opt/data/workspace` is an ordinary directory on the home PVC. |
 | `public_url`, `ingress_class` | Service selector/port/backend, Ingress class/host/backend, public certificate-validated HTTPS status. |
 | `trusted_proxies` | Saved effective list equals the deployed managed policy; absent legacy field means loopback-only trust. This does not identify the actual proxy source network. |
 | `mode`, `username` | Selected native policy, projected environment including username and Secret references, Secret ownership/immutability/type only; no password/hash values. |
@@ -101,12 +101,7 @@ onboarding is informational and Webapp-managed, and does not affect the result.
 The implementation is covered by offline unit tests, a synthetic cluster matrix
 covering both authentication modes, optional-feature combinations, true/false
 approval and original/revised policies, and disposable filesystem metadata tests.
-The v0.2.0 release suite passes **142 tests**. The obsolete custom audit-guard
-test was removed when Ansible version probes switched to real entrypoints.
-Live execution as the operator on the designated k3s checkout returned
-**30 OK, 0 WARN, 0 FAIL, 3 SKIP; exit 0**, including the corrected Ansible
-version probes on the installed image. The operator accepted the report.
-The three skips reflect local transport, inactive native authentication in OIDC
-mode, and deliberately unverified effective agent PATH/aliases. This is not a
-new browser/MFA, backup/restore or multi-architecture acceptance claim.
-Shell syntax, lint, documentation-link and diff checks accompany the release.
+See [maintenance validation](MAINTENANCE.md#validation-and-remaining-acceptance)
+for the verified single-PVC cold-restore doctor result. Doctor success is not
+browser/MFA, successful online recovery, cross-version upgrade or multi-architecture
+acceptance. Earlier deployments: see [guide](bevore_v0.3.0_deployment.md).

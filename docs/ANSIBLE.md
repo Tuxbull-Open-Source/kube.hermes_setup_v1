@@ -2,12 +2,13 @@
 
 Disabled by default, including legacy configurations. This addon uses the existing
 `prepare-volumes` init container, the same pinned image as Hermes, and the same
-home/workspace PVC mounts. It does not activate or modify Hermes' Python environment.
+single persistent home mount at `/opt/data`, with `/opt/data/workspace` as an ordinary directory.
+It does not activate or modify Hermes' Python environment.
 
 ## Enable
 
 For a new installation, select `enabled` at the configure prompt, or put
-`"ansible_bootstrap": "enabled"` in non-secret preseed answers. Both PVCs are required.
+`"ansible_bootstrap": "enabled"` in non-secret preseed answers. The workspace shares the home PVC.
 For an existing installation:
 
 ```sh
@@ -28,7 +29,7 @@ create the addon during init. Interrupted addon creation is not automatically re
 Reconciliation creates a content-addressed, immutable `gateway-ansible-*` ConfigMap
 and patches only the init command/capabilities/mounts and gateway command/mounts.
 A UID/resourceVersion guard prevents concurrent Deployment replacement. The base
-`gateway-policy`, authentication, Namespace identity, profiles and PVCs are retained.
+`gateway-policy`, authentication, Namespace identity, profiles and the home PVC are retained.
 No immutable ConfigMap is deleted/recreated. Other configuration changes remain rejected.
 Normal install displays the scoped diff and asks for target confirmation before
 changes; `--confirm CONTEXT/NAMESPACE` supplies unattended approval.
@@ -129,12 +130,11 @@ successfully. No interactive editor is launched by verification.
 Existing environments must match **all pinned versions** and pass the imports/check;
 missing or mismatched dependencies are listed and stop without repair, rebuild,
 upgrade or uninstallation. Compatible extra packages are retained. The expanded
-requirements therefore introduce an **explicit migration boundary** for old venvs:
-normal install may recognize the old policy, but it will not restart or install
-packages until the operator separately approves and completes the constrained
-migration. Do not delete the venv/PVC or bypass preflight. A matching existing
-installation can use normal install after that approval/work; no special flag exists.
-No live dependency migration was performed by the isolated validation.
+requirements are a strict preflight boundary: normal install will not restart
+or install packages when the existing environment does not match. Dependency
+changes require separate operator approval and validation. Do not delete the
+venv/PVC or bypass preflight. A matching existing installation can use normal
+install; no special flag exists.
 
 The `tbo-ansible` template now distinguishes unresolved FQCN/collection errors from
 Python import failures, including controller versus managed/delegated execution.
@@ -215,34 +215,7 @@ the addon venv. See upstream
 [local.py](https://github.com/NousResearch/hermes-agent/blob/v1.0.2/terminal_backends/local.py)
 and [environment_session_env.py](https://github.com/NousResearch/hermes-agent/blob/v1.0.2/terminal_backends/environment_session_env.py).
 
-**Current live acceptance (2026-12-12):** the explicitly approved fresh rebuild of
-`test` and both PVCs installed the full 42-package policy, including pyvim 3.0.3.
-All pins/imports and pip check passed as UID/GID 10000; uv 0.13.14 and Python
-3.13.18 are verified. Inventory graph contains localhost only; syntax and localhost
-ping passed (`ok=1 changed=0 unreachable=0 failed=0`). All 16 seed files matched
-the mounted source. The actual noninteractive native terminal passed HOME, PATH,
-wrappers, aliases, Hermes Python preservation and pyvim help with auth reads blocked.
-Native discovery loaded tbo-ansible and complete AGENTS context. Second bootstrap
-created zero files and preserved key fingerprint, seed/addon/home metadata and a
-task-owned custom fixture, which was removed afterward. Repeat configure/install/
-doctor preserved configuration bytes/mtime and all 11 inspected resource UID/
-resourceVersions. The old customized skills/packages were erased by the approved
-reset, not migrated. No remote Ansible enrollment or execution was performed.
-
-**Subsequent login-PATH correction (2026-12-12):** the earlier alias-only seeds
-lost addon PATH in a direct UID-10000 login shell. All three live shell files were
-verified against the exact pristine installer SHA-256 before a separately
-approved, guarded correction; customized files must instead be preserved for
-operator review. The existing `/opt/data/.profile -> /opt/data/home/.profile`
-symlink was preserved. No restart, reset, Secret, key or PVC operation was needed.
-UID-10000 `bash -lc` now resolves ansible, uv, pyvim and Hermes Python with both
-`HOME=/opt/data` and `HOME=/opt/data/home`; repeat sourcing is unchanged. The real
-native noninteractive `terminal_tool` also passed wrappers, aliases and pyvim help
-with credential/config reads blocked in that isolated probe (expected guard
-warnings, not a live gateway config failure). This does not refresh existing
-terminal snapshots: start a **new terminal session**. Bootstrap remains
-create-missing-only; updating repository templates alone does not migrate existing
-shell files or replace the mounted immutable seed policy.
+Earlier deployments: see [guide](bevore_v0.3.0_deployment.md).
 
 ## Verify in the main container
 
@@ -296,17 +269,6 @@ pre-AGENTS policy `gateway-ansible-190e41d846b8d1a0`, and pre-dependency policy
 `gateway-ansible-eeedd504835abd5b`, validates the full content
 digest and the existing release, and moves to the new content-addressed seed
 policy with one gateway restart. The old ConfigMap is
-retained; all existing files, auth/provider state and PVCs are preserved. Unknown
-policy revisions or drift stop without overwrite. General migrations remain unsupported.
+retained; all existing files, auth/provider state and the home PVC are preserved. Unknown
+policy revisions or drift stop without overwrite.
 A repeat reconcile/install is read-only.
-
-Historical acceptance of the prior **36-package policy (without pyvim)**: it was validated through the
-approved fresh k3s installation on empty home/workspace PVCs, together with OIDC
-and explicitly enabled outgoing SSH generation. All pinned versions, the 15 extra
-imports and pip check passed as UID/GID 10000. Native skill discovery and scoped
-`AGENTS.md` context loading passed with credential/config reads blocked in the
-acceptance process. Inventory, syntax check and localhost ping passed (`ok=1`,
-`changed=0`, `unreachable=0`, `failed=0`). A second bootstrap created zero files;
-addon/seed/SSH metadata and the public fingerprint remained unchanged. Repeat
-configure/install/doctor changed no resource UID/resourceVersion. No remote
-Ansible operation or provider setup is part of this validation.

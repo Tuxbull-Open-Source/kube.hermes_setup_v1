@@ -57,7 +57,16 @@ def load(path):
     return json.loads(Path(path).read_text(), object_pairs_hook=pairs)
 
 
+SINGLE_PVC_ONLY = ('Earlier deployments are unsupported by v0.3.0. '
+                   'See docs/bevore_v0.3.0_deployment.md before proceeding.')
+
+
+def require_single_config(c):
+    require(not isinstance(c, dict) or 'workspace_size' not in c, SINGLE_PVC_ONLY)
+
+
 def validate(c, *, configured=True):
+    require_single_config(c)
     require(
         isinstance(c, dict) and all(type(v) is bool if k == 'skills_write_approval' else isinstance(v, str)
                                     for k, v in c.items()),
@@ -87,18 +96,10 @@ def validate(c, *, configured=True):
         keys.add("ansible_bootstrap")
         require(c["ansible_bootstrap"] in ("enabled", "disabled"),
                 "ansible_bootstrap must be enabled or disabled.")
-        require(c["ansible_bootstrap"] != "enabled" or "workspace_size" in c,
-                "Ansible bootstrap requires the separate workspace PVC.")
     if "ssh_keygen" in c:
         keys.add("ssh_keygen")
         require(c["ssh_keygen"] in ("enabled", "disabled"),
                 "ssh_keygen must be enabled or disabled.")
-    if "workspace_size" in c:
-        keys.add("workspace_size")
-        require(
-            re.fullmatch(r"[1-9][0-9]*(?:Gi|Mi)", c["workspace_size"]),
-            "Use a positive workspace size in Mi or Gi.",
-        )
     if "trusted_proxies" in c:
         keys.add("trusted_proxies")
         for peer in c["trusted_proxies"].split(","):
@@ -206,11 +207,12 @@ def configure(a):
                 "Configuration directory must be mode 700.")
         before = path.read_bytes()
         old = validate(load(path))
-    c = dict(old) if old else {"storage_size": "10Gi", "workspace_size": "10Gi",
+    c = dict(old) if old else {"storage_size": "10Gi",
                                "ansible_bootstrap": "disabled", "ssh_keygen": "disabled"}
     c.setdefault('skills_write_approval', True)
     if a.source:
         source = load(a.source)
+        require_single_config(source)
         require(isinstance(source, dict) and all(type(v) is bool if k == 'skills_write_approval' else isinstance(v, str)
                                                for k, v in source.items()),
                 "Use non-secret strings except skills_write_approval, which must be a JSON boolean.")
@@ -237,6 +239,7 @@ def configure(a):
                 c[key] = value == 'true'
             else:
                 c[key] = value
+    require_single_config(c)
     require(all(all(ch.isprintable() for ch in value) for value in c.values() if isinstance(value, str)),
             "Configuration values must be printable text.")
     if not a.non_interactive:
@@ -276,8 +279,7 @@ def configure(a):
             ("storage_class", "Storage class for persistent data"),
             ("ingress_class", "Ingress class for Webapp routing"),
             ("public_url", "Webapp URL (required, e.g. https://hermes.example.com)"),
-            ("storage_size", "Home capacity (Mi/Gi)"),
-            ("workspace_size", "Workspace capacity (Mi/Gi; absent legacy value keeps single PVC)"),
+            ("storage_size", "Persistent data capacity including workspace (Mi/Gi)"),
             ("trusted_proxies", "Trusted proxy IPs/CIDRs, comma separated (absent means loopback only)"),
             ("ansible_bootstrap", "Optional Ansible bootstrap: enabled/disabled"),
             ("ssh_keygen", "Optional SSH key generation inside Hermes Agent: enabled/disabled"),
@@ -499,6 +501,7 @@ sys.exit(0 if conn.getresponse().status == 401 else 1)
 
 
 def render(c, *, legacy_skills_policy=False):
+    require_single_config(c)
     label = {OWNER: c["installation_id"], "app.kubernetes.io/name": "hermes-gateway"}
     sel = {"matchLabels": label}
     settings = {
@@ -559,10 +562,10 @@ def render(c, *, legacy_skills_policy=False):
             spec={
                 "accessModes": ["ReadWriteOnce"],
                 "storageClassName": c["storage_class"],
-                "resources": {"requests": {"storage": c["workspace_size"] if n == "workspace" else c["storage_size"]}},
+                "resources": {"requests": {"storage": c["storage_size"]}},
             },
         )
-        for n in (("home", "workspace") if "workspace_size" in c else ("home",))
+        for n in ("home",)
     ]
     container = {
         "name": "gateway",
@@ -598,12 +601,10 @@ def render(c, *, legacy_skills_policy=False):
         "containers": [container],
         "volumes": [
             {"name": n, "persistentVolumeClaim": {"claimName": n}}
-            for n in (("home", "workspace") if "workspace_size" in c else ("home",))
+            for n in ("home",)
         ]
         + [{"name": "policy", "configMap": {"name": "gateway-policy"}}],
     }
-    if "workspace_size" in c:
-        container["volumeMounts"].append({"name": "workspace", "mountPath": "/opt/data/workspace"})
     pod["initContainers"] = [
         {
             "name": "prepare-volumes",
@@ -614,7 +615,6 @@ def render(c, *, legacy_skills_policy=False):
                 "-B",
                 "/opt/webapp-policy/volumes.py",
                 c["installation_id"],
-                *(["/opt/data/workspace"] if "workspace_size" in c else []),
             ],
             "securityContext": {
                 "runAsUser": 0,
@@ -643,9 +643,12 @@ def render(c, *, legacy_skills_policy=False):
         pod['volumes'].append({'name': 'ansible-bootstrap', 'configMap': {'name': name}})
         container['volumeMounts'].append({'name': 'ansible-bootstrap', 'mountPath': '/opt/ansible-bootstrap', 'readOnly': True})
         pod['initContainers'][0]['securityContext']['capabilities']['add'] += ['SETUID', 'SETGID']
+        # Initialize home first, then let the addon create ordinary directories.
+        prepare = pod['initContainers'][0]['command']
+        addon_command = ['/opt/hermes/.venv/bin/python', '-I', '-B',
+                         '/opt/ansible-bootstrap/ansible_bootstrap.py']
         pod['initContainers'][0]['command'] = [
-            '/opt/hermes/.venv/bin/python', '-I', '-B',
-            '/opt/ansible-bootstrap/ansible_bootstrap.py', '--identity', c['installation_id']]
+            '/bin/sh', '-ec', shlex.join(prepare) + '; exec ' + shlex.join(addon_command)]
     # Inherit the vendor PATH unchanged; addon wrappers never expose their Python.
     # Append user bins so writable user commands do not shadow vendor/system tools.
     addon_path = '/opt/data/ansible/bin:/opt/data/uv/bin:' if c.get('ansible_bootstrap') == 'enabled' else ''
@@ -837,7 +840,7 @@ def prerequisites(c):
     raise InputError("Missing " + tool + ". " + hint + ". No packages were installed.")
 
 
-def kube(c, *args, data=None):
+def kube(c, *args, data=None, timeout=None):
     prerequisites(c)
     p = subprocess.run(
         kube_command(c, args),
@@ -845,7 +848,7 @@ def kube(c, *args, data=None):
         input=data if data is not None else "",
         text=True,
         capture_output=True,
-        timeout=330 if args[0] == "rollout" else 40,
+        timeout=timeout if timeout is not None else (330 if args[0] == "rollout" else 40),
     )
     require(
         p.returncode == 0,
@@ -1207,7 +1210,23 @@ def approve(c, a):
     require(a.confirm == target, "No changes approved; use --confirm CONTEXT/NAMESPACE or an interactive terminal.")
 
 
+def require_single_layout(c):
+    """Read-only guard before management, independent of editable saved fields."""
+    require_single_config(c)
+    require(not lookup(c, 'persistentvolumeclaim', 'workspace', ['metadata.name'], optional=True), SINGLE_PVC_ONLY)
+    raw = lookup(c, 'deployment', 'gateway', ['spec.template.spec'], optional=True)
+    if raw:
+        pod = json.loads(raw)
+        require(not any(v.get('persistentVolumeClaim', {}).get('claimName') == 'workspace'
+                        for v in pod.get('volumes', [])), SINGLE_PVC_ONLY)
+        require(not any(m.get('mountPath', '').rstrip('/') == '/opt/data/workspace'
+                        or m.get('mountPath', '').startswith('/opt/data/workspace/')
+                        for group in ('containers', 'initContainers') for entry in pod.get(group, [])
+                        for m in entry.get('volumeMounts', [])), SINGLE_PVC_ONLY)
+
+
 def install(c, a, objects):
+    require_single_layout(c)
     require(not a.confirm or a.confirm == c["context"] + "/" + c["namespace"],
             "--confirm must match CONTEXT/NAMESPACE.")
     require(
@@ -1254,12 +1273,6 @@ def install(c, a, objects):
         not present.get("Deployment/gateway")
         or present.get("PersistentVolumeClaim/home"),
         "Home claim missing for an existing Deployment; restore operator-managed backup, never initialize replacement data.",
-    )
-    require(
-        not present.get("Deployment/gateway")
-        or "workspace_size" not in c
-        or present.get("PersistentVolumeClaim/workspace"),
-        "Workspace claim missing for an existing Deployment; operator recovery required.",
     )
     if exists and present.get('Deployment/gateway'):
         # Preserve partial route/service recovery only after verifying the complete
@@ -1424,6 +1437,7 @@ def main():
     c = validate(load(a.config))
     objects = render(c)
     if action == "doctor":
+        require_single_layout(c)
         from doctor import run
         sys.exit(run(sys.modules[__name__], c))
     elif a.render:
@@ -1435,6 +1449,7 @@ def main():
             json.dumps({"apiVersion": "v1", "kind": "List", "items": objects}, indent=2)
         )
     else:
+        require_single_layout(c)
         with open(Path(a.config).parent / "install.lock", "a") as lock:
             try:
                 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)

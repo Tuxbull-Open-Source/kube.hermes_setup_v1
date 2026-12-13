@@ -1,4 +1,4 @@
-"""Separate workspace and explicit legacy migration contracts."""
+"""Single-home workspace and legacy rejection contracts."""
 import sys
 import unittest
 from pathlib import Path
@@ -9,24 +9,44 @@ from test_ms1 import CONFIG
 
 
 class Workspace(unittest.TestCase):
-    def test_explicit_workspace_preserves_legacy_policy_and_cwd(self):
-        old = app.render(CONFIG)
-        new = app.render(app.validate(dict(CONFIG, workspace_size='10Gi')))
-        self.assertEqual(next(o for o in old if o['kind'] == 'ConfigMap'),
-                         next(o for o in new if o['kind'] == 'ConfigMap'))
-        self.assertEqual([o['metadata']['name'] for o in new if o['kind'] == 'PersistentVolumeClaim'], ['home', 'workspace'])
-        pod = next(o for o in new if o['kind'] == 'Deployment')['spec']['template']['spec']
-        self.assertIn({'name': 'workspace', 'mountPath': '/opt/data/workspace'}, pod['containers'][0]['volumeMounts'])
-        self.assertEqual(pod['containers'][0]['workingDir'], '/opt/data')
-        self.assertIn({'name': 'TERMINAL_CWD', 'value': '/opt/data/workspace'}, pod['containers'][0]['env'])
+    def test_single_pvc_ansible_initializes_only_home_before_addon(self):
+        import shlex
+        c = app.validate(dict(CONFIG, ansible_bootstrap='enabled'))
+        objects = app.render(c)
+        self.assertEqual([o['metadata']['name'] for o in objects
+                          if o['kind'] == 'PersistentVolumeClaim'], ['home'])
+        pod = next(o for o in objects if o['kind'] == 'Deployment')['spec']['template']['spec']
+        for container in pod['containers'] + pod['initContainers']:
+            self.assertFalse(any(m['mountPath'] == '/opt/data/workspace'
+                                 for m in container['volumeMounts']))
+        command = pod['initContainers'][0]['command']
+        self.assertEqual(command[:2], ['/bin/sh', '-ec'])
+        prepare, addon = command[2].split('; exec ')
+        self.assertEqual(shlex.split(prepare)[-2:], ['/opt/webapp-policy/volumes.py', c['installation_id']])
+        self.assertNotIn('--identity', shlex.split(addon))
+        self.assertEqual(shlex.split(addon)[-1], '/opt/ansible-bootstrap/ansible_bootstrap.py')
 
-    def test_bind_mount_detection_uses_mount_table(self):
+    def test_single_home_bootstrap_keeps_workspace_on_repeat(self):
+        import os
+        import tempfile
         from unittest.mock import patch
 
-        import volumes
-        with patch.object(Path, 'read_text', return_value='100 99 8:1 /pvc/home /opt/data rw - ext4 /dev/sda rw\n101 100 8:1 /pvc/work /opt/data/workspace rw - ext4 /dev/sda rw\n'):
-            self.assertTrue(volumes.is_mount(Path('/opt/data/workspace')))
-            self.assertFalse(volumes.is_mount(Path('/opt/data/other')))
+        import ansible_bootstrap as addon
+        from volumes import prepare
+        with tempfile.TemporaryDirectory() as d:
+            home = Path(d)
+            prepare(home, 'identity', os.getuid(), os.getgid())
+            with (patch.object(addon, 'HOME', home),
+                  patch.object(addon, 'existing_environment', return_value=True)):
+                addon.bootstrap({'workspace/ansible/.hidden': 'preserve'})
+                workspace = home / 'workspace'
+                self.assertTrue(workspace.is_dir())
+                self.assertFalse(workspace.is_symlink())
+                before = (workspace / 'ansible/.hidden').stat()
+                prepare(home, 'identity', os.getuid(), os.getgid())
+                addon.bootstrap({'workspace/ansible/.hidden': 'do not overwrite'})
+                self.assertEqual((workspace / 'ansible/.hidden').read_text(), 'preserve')
+                self.assertEqual((workspace / 'ansible/.hidden').stat(), before)
 
     def test_missing_workspace_never_reinitialized(self):
         from types import SimpleNamespace
@@ -42,22 +62,19 @@ class Workspace(unittest.TestCase):
             app.install(c, SimpleNamespace(confirm='default/test', password_stdin=False), app.render(c))
         kube.assert_not_called()
 
-    def test_nested_initialization_and_repeat_preserve_data(self):
-        import os
-        import tempfile
+    def test_removed_addon_identity_option_refused_before_mutations(self):
+        from unittest.mock import patch
 
-        from volumes import prepare
-        with tempfile.TemporaryDirectory() as d:
-            home = Path(d)
-            workspace = home / 'workspace'
-            workspace.mkdir()
-            prepare(home, workspace, 'identity', os.getuid(), os.getgid())
-            self.assertEqual(workspace.stat().st_mode & 0o777, 0o700)
-            (workspace / '.hidden').write_text('kept')
-            (home / 'config.yaml').write_text('kept')
-            prepare(home, workspace, 'identity', os.getuid(), os.getgid())
-            self.assertEqual((workspace / '.hidden').read_text(), 'kept')
-            self.assertEqual((home / 'config.yaml').read_text(), 'kept')
+        import ansible_bootstrap as addon
+        with (patch.object(sys, 'argv', ['addon', '--check', '--identity', 'old']),
+              patch.object(addon, 'run') as run,
+              patch.object(addon.os, 'getuid', return_value=10000),
+              patch.object(addon.os, 'getgid', return_value=10000),
+              patch.object(addon, 'existing_environment', return_value=True)):
+            with self.assertRaises(SystemExit) as result:
+                addon.main()
+            self.assertEqual(result.exception.code, 2)
+        run.assert_not_called()
 
 
 if __name__ == '__main__':

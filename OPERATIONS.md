@@ -1,5 +1,11 @@
 # Operations
 
+## v0.3.0 storage boundary
+
+One home PVC mounts at `/opt/data`; `/opt/data/workspace` is an ordinary directory
+on that PVC. See [Maintenance](docs/MAINTENANCE.md).
+Earlier deployments: see [guide](docs/bevore_v0.3.0_deployment.md).
+
 ## Entry points and state
 
 Run `configure.sh`, `install.sh`, then `doctor.sh` separately, without sudo.
@@ -24,7 +30,7 @@ Missing dependencies produce installation instructions, never an automatic insta
 
 The configuration directory must be mode 0700 and the saved file 0600. Keep it
 and its installation identity: deleting it does not authorize adoption of a namespace.
-No automatic configuration migration, password rotation, upgrade, reset or removal
+No automatic password rotation, upgrade, reset or removal
 is offered. Interrupted initial installs can resume missing owned resources; missing
 credentials or storage for an existing Deployment require operator recovery.
 API calls and rollout waits are bounded. Failures do not trigger cleanup.
@@ -116,7 +122,7 @@ OIDC uses a public client; no client secret is supported.
 Inputs are flat JSON objects of strings, except `skills_write_approval` is a boolean; partial objects merge rather
 than replacing saved settings. Unknown keys, duplicate keys and blank JSON values fail.
 Omit a key to retain it. Auth-mode changes remove only the inactive mode's fields.
-This schema has no version field; no saved schema version or layout is silently migrated.
+This schema has no version field; unsupported inputs fail validation.
 
 | JSON field | Supported ENV | Fresh default / requirement |
 | --- | --- | --- |
@@ -126,8 +132,7 @@ This schema has no version field; no saved schema version or layout is silently 
 | `storage_class` | `HERMES_SETUP_STORAGE_CLASS` | Required existing class |
 | `ingress_class` | `HERMES_SETUP_INGRESS_CLASS` | Required existing class |
 | `storage_size` | `HERMES_SETUP_STORAGE_SIZE` | `10Gi`, positive Mi/Gi |
-| `workspace_size` | `HERMES_SETUP_WORKSPACE_SIZE` | `10Gi`, positive Mi/Gi |
-| `ansible_bootstrap` | `HERMES_SETUP_ANSIBLE_BOOTSTRAP` | `disabled`; `enabled` requires workspace PVC |
+| `ansible_bootstrap` | `HERMES_SETUP_ANSIBLE_BOOTSTRAP` | `disabled`; uses the single-home layout |
 | `ssh_keygen` | `HERMES_SETUP_SSH_KEYGEN` | `disabled`; optional create-only outgoing Ed25519 key, independent of Ansible; see [SSH.md](docs/SSH.md) |
 | `skills_write_approval` | `HERMES_SETUP_SKILLS_WRITE_APPROVAL` | **true**, also for legacy absence; JSON boolean, interactive yes/no, ENV exactly true/false. See [runtime enforcement and limits](docs/SKILLS.md). |
 | `trusted_proxies` | `HERMES_SETUP_TRUSTED_PROXIES` | Fresh interactive unique Pod-CIDR suggestion only (verify before accepting); absent in saved/unattended settings trusts only `127.0.0.1/32`. See [discovery and trust boundary](README.md#trusted-proxy-network). |
@@ -147,8 +152,8 @@ transport retains strict known-host checking and never reads/copies key contents
 The former `--ansible-bootstrap`, `--ssh-target` and `--ssh-identity` flags are rejected;
 use the walkthrough, JSON or ENV instead.
 
-Legacy saved files retain omitted optional fields, including their single-PVC layout;
-except `skills_write_approval`: legacy absence now defaults to true and configure saves it explicitly. Other
+Saved files retain omitted optional fields, except `skills_write_approval`:
+absence defaults to true and configure saves it explicitly. Other
 new defaults are not injected into them. Optional fields cannot be cleared with empty
 input: use `disabled` for Ansible or SSH key generation. Changing an existing context, namespace or SSH
 transport is refused. For a genuinely separate instance use a **new private directory**
@@ -169,15 +174,14 @@ HERMES_SETUP_ANSIBLE_BOOTSTRAP=enabled ./configure.sh --non-interactive
 ./configure.sh --config .state/second/instance.json --from examples/oidc.json
 ```
 
-A successful save is **desired state only**, not a deployment or migration. Normal
+A successful save is **desired state only**, not a deployment. Normal
 `install.sh` reviews authentication, public URL and proxy-trust changes on the
 verified v1.0.2 image digest; see [safe reconciliation](#safe-authentication-and-exposure-reconciliation).
 Storage, image, target and class changes remain unsupported. Restore the previous
 desired values to resume verification; keep a protected copy before editing.
 [Ansible](docs/ANSIBLE.md) and [SSH](docs/SSH.md) feature changes remain separate approved
 plans; do not combine them with authentication/exposure edits. Old immutable
-policies are retained. No force flag, PVC migration or automatic password rotation
-is implied.
+policies are retained. No force flag or automatic password rotation is implied.
 Unchanged saves retain file bytes and modification time. Changed files are published
 atomically at mode 0600 in a private 0700 directory; symlink paths are rejected.
 
@@ -228,8 +232,7 @@ statuses and counts. Mandatory failures or blocked checks return nonzero; public
 HTTPS checks continue independently of Kubernetes failures. Optional probes follow
 the saved feature flags and run as runtime UID 10000. No repairs, key generation,
 credential-content reads, user startup scripts or model inference are performed.
-See [complete coverage, exit codes and limitations](docs/DOCTOR.md). The v0.2.0 MS2
-report is locally tested, live-verified on the designated k3s checkout and operator-accepted.
+See [complete coverage, exit codes and limitations](docs/DOCTOR.md).
 
 ## Safe authentication and exposure reconciliation
 
@@ -238,14 +241,14 @@ reconfiguration flag. Supported changes are native ↔ OIDC, username, issuer/cl
 public HTTPS origin and bounded trusted proxies. Reconciliation is deliberately
 limited to the exact tested v1.0.2 digest. Other images, storage changes, classes,
 target changes and combined addon/auth changes fail closed. Resolve an outstanding
-addon policy/venv migration separately; auth changes do not authorize rebuilding it.
+addon policy/venv mismatch separately; auth changes do not authorize rebuilding it.
 
 Install reconstructs a non-secret baseline from the owned immutable policy, checks
 its namespace fingerprint and complete expected runtime projection, prints the
 changed fields, then requires target confirmation. Declining creates nothing.
 New policies are content-addressed immutable ConfigMaps; old policies remain.
 Deployment patches change only auth environment, readiness and policy reference;
-Ingress replaces its host rather than adding an alias. Namespace UID, PVCs,
+Ingress replaces its host rather than adding an alias. Namespace UID, the home PVC,
 Service, existing authentication Secrets and home/provider files are not replaced.
 UID/resourceVersion checks bracket review/preflight and guard every mutable patch.
 The original signing Secret is reused through Secret references, never downloaded.
@@ -312,16 +315,13 @@ proxy resilience and Velero coverage are not certified by isolated tests.
 
 ## Persistence and verification
 
-New configurations use `home` at `/opt/data` and `workspace` directly at
-`/opt/data/workspace`, each defaulting to 10Gi on the selected StorageClass.
-`storage_size` controls home capacity; `workspace_size` controls workspace capacity.
-The terminal working directory stays `/opt/data/workspace`; no symlinks are created.
-The container's own working directory remains `/opt/data`.
+The installation uses one `home` PVC mounted at `/opt/data`, defaulting to 10Gi
+on the selected StorageClass. `storage_size` covers all persistent data, including
+workspace as an ordinary `/opt/data/workspace` directory. No workspace symlink
+or `/workspace` mount is used. The terminal working directory stays
+`/opt/data/workspace`; the container's own working directory remains `/opt/data`.
 Fresh roots are initialized as UID/GID 10000; repeat startup preserves contents.
-Mount detection uses Linux mountinfo, including same-device local-path bind mounts.
-Legacy saved configurations without `workspace_size` retain their single-claim
-layout; changing storage is not an automatic migration. Never delete an active
-namespace or claim without explicit approval for loss of its data and credentials.
+Never delete an active namespace or claim without explicit approval for loss of its data and credentials.
 The official entrypoint remains intact; immutable installer policy is mounted
 separately. User/provider configuration remains writable in the home and is never
 replaced on repeat install. No host paths, provider setup, cluster controllers,
@@ -346,10 +346,9 @@ Existing namespaces never trigger selection or upgrade. Legacy saved files with
 no image fields retain the original v1.0.2 pin and fingerprint; configure preserves
 saved pins. Before first resolution, offline `--render` shows the legacy reference
 image only, not a prediction of the registry selection. After install it shows the
-saved exact image. No automatic data migration or replacement of a running image
-is authorized. Registry selection was exercised against v1.0.2; actual application
-and optional-addon compatibility was tested for that release on amd64, not future
-1.x releases or arm64 runtime. The platform digests are recorded metadata, not proof
+saved exact image. No automatic replacement of a running image is authorized. Registry selection and application/addon checks were exercised on v1.0.2 and
+the later single-PVC OIDC installation on v1.0.3. These checks do not prove future
+1.x compatibility, cross-version upgrades or arm64 runtime. The platform digests are recorded metadata, not proof
 of arm64 execution.
 
 ```sh
@@ -372,8 +371,7 @@ credentials were entered. This is form-rendering evidence, not a new browser-log
 acceptance. No model call is required for MS1, and provider credentials are outside
 installer diagnostics.
 
-The two-claim layout was also exercised through a fresh configure/install on k3s:
-both claims bound, markers survived Pod recreation, doctor passed, and repeat
-configure/install left resource UIDs/resourceVersions unchanged. End-user SSO is
-accepted through operator feedback; see the current [MS1 status](PROJECT_DESCRIPTION.md#ms1-acceptance-status).
-Model-provider setup remains operator-owned; maintenance, including full backup/clean restore, is planned for MS3; general profiles/seeding for MS4.
+Model-provider setup remains operator-owned. v0.3.0 maintenance and its single-PVC
+cold-backup/clean-restore evidence are documented in [Maintenance](docs/MAINTENANCE.md);
+successful online recovery and cross-version upgrades remain unverified. General
+profiles/seeding remain MS4.

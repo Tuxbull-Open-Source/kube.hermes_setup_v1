@@ -25,7 +25,7 @@ def main():
                          UV_CACHE_DIR=str(addon.HOME / 'uv/cache'))
         import installer
         from test_ms1 import CONFIG
-        objects = installer.render(dict(CONFIG, workspace_size='10Gi', ansible_bootstrap='enabled'))
+        objects = installer.render(dict(CONFIG, ansible_bootstrap='enabled'))
         import json
         templates = json.loads(next(o['data']['templates.json'] for o in objects
                                     if o['metadata']['name'].startswith('gateway-ansible-')))

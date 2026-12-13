@@ -26,7 +26,7 @@ The installer writes `skills.write_approval` to its immutable managed policy, no
 the user's home configuration. Normal install recognizes the reviewed old policy,
 shows the difference and uses concurrency-guarded reconciliation. No special CLI
 flag, direct live file edit, skill replacement or credential read is required.
-Authentication, user skills, installed extras, provider state and PVCs are retained.
+Authentication, user skills, installed extras, provider state and the home PVC are retained.
 Any simultaneously pending addon revision must pass read-only dependency preflight
 before the single rollout; a mismatch stops before resource writes.
 
@@ -62,18 +62,6 @@ precedence and actual skill_manage staging/create paths; credential opens are
 blocked during the gate probe. Unit/configuration and isolated API tests cover
 booleans, precedence, defaulting, policy changes and no-write repeats separately.
 
-The user-confirmed fresh rebuild of `test` and both PVCs on 2026-12-12 activated
-this policy. The native read-only configuration loader verified effective
-`skills.write_approval: true`, emitting only that boolean with auth/private-key
-reads blocked. The actual native skill_manage tool, in a disposable HOME using
-the deployed managed policy, staged a create and produced no live skill. The
-fixture was removed; no live custom skill was created or approved. Native discovery
-found the newly seeded `tbo-ansible` and loaded the complete Ansible AGENTS context.
-The old custom skills/provider state/packages were erased as explicitly approved;
-humanize is not auto-installed. Doctor and no-write repeat installation pass.
-
-Final local checks: 91 unit tests passed; the isolated Kubernetes API harness
-passed for both native and OIDC starting modes, including false/true approval
-transitions, protected identities, no-write repeats, concurrency refusal and
-rollback injection. API readiness/exec are synthetic (no kubelet); the native
-CLI/tool enforcement and terminal/addon smoke tests are separate real-image proof.
+See [maintenance validation](MAINTENANCE.md#validation-and-remaining-acceptance)
+for current single-PVC recovery evidence. Earlier deployments: see
+[guide](bevore_v0.3.0_deployment.md).

@@ -59,7 +59,7 @@ class ClusterChecks(unittest.TestCase):
         self.assertEqual(c, CONFIG)
 
     def test_namespace_fingerprint_failure_and_addon_policy_checks(self):
-        c = dict(CONFIG, skills_write_approval=False, ansible_bootstrap='enabled', workspace_size='10Gi')
+        c = dict(CONFIG, skills_write_approval=False, ansible_bootstrap='enabled')
         out = io.StringIO()
         objects = app.render(c)
         seen = []
@@ -164,7 +164,7 @@ class RuntimeSelection(unittest.TestCase):
         self.assertIn('disabled', r.stream.getvalue())
 
     def test_enabled_probes_continue_after_failure_without_raw_output(self):
-        c = dict(CONFIG, ansible_bootstrap='enabled', ssh_keygen='enabled', workspace_size='10Gi')
+        c = dict(CONFIG, ansible_bootstrap='enabled', ssh_keygen='enabled')
         r = doctor.Report(io.StringIO())
         with patch.object(doctor, 'runtime_probe', create=True, side_effect=[TimeoutError] + [{'status': 'OK'}] * 6) as probe:
             doctor.runtime_checks(app, c, r, True)
@@ -199,6 +199,7 @@ class EntryPoint(unittest.TestCase):
             config.chmod(0o600)
             with patch.object(sys, 'argv', ['installer.py', 'doctor', '--config', str(config)]), \
                  patch.object(doctor, 'run', return_value=1) as run, \
+                 patch.object(app, 'require_single_layout'), \
                  patch.object(app, 'verify_release', side_effect=AssertionError('old doctor called')), \
                  patch.dict(__import__('os').environ, {'HERMES_SETUP_NAMESPACE': 'ignored'}), \
                  self.assertRaises(SystemExit) as result:

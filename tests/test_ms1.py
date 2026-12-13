@@ -160,6 +160,7 @@ class Safety(unittest.TestCase):
         from unittest.mock import patch
 
         with (
+            patch.object(app, "require_single_layout"),
             patch("reconcile.handle", return_value=False),
             patch.object(app, "namespace_state", return_value=True),
             patch.object(app, "object_exists", return_value=True),
@@ -190,6 +191,7 @@ class Safety(unittest.TestCase):
         from unittest.mock import patch
 
         with (
+            patch.object(app, "require_single_layout"),
             patch("reconcile.handle", return_value=False),
             patch.object(app, "namespace_state", return_value=True),
             patch.object(
@@ -213,6 +215,7 @@ class Safety(unittest.TestCase):
         from unittest.mock import patch
 
         with (
+            patch.object(app, "require_single_layout"),
             patch("reconcile.handle", return_value=False),
             patch.object(app, "namespace_state", return_value=True),
             patch.object(

@@ -43,7 +43,6 @@ def run(root, proot, mode, persistent=None, signing=None):
             "storage_class": "test",
             "ingress_class": "traefik",
             "storage_size": "10Gi",
-            "workspace_size": "10Gi",
             "public_url": "https://agent.example.test",
             "trusted_proxies": "192.0.2.1/32",
             "mode": mode,

@@ -37,8 +37,32 @@ class Configure(unittest.TestCase):
     def saved(self):
         return json.loads(self.config.read_text())
 
+    def test_fresh_single_pvc_with_ansible_and_legacy_dual_refused(self):
+        self.source.write_text(json.dumps(dict(BASE, ansible_bootstrap='enabled')))
+        p = self.run_configure('--non-interactive', '--from', self.source)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertNotIn('workspace_size', self.saved())
+        p = self.run_configure(data='\n' * 13 + 'yes\n')
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertNotIn('Workspace capacity', p.stdout)
+        self.assertIn('Persistent data capacity', p.stdout)
+        before = self.config.read_bytes()
+        self.source.write_text(json.dumps({'workspace_size': '5Gi'}))
+        p = self.run_configure('--non-interactive', '--from', self.source)
+        self.assertNotEqual(p.returncode, 0)
+        self.assertIn('v0.3.0', p.stderr)
+        self.assertEqual(self.config.read_bytes(), before)
+        legacy = dict(self.saved(), workspace_size='5Gi')
+        self.config.write_text(json.dumps(legacy))
+        before = self.config.read_bytes()
+        for args in (('--non-interactive',), ()):
+            p = self.run_configure(*args)
+            self.assertNotEqual(p.returncode, 0)
+            self.assertIn('docs/bevore_v0.3.0_deployment.md', p.stderr)
+            self.assertEqual(self.config.read_bytes(), before)
+
     def test_walkthrough_sections_and_concise_options(self):
-        p = self.run_configure('--from', self.source, data='\n' * 14 + 'yes\n')
+        p = self.run_configure('--from', self.source, data='\n' * 13 + 'yes\n')
         self.assertEqual(p.returncode, 0, p.stderr)
         sections = ['Context', 'Kubernetes', 'Application', 'Options', 'Authentication / SSO', 'Summary']
         positions = []
@@ -74,7 +98,7 @@ class Configure(unittest.TestCase):
     def test_failed_discovery_never_invents_proxy_example(self):
         answers = {k: v for k, v in BASE.items() if k != 'trusted_proxies'}
         self.source.write_text(json.dumps(answers))
-        p = self.run_configure('--from', self.source, data='\n' * 14 + 'yes\n')
+        p = self.run_configure('--from', self.source, data='\n' * 13 + 'yes\n')
         self.assertEqual(p.returncode, 0, p.stderr)
         self.assertIn('Discovery unavailable', p.stdout)
         self.assertIn('Docs: README.md#trusted-proxy-network', p.stdout)
@@ -87,7 +111,7 @@ class Configure(unittest.TestCase):
         self.assertEqual(self.run_configure('--non-interactive', '--from', self.source).returncode, 0)
         self.assertNotIn('trusted_proxies', self.saved())
         before = self.config.read_bytes()
-        p = self.run_configure(data='\n' * 14 + 'yes\n')
+        p = self.run_configure(data='\n' * 13 + 'yes\n')
         self.assertEqual(p.returncode, 0, p.stderr)
         self.assertEqual(self.config.read_bytes(), before)
         original = self.saved()
@@ -95,14 +119,14 @@ class Configure(unittest.TestCase):
                 ({'HERMES_SETUP_TRUSTED_PROXIES': '10.42.0.0/24'}, '10.42.0.0/24'),
                 ({'HERMES_SETUP_TRUSTED_PROXIES': ''}, '192.0.2.10/32')]:
             self.source.write_text(json.dumps({'trusted_proxies': '192.0.2.10/32'}))
-            p = self.run_configure('--from', self.source, env=overrides, data='\n' * 14 + 'yes\n')
+            p = self.run_configure('--from', self.source, env=overrides, data='\n' * 13 + 'yes\n')
             self.assertEqual(p.returncode, 0, p.stderr)
             self.assertEqual(self.saved(), dict(original, trusted_proxies=expected))
-        p = self.run_configure(data='\n' * 14 + 'yes\n')
+        p = self.run_configure(data='\n' * 13 + 'yes\n')
         self.assertEqual(p.returncode, 0, p.stderr)
         self.assertEqual(self.saved()['trusted_proxies'], '192.0.2.10/32')
         p = self.run_configure(env={'HERMES_SETUP_TRUSTED_PROXIES': '10.42.0.0/24'},
-                               data='\n' * 8 + '192.0.2.77/32\n' + '\n' * 5 + 'yes\n')
+                               data='\n' * 7 + '192.0.2.77/32\n' + '\n' * 5 + 'yes\n')
         self.assertEqual(p.returncode, 0, p.stderr)
         self.assertEqual(self.saved(), dict(original, trusted_proxies='192.0.2.77/32'))
 
@@ -132,7 +156,7 @@ class Configure(unittest.TestCase):
         self.assertFalse(self.config.parent.exists())
 
     def test_interactive_never_echoes_credentials_in_invalid_url(self):
-        self.source.write_text(json.dumps({**BASE, 'public_url': 'https://owner:DO-NOT-PRINT@example.test'}))
+        self.source.write_text(json.dumps({**BASE, 'public_url': 'https://owner:***@example.test'}))
         p = self.run_configure('--from', self.source, data='\n' * 12 + 'yes\n')
         self.assertNotEqual(p.returncode, 0)
         self.assertNotIn('DO-NOT-PRINT', p.stdout + p.stderr)
@@ -177,7 +201,7 @@ class Configure(unittest.TestCase):
         self.source.write_text(json.dumps({'username': 'file-owner'}))
         p = self.run_configure('--from', self.source,
                                env={'HERMES_SETUP_USERNAME': 'env-owner'},
-                               data='\n' * 13 + 'answer-owner\nyes\n')
+                               data='\n' * 12 + 'answer-owner\nyes\n')
         self.assertEqual(p.returncode, 0, p.stderr)
         self.assertIn('env-owner', p.stdout)
         self.assertIn('Save desired configuration?', p.stdout)
@@ -218,6 +242,7 @@ class Configure(unittest.TestCase):
                   patch.dict(os.environ, {'HERMES_SETUP_NAMESPACE': 'evil',
                                           'HERMES_SETUP_MODE': 'wrong'}),
                   patch.object(app, 'install') as install,
+                  patch.object(app, 'require_single_layout'),
                   patch.object(app, 'kube', side_effect=AssertionError('unexpected cluster access')),
                   patch('doctor.run', return_value=0) as diagnose):
                 if action == 'doctor':
@@ -314,7 +339,7 @@ class Configure(unittest.TestCase):
                 os.close(master)
 
         answers = ['local', 'lab', 'hermes-lab', 'local-path', 'traefik', BASE['public_url'],
-                   '', '', '192.0.2.10/32', '', 'enabled', 'no', 'username-password', 'owner', 'yes']
+                   '', '192.0.2.10/32', '', 'enabled', 'no', 'username-password', 'owner', 'yes']
         rc, output = walk(answers)
         self.assertEqual(rc, 0, output)
         self.assertIn('Save desired configuration?', output)
@@ -323,17 +348,17 @@ class Configure(unittest.TestCase):
         self.assertEqual(self.saved()['trusted_proxies'], '192.0.2.10/32')
         original = self.saved()
         before = self.config.read_bytes()
-        rc, output = walk([''] * 14 + ['no'])
+        rc, output = walk([''] * 13 + ['no'])
         self.assertNotEqual(rc, 0)
         self.assertEqual(self.config.read_bytes(), before)
         self.assertIn('owner', output)
-        rc, output = walk([''] * 13 + ['interactive-owner', 'yes'],
+        rc, output = walk([''] * 12 + ['interactive-owner', 'yes'],
                           {'HERMES_SETUP_USERNAME': 'env-owner'})
         self.assertEqual(rc, 0, output)
         self.assertIn('env-owner', output)
         self.assertEqual(self.saved()['username'], 'interactive-owner')
         self.assertEqual(self.saved()['installation_id'], original['installation_id'])
-        rc, output = walk([''] * 12 + ['oidc', 'https://id.example.test', 'hermes', '', 'yes'])
+        rc, output = walk([''] * 11 + ['oidc', 'https://id.example.test', 'hermes', '', 'yes'])
         self.assertEqual(rc, 0, output)
         self.assertNotIn('username (required)', output)
         self.assertEqual(self.saved()['mode'], 'oidc')

@@ -2,7 +2,14 @@
 
 A lightweight Kubernetes installer for the official Hermes Agent 1.x image and its integrated Webapp, with persistent storage, an Ingress route, and a choice of native username/password login or external OIDC SSO.
 
-> **v0.2.0 — MS2 reached.** Configuration walkthrough, installation output and configuration-aware doctor diagnostics are implemented, tested and operator-accepted. MS1 remains accepted. Maintenance is planned for MS3; general profiles/seeding for MS4. See [Changelog](CHANGELOG.md) and [MS2 acceptance](PROJECT_DESCRIPTION.md#ms2-acceptance-status). Existing installations never auto-upgrade.
+> **v0.3.0 — single-PVC-only release.** One home PVC at `/opt/data`
+> contains the ordinary `/opt/data/workspace` directory.
+> Earlier deployments: see [guide](docs/bevore_v0.3.0_deployment.md).
+>
+> Maintenance includes verified cold backup/clean restore and reviewed lifecycle
+> operations. Successful online recovery and cross-version upgrades remain unverified;
+> this is not blanket MS3 acceptance. See [Changelog](CHANGELOG.md) and
+> [maintenance scope and limits](docs/MAINTENANCE.md). General profiles/seeding remain MS4.
 
 ## Prerequisites
 
@@ -22,6 +29,7 @@ Missing local tools are reported with installation commands for you to run. The 
 | `configure.sh` | Collect the cluster context, namespace, Ingress route, authentication settings, and storage selection. Save the settings in a protected, Git-ignored directory inside the checkout without changing the cluster. |
 | `install.sh` | Validate and apply the saved configuration, deploy Hermes with persistent storage, create the Ingress route, and check readiness. |
 | `doctor.sh` | Diagnose configuration, deployment, storage, routing, and authentication-gate problems without changing the installation. |
+| `maintenance.sh` | Inspect, restart, plan reviewed changes, integrate backup/clean restore with existing Velero, and handle native credentials within documented limits. |
 
 ## Usage
 
@@ -89,7 +97,7 @@ HERMES_SETUP_TRUSTED_PROXIES=10.42.0.0/24 ./configure.sh --non-interactive
 ./install.sh
 ```
 
-Review and confirm the target. First native installation asks for a password privately. The installer creates a dedicated namespace, a `home` PVC at `/opt/data`, a `workspace` PVC directly at `/opt/data/workspace`, managed policy, Deployment, Service and Ingress; native mode also creates an immutable authentication Secret. The terminal working directory remains `/opt/data/workspace`; no symlink or `/workspace` mount is used. TLS remains operator-owned. Open the Webapp and sign in; provider setup belongs to its onboarding.
+Review and confirm the target. First native installation asks for a password privately. The installer creates a dedicated namespace, a single `home` PVC at `/opt/data` with an ordinary `/opt/data/workspace` directory, managed policy, Deployment, Service and Ingress; native mode also creates an immutable authentication Secret. The terminal working directory remains `/opt/data/workspace`; no symlink or `/workspace` mount is used. TLS remains operator-owned. Open the Webapp and sign in; provider setup belongs to its onboarding.
 
 ### 3. Check
 
@@ -116,6 +124,8 @@ create-only on the persistent runtime home; existing identities are never replac
 
 **[Skill write approval](docs/SKILLS.md) defaults to true** in MS1; configure can explicitly disable it. The native skill_manage tool stages writes for review; generic file/terminal writes are outside that upstream gate.
 
-The current native SSH/PATH/aliases, pyvim requirements and skill-approval revision were deployed by the explicitly approved fresh rebuild of **test and both PVCs**. The old user packages, custom skills/provider state and SSH identity were erased as approved. The new instance passes live UID-10000 addon, native terminal, skill discovery and isolated native skill-write staging checks. No humanize package is automatically installed. See the current acceptance sections in [SSH](docs/SSH.md), [Ansible](docs/ANSIBLE.md) and [Skills](docs/SKILLS.md).
+The verified single-PVC cold restore preserved addon binaries, workspace data
+and identities; it is not permission to erase any existing installation. See
+[maintenance validation](docs/MAINTENANCE.md#validation-and-remaining-acceptance).
 
 See [OPERATIONS.md](OPERATIONS.md) for options, OIDC prerequisites and validation commands; [PROJECT_DESCRIPTION.md](PROJECT_DESCRIPTION.md) defines the milestones.

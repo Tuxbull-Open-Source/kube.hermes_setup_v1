@@ -5,7 +5,6 @@
   "trusted_proxies": "192.0.2.10/32",
   "storage_class": "local-path",
   "storage_size": "10Gi",
-  "workspace_size": "10Gi",
   "ansible_bootstrap": "disabled",
   "ssh_keygen": "disabled",
   "skills_write_approval": true,

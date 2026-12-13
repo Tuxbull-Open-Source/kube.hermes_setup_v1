@@ -1,4 +1,4 @@
-# kube.hermes_setup_v1 — Project Scope and Status
+# kube.hermes_setup_v1 — v0.3.0 breaking change: single-PVC only
 
 ## Goal and document ownership
 
@@ -21,7 +21,23 @@ Greenfield implementation. [kube.hermes_setup](https://github.com/Tuxbull-Open-S
 
 Scripts run without sudo. Missing local programs produce suitable installation commands for the operator; no automatic package installation. The installer does not provision Kubernetes, Ingress controllers, certificates, Velero or identity providers.
 
+## Breaking change and release scope
+
+The replacement release withdraws all v0.1.x releases/tags and v0.2.0. It supports
+only one home PVC at `/opt/data`, with `/opt/data/workspace` as an ordinary directory.
+Legacy dual-PVC management is refused without modifying existing installations.
+Set up a new deployment and transfer supported application data through Hermes
+Webapp export/import; see [deployments before v0.3.0](docs/bevore_v0.3.0_deployment.md).
+No automatic conversion or deletion is provided. Operators own data preservation
+and any manual fresh deployment. Never bypass refusal by removing legacy settings
+or mounts.
+
+MS1/MS2 acceptance below is historical and remains recorded. The bounded maintenance
+release does not imply acceptance of every MS3 scenario; see the verified scope below.
+
 ## Milestone 1 — Installation and optional tooling
+
+The following retains the applicable MS1 contract and acceptance evidence.
 
 ### Operator workflow
 
@@ -175,76 +191,54 @@ The collected requirements below are implemented in source and locally regressio
 
 #### Configure-to-doctor coverage and selection rules
 
-- [x] Audit every configure field against a check or explicit limitation: context, namespace, ssh_target/ssh_identity; public_url, storage_class, ingress_class, storage_size and optional workspace_size; trusted_proxies; ansible_bootstrap, ssh_keygen and skills_write_approval; mode, username or issuer/client_id, and oidc_registration. Also check saved installation identity and image digest. Never present a configured value as a verified runtime fact without evidence.
+- [x] Audit every configure field against a check or explicit limitation: context, namespace, ssh_target/ssh_identity; public_url, storage_class, ingress_class, storage_size; trusted_proxies; ansible_bootstrap, ssh_keygen and skills_write_approval; mode, username or issuer/client_id, and oidc_registration. Also check saved installation identity and image digest. Never present a configured value as a verified runtime fact without evidence.
 - [x] Local execution requires no installer SSH target/key. Ansible disabled skips addon packages, workspace, seeded guidance and Ansible-specific shell checks. SSH generation disabled skips generated-key requirements: missing user-managed keys are not errors. Generic SSH command availability is distinct from key generation.
-- [x] Native login skips OIDC; OIDC does not require an inactive native password Secret. Absent legacy workspace_size does not require a separate workspace PVC. Explicit skill approval false is an expected setting, not failure. Apply documented compatibility defaults to absent legacy optional fields without rewriting configuration.
+- [x] Native login skips OIDC; OIDC does not require an inactive native password Secret. Workspace is an ordinary directory on the home PVC. Explicit skill approval false is an expected setting, not failure. Apply documented compatibility defaults to absent legacy optional fields without rewriting configuration.
 - [x] Verify configured resource capacities/classes as specifications, not free-space or backup guarantees. Proxy-setting equality does not prove the actual ingress peer network. Existing custom files/keys remain untouched; structural checks must respect create-only bootstrap preservation rules.
 - [x] Test enabled/disabled combinations, both authentication modes, legacy absence, preserved custom files, drift, timeout, dependency skips, independent-check continuation, summary counts and exit codes. Verify no writes/repairs/restarts, credential-content reads, provider calls for paid inference or external enrollment. Keep implementation, isolated tests and operator acceptance separate.
 - [x] Operator accepted the completed doctor for the designated checkout after live verification: 30 OK, 0 WARN, 0 FAIL, 3 SKIP; exit 0. Effective agent PATH/aliases remain an intentional, documented verification limitation, not unfinished implementation. Ansible checks run real version entrypoints with isolated temporary HOME/config/cache paths and cleanup, not audit hooks or monkeypatches; persistent deployment state is unchanged. Publication of v0.2.0 was subsequently authorized separately.
 
-## Milestone 3 — Maintenance workflow
+## Milestone 3 — Single-PVC maintenance
 
-Agreed command contracts below are **pending implementation and validation**, not delivered behavior. Finalize `maintenance.sh` with the following interface; `render` is explicitly excluded.
+v0.3.0 ships the source-implemented commands described in
+[Maintenance](docs/MAINTENANCE.md): release/status inspection, confirmed restart,
+protected plan/upgrade, full archive backup and clean restore through existing Velero,
+and authentication-specific credential operations. `render` is excluded. Commands use
+saved target/identity and operator permissions, distinguish inspection from mutation,
+and require scoped confirmation for disruptive or destructive operations. No shared
+infrastructure administration or automatic application upgrade is included.
 
-```bash
-./maintenance.sh --help
-./maintenance.sh check-release
-./maintenance.sh status
-./maintenance.sh restart
-./maintenance.sh plan
-./maintenance.sh plan --latest-stable
-./maintenance.sh plan --version <version>
-./maintenance.sh upgrade PLAN
-./maintenance.sh backup --help
-./maintenance.sh backup create --online
-./maintenance.sh backup create --offline
-./maintenance.sh backup list
-./maintenance.sh backup delete BACKUP
-./maintenance.sh restore BACKUP --accept-data-loss
-./maintenance.sh show-passwords
-./maintenance.sh rotate-passwords [--prompt|--generate|--from-env]
-```
+### Verified checkpoints
 
-### Common contract
+- Fresh configure/install on one Bound home PVC; workspace is an ordinary directory.
+  The live instance runs digest-pinned Hermes v1.0.3 with OIDC, Ansible, SSH and skill approval.
+- Full cold archive capture and destructive CLI clean restore verified **61,725 entries**
+  against archive/tree hashes before startup. Cache-marker fixture bytes, hidden files,
+  hardlinks, symlinks, user xattrs and addon binaries were restored, not reconstructed.
+  Final CLI restore exited 0 without manual repair; doctor: **29 OK / 0 WARN / 0 FAIL /
+  3 SKIP**. No recovery lock or staging Pod remained.
+- Real protected plan/upgrade applied and reversed a skill-approval policy change on
+  the **same v1.0.3 digest**; final approval is true. This is not a cross-version test.
+- Live online capture refused sockets without changing gateway UID/restart count;
+  helper cleanup and the absence of a new recovery point were verified.
+- Release/status/OIDC guidance, restart, backup listing/deletion and no-op plans were
+  exercised. Native password rotation in all three modes was tested only on v1.0.2;
+  a pre-rotation session returned HTTP 401 afterward. The v1.0.3 instance uses OIDC.
+- The single-PVC-only release checkpoint passed 273 isolated tests, Ruff, shell
+  syntax and whitespace checks. Earlier development checkpoints included removed
+  compatibility code and are not the release test count.
 
-- [ ] Use saved configuration, installation identity, explicit Kubernetes context and selected local/SSH connection. Honor authentication mode, optional features and legacy layouts. No sudo or automatic privilege escalation; require the operator's existing permissions.
-- [ ] Separate read-only inspection from mutation, credential disclosure and destructive recovery. Never change shared infrastructure or another installation. Validate ownership before writes; show effects and require appropriate confirmation.
-- [ ] Bound operations, show progress and actionable failures, preserve unrelated work and never claim completion from request acceptance alone. Validate normal, failure, cancellation, stale-state and repeated-execution paths before acceptance.
+### Remaining verification limits
 
-### Inspection and lifecycle
+- Successful online capture/restore is **not proven**; safe refusal is not successful recovery.
+- Cross-version application upgrade and its live failure/recovery acceptance remain unverified.
+- Native rotation on v1.0.3 is not verified; the command retains its tested-image restriction.
+- Restore's pre-delete metadata/provenance checks are not independent pre-delete payload
+  verification. Full payload/tree verification occurs on fresh storage before startup.
+- No blanket final MS3 acceptance is claimed. These limits remain explicit in the
+  release scope, rather than being marked tested or silently converted to guarantees.
 
-- [ ] **`--help`:** concise command groups and one-line purposes, marking read-only, mutating, credential-exposing and data-loss operations. Available without saved configuration, cluster access or credential reads. Each command has its own `--help` with exact arguments, prerequisites and examples.
-- [ ] **`check-release`:** check releases of the **kube.hermes_setup_v1 installer repository**, not container images. Identify the current checkout version/commit and local modifications; report whether newer stable releases exist. Print the changelog for **each newer release in version order**, followed by a one-line alignment hint using the verified remote and exact tag, for example `git fetch origin tag <tag> && git switch --detach <tag>`. Do not execute hints, fetch into the checkout or change Git state. Warn to preserve local changes first; never suggest forced checkout/reset. Report unavailable release data or an unidentifiable current version explicitly rather than claiming up to date. Switching installer versions does not deploy the application.
-- [ ] **`status`:** compact target/context/namespace/URL, readiness, running image version/digest, configured PVC status, auth mode and Ansible/SSH-generation/skill-approval selections. Distinguish saved settings from observed state; show installer-managed running → saved differences when changes are pending. Do not assume unexplained drift is intended or repair it. Exclude conversations, provider settings, user skills and workspace contents from managed-setting comparisons. Point unhealthy results to `doctor.sh`; status is not a duplicate diagnostic suite. No credentials displayed.
-- [ ] **`restart`:** show the owned gateway Deployment and target, warn of session/task interruption and require confirmation. Restart only gateway, wait with a bounded timeout and report readiness/recovery hints. Preserve PVCs, credentials and configuration; do not apply pending settings, upgrade images or restart shared infrastructure.
-
-### Application upgrade planning and execution
-
-- [ ] **`plan`:** target the tested Hermes application baseline explicitly defined by the selected installer release, **not** the installation's currently saved image pin.
-- [ ] **`plan --latest-stable`:** resolve the latest stable official Hermes **1.x** application image. **`plan --version <version>`:** select a specific stable official Hermes **1.x** version. Flags are mutually exclusive; reject unavailable versions, prereleases and unsupported majors. No silent downgrade; downgrade policy remains separately unresolved.
-- [ ] Show running and selected versions, selection source, immutable resolved digest, affected resources/configuration, expected interruption, compatibility and backup prerequisites. Save a protected local plan containing installation identity and observed relevant deployment revision. Report nothing to upgrade when target and managed configuration match. No cluster writes, automatic backup or change to saved deployment settings. No sudo. The release baseline must be explicit and tested rather than inferred.
-- [ ] **`upgrade PLAN`:** verify plan integrity, installation identity, compatibility and relevant current state; reject stale plans. Display changes and prerequisites, require explicit confirmation and apply only planned installer-owned changes using the recorded digest—no fresh latest lookup. Preserve PVCs, credentials and unrelated configuration. Wait for rollout and check application health/authentication gate; update saved installation state only after success. On failure report actual changed state and recovery options. Do not promise image rollback reverses data migrations; no automatic data restore.
-
-### Full backup and clean restore
-
-Velero remains operator-managed. These commands integrate with an existing supported Velero setup; they do not install or reconfigure Velero or introduce a separate backup engine. Detailed storage-driver and data-mover compatibility must be verified before implementation claims.
-
-- [ ] **`backup create --online|--offline`:** require exactly one explicit mode, show scope and request confirmation. Always protect the complete installation's resources and data on **all configured volumes**, including home/workspace or the legacy single-PVC layout. Resource metadata alone is not data protection; fail if required volume data cannot be protected. Backups contain sensitive data, including credentials and SSH identities; never display contents. Full means a complete recoverable installation, even when the backend uses incremental/deduplicated storage.
-- [ ] Create a uniquely named actual **Velero Backup resource**, print its name immediately and display phase/item/volume progress while waiting. Velero owns any underlying Jobs. Wait for completion with a bounded timeout; report backup name, namespace, result, processed/total resources, each volume's data result, warnings/errors and duration. Success requires successful required volume-data operations as well as overall completion; partially failed, failed or unverified results return nonzero. Completed backup is not proof of tested recovery.
-- [ ] **Online:** keep the application running without intentional pause/restart. Explain that concurrent writes and separately captured volumes may prevent application consistency. Verify Hermes database behavior and the backup mechanism; never silently stop writers. Ctrl-C or wait timeout leaves the backup running and prints its identifier and inspection instructions.
-- [ ] **Offline:** verify the cold-backup mechanism before stopping anything; record the original replica count, warn of downtime and require confirmation. Scale down and wait for all writers to stop, then capture data. CSI snapshots require verified driver support; filesystem backup may require a temporary non-writing Pod mounting the claims after application shutdown. Account for a zero-replica Deployment in the backup and retain the intended restart state. Restore the original replica count and verify readiness after safe backup completion or controlled failure recovery. Interruption/timeout must not resume writes while capture is still active; report backup and application recovery separately. Do not leave downtime or cleanup failures hidden.
-- [ ] **`backup list`:** filter by installation identity, newest first; show context/namespace and UTC once. One row per backup: exact untruncated name, creation time, recorded online/offline mode, Velero status, successful/expected volume-data count, size, expiry and warning/error counts. Unknown evidence stays `unknown`, not assumed success. Size means reliably reported volume-data bytes processed, human-readable and summed across volumes—not PVC capacity, deduplicated physical usage or only the resource archive. Snapshot-only/unavailable metrics show `unknown`; explain the definition in help. No unverified recoverability claim.
-- [ ] **`backup delete BACKUP`:** exact single name, verified installation ownership and no in-progress backup deletion. Show identity/date/status/available size; warn of recovery-point and associated-data/snapshot removal. Require typing the exact backup name, submit Velero deletion, wait with a bounded timeout and verify cleanup outcome. No wildcards or bulk deletion; running application/PVCs remain untouched. Deduplication means displayed size is not guaranteed immediately reclaimed space.
-- [ ] **`restore BACKUP --accept-data-loss`:** full **clean replacement only**, never merge/overlay into populated volumes. Verify backup identity, completion, volume-data availability and compatibility. Inventory current and backed-up resources; show all deletion/replacement effects and require both the flag and interactive target confirmation. Stop writers, replace resources within the approved installation boundary and restore onto empty/recreated volumes through the supported Velero mechanism. Remove objects inside that boundary absent from the backup. Unexpected/unowned objects block until their disposition is explicitly approved; no implicit namespace-wide deletion or cross-installation/shared-infrastructure changes.
-- [ ] Warn that post-backup conversations, provider settings, skills, workspace files and SSH identities will be lost/reverted. Show restore progress and summary, restore the intended replica count only after successful recovery and check readiness/application health. Partial restore failure leaves the application stopped with recovery guidance, never silently switches backups. Reproduce backed-up application data and configuration, not Kubernetes-generated UIDs/IPs/timestamps.
-
-### Authentication-specific credential operations
-
-- [ ] **`show-passwords`, native mode:** show only installer-managed login username/password after target display and explicit interactive confirmation, before credential reads. Require a terminal and refuse redirected/noninteractive secret output; no credential logs/files. Warn that terminal recording can capture output. If only a non-recoverable hash exists, explain that rotation is required. Never reveal signing/encryption keys, provider API keys, OIDC tokens or SSH private keys.
-- [ ] **`show-passwords`, OIDC mode:** print non-secret registration guidance from saved settings and the supported application contract: issuer, client ID, exact callback, public client/no secret, Authorization Code grant, response type `code`, required S256 PKCE and scopes `openid profile email`. Explain provider-side access/MFA and that no registration is created/modified. No password-reveal confirmation or terminal-only restriction for this non-secret branch; no invented provider-specific fields.
-- [ ] **`rotate-passwords [--prompt|--generate|--from-env]`:** native login only; reject OIDC with provider-management guidance. Modes are mutually exclusive; default to hidden double-entry prompt. Generate a strong random password or read a documented ENV variable without logging it. Show target and confirm; perform a supported Secret/deployment transition, preserving other configuration/data. Verify rollout and authentication before declaring success. Generated passwords are revealed once after success with protected terminal output; ENV passwords are never printed. Report failure/recovery and interruptions. Verify, rather than assume, whether existing sessions are invalidated. No signing/encryption-key, provider-key or SSH-key rotation.
-
-Implementation, isolated testing and operator acceptance must be recorded separately. Recording these contracts does not authorize running maintenance operations or publishing changes.
+MS4 remains separate.
 
 ## Milestone 4 — Profiles and optional seeding
 
@@ -258,4 +252,4 @@ Preserve existing user content on repeated runs. MS1's Ansible-specific skill an
 
 ## Scope boundaries
 
-No automatic image upgrades, general reset/uninstall command, separate backup engine, identity-provider administration or model-provider setup. MS3 explicitly scopes reviewed application upgrades and destructive clean restore through operator-managed Velero; these remain pending, not current installer capabilities. Explicitly authorized test resets are separate operator actions. Do not equate local tests with live SSO, backup/recovery, multi-architecture or network-isolation acceptance.
+No automatic image upgrades, general reset/uninstall command, separate backup engine, identity-provider administration or model-provider setup. v0.3.0 includes reviewed maintenance changes and destructive clean restore through operator-managed Velero within the documented verification limits. Explicitly authorized test resets are separate operator actions. Do not equate local tests with live SSO, backup/recovery, multi-architecture or network-isolation acceptance.

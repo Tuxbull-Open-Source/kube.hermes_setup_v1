@@ -74,7 +74,7 @@ class Ansible(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             Path(d).chmod(0o700)
             config = Path(d) / 'instance.json'
-            original = dict(CONFIG, workspace_size='10Gi')
+            original = dict(CONFIG)
             config.write_text(json.dumps(original))
             config.chmod(0o600)
             cmd = [sys.executable, '-B', str(Path(app.__file__)), 'configure',
@@ -91,8 +91,8 @@ class Ansible(unittest.TestCase):
     def test_install_automatically_reconciles_supported_change(self):
         from types import SimpleNamespace
         from unittest.mock import patch
-        c = dict(CONFIG, workspace_size='10Gi', ansible_bootstrap='enabled')
-        with (patch('reconcile.handle', return_value=False),
+        c = dict(CONFIG, ansible_bootstrap='enabled')
+        with (patch.object(app, 'require_single_layout'), patch('reconcile.handle', return_value=False),
               patch.object(app, 'namespace_state', return_value=True),
               patch.object(app, 'lookup', side_effect=lambda c,k,n,*a,**kw: n),
               patch.object(app, 'object_exists', side_effect=lambda c,o: not o['metadata']['name'].startswith('gateway-ansible-')),
@@ -142,7 +142,7 @@ class Ansible(unittest.TestCase):
     def test_reconcile_patch_is_feature_scoped_and_concurrency_guarded(self):
         import json
         from unittest.mock import patch
-        base = dict(CONFIG, workspace_size='10Gi')
+        base = dict(CONFIG)
         c = dict(base, ansible_bootstrap='enabled')
         before = next(o for o in app.render(base) if o['kind'] == 'Deployment')['spec']['template']['spec']
         objects = app.render(c)
@@ -166,14 +166,14 @@ class Ansible(unittest.TestCase):
         self.assertEqual(verify.call_count, 2)
 
     def test_opt_in_preserves_base_policy_and_namespace_identity(self):
-        base = dict(CONFIG, workspace_size='10Gi')
+        base = dict(CONFIG)
         enabled = app.validate(dict(base, ansible_bootstrap='enabled'))
         old, new = app.render(base), app.render(enabled)
         self.assertEqual(old[0], new[0])
         self.assertEqual(old[1], new[1])
         pod = next(o for o in new if o['kind'] == 'Deployment')['spec']['template']['spec']
         init = pod['initContainers'][0]
-        self.assertIn('/opt/ansible-bootstrap/ansible_bootstrap.py', init['command'])
+        self.assertIn('/opt/ansible-bootstrap/ansible_bootstrap.py', init['command'][2])
         self.assertEqual(init['image'], pod['containers'][0]['image'])
         self.assertEqual(init['volumeMounts'], pod['containers'][0]['volumeMounts'])
         self.assertNotIn('/opt/data/addon-venv/bin', str(pod['containers'][0]['env']))

@@ -41,7 +41,7 @@ class Cli(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stderr)
                 items = json.loads(result.stdout)["items"]
                 self.assertEqual(
-                    sum(it["kind"] == "PersistentVolumeClaim" for it in items), 2
+                    sum(it["kind"] == "PersistentVolumeClaim" for it in items), 1
                 )
                 self.assertEqual(sum(it["kind"] == "Deployment" for it in items), 1)
                 self.assertNotIn("Secret", [it["kind"] for it in items])
@@ -108,21 +108,22 @@ class Cli(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as d:
             Path(d).chmod(0o700)
-            home, workspace = Path(d) / "home", Path(d) / "workspace"
+            home = Path(d) / "home"
+            workspace = home / "workspace"
             home.mkdir()
-            workspace.mkdir()
             uid, gid = os.getuid(), os.getgid()
-            (workspace / "foreign").touch()
+            (home / "foreign").touch()
             with self.assertRaises(ValueError):
-                prepare(home, workspace, "owner", uid, gid)
-            (workspace / "foreign").unlink()
-            prepare(home, workspace, "owner", uid, gid)
+                prepare(home, "owner", uid, gid)
+            (home / "foreign").unlink()
+            prepare(home, "owner", uid, gid)
+            workspace.mkdir(mode=0o700)
             self.assertEqual(list(workspace.iterdir()), [])
             self.assertEqual(workspace.stat().st_mode & 0o777, 0o700)
             for path in [home / "config.yaml", workspace / "user.txt"]:
                 path.write_text("owner data")
-            prepare(home, workspace, "owner", uid, gid)
+            prepare(home, "owner", uid, gid)
             with self.assertRaises(ValueError):
-                prepare(home, workspace, "other", uid, gid)
+                prepare(home, "other", uid, gid)
             for path in [home / "config.yaml", workspace / "user.txt"]:
                 self.assertEqual(path.read_text(), "owner data")

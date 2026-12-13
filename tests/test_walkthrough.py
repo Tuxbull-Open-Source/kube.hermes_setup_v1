@@ -48,7 +48,7 @@ class Walkthrough(unittest.TestCase):
 
     def test_discovered_values_are_confirmed_and_reads_are_projected_and_explicit(self):
         self.fake_tools()
-        p = self.run_walk('\n\nhermes-lab\n\n\nhttps://hermes.example.com\n' + '\n' * 6 +
+        p = self.run_walk('\n\nhermes-lab\n\n\nhttps://hermes.example.com\n' + '\n' * 5 +
                           'username-password\nowner\nyes\n')
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
         saved = json.loads(self.config.read_text())
@@ -77,7 +77,7 @@ class Walkthrough(unittest.TestCase):
                                      if k != 'username'}))
         for answer in ('', 'yes'):
             with self.subTest(answer=answer):
-                p = self.run_walk('\n' * 15 + answer + '\nyes\n', ('--from', str(source)))
+                p = self.run_walk('\n' * 14 + answer + '\nyes\n', ('--from', str(source)))
                 self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
                 self.assertIn('SSO provider URL (required, e.g. https://sso.example.com)', p.stdout)
                 self.assertIn('SSO application ID (required, e.g. hermes-test)', p.stdout)
@@ -105,7 +105,7 @@ class Walkthrough(unittest.TestCase):
     def test_multiple_classes_and_networks_never_get_arbitrary_defaults(self):
         self.fake_tools(storage='fast\tfalse\t<none>\nslow\tfalse\t<none>\n',
                         ingress='one\ttrue\ntwo\ttrue\n', nodes='10.1.0.0/24\n10.2.0.0/24\n')
-        p = self.run_walk('\n\nhermes-lab\nfast\none\nhttps://hermes.example.com\n' + '\n' * 6 +
+        p = self.run_walk('\n\nhermes-lab\nfast\none\nhttps://hermes.example.com\n' + '\n' * 5 +
                           'username-password\nowner\nyes\n')
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
         for prompt in ('Storage class for persistent data:', 'Ingress class for Webapp routing:'):
@@ -119,7 +119,7 @@ class Walkthrough(unittest.TestCase):
         source = self.root / 'answers.json'
         source.write_text(json.dumps({k: v for k, v in BASE.items() if k not in ('storage_class', 'ingress_class')}))
         self.env['HERMES_SETUP_INGRESS_CLASS'] = 'explicit'
-        p = self.run_walk('\n' * 14 + 'yes\n', ('--from', str(source)))
+        p = self.run_walk('\n' * 13 + 'yes\n', ('--from', str(source)))
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
         saved = json.loads(self.config.read_text())
         self.assertEqual(saved['context'], 'lab')
@@ -147,7 +147,7 @@ class Walkthrough(unittest.TestCase):
         self.config.write_text(json.dumps(legacy))
         self.config.chmod(0o600)
         before = self.config.read_bytes()
-        p = self.run_walk('\n' * 14 + 'yes\n')
+        p = self.run_walk('\n' * 13 + 'yes\n')
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
         self.assertEqual(self.config.read_bytes(), before)
         self.assertEqual(len(self.log.read_text().splitlines()), 3)
@@ -250,8 +250,7 @@ class Walkthrough(unittest.TestCase):
                  ('Storage class for persistent data [local-path]: ', ''),
                  ('Ingress class for Webapp routing [traefik]: ', ''),
                  ('Webapp URL (required, e.g. https://hermes.example.com): ', 'https://hermes.example.com'),
-                 ('Home capacity (Mi/Gi) [10Gi]: ', ''),
-                 ('Workspace capacity (Mi/Gi; absent legacy value keeps single PVC) [10Gi]: ', ''),
+                 ('Persistent data capacity including workspace (Mi/Gi) [10Gi]: ', ''),
                  ('Trusted proxy IPs/CIDRs, comma separated (absent means loopback only) [10.42.0.0/24]: ', ''),
                  ('Optional Ansible bootstrap: enabled/disabled [disabled]: ', ''),
                  ('Optional SSH key generation inside Hermes Agent: enabled/disabled [disabled]: ', ''),

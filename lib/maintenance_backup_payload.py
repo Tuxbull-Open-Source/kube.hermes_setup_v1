@@ -1,0 +1,294 @@
+"""Standalone full-tree payload codec, executed in an isolated carrier Pod.
+
+The source PVC is read-only. Only a separate, bounded disk emptyDir is written.
+Kopia sees one ordinary tar file, not CACHEDIR.TAG/.kopiaignore inside that tar.
+No extraction API is trusted with paths: validate the whole graph first, then
+create entries ourselves without following symlinks. No populated destination.
+Sparse files retain all logical bytes (allocation holes are not promised).
+ctime/inode numbers are filesystem identities, not portable restore metadata.
+Online capture checks these identities for changes, verifies the archive tree
+itself, and fails closed. It does not assert database or point-in-time consistency.
+"""
+import base64
+import hashlib
+import json
+import os
+import stat
+import sys
+import tarfile
+from pathlib import Path, PurePosixPath
+
+MAX_ENTRIES = 100000
+PAYLOAD = 'full-home.tar'
+FORMAT = 'single-home-tar-v1'
+# Wire diagnostics contain only fixed codes, never exception strings or paths.
+ERROR_MESSAGES = {
+    'unsupported_file_type': 'Socket/device/unknown file type cannot be faithfully captured.',
+    'operation_failed': 'Full payload operation failed; source preserved, do not resume an unverified restore.',
+}
+
+
+class PayloadError(ValueError):
+    """Operator-safe diagnostics, without source names or data."""
+
+
+def digest_file(path):
+    h = hashlib.sha256()
+    with open(path, 'rb') as stream:
+        for chunk in iter(lambda: stream.read(1024*1024), b''):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def entries(root):
+    yield root
+    def walk(directory):
+        for child in sorted(directory.iterdir()):
+            yield child
+            if stat.S_ISDIR(child.lstat().st_mode):
+                yield from walk(child)
+    yield from walk(root)
+
+
+def scan(root, *, capture=False):
+    """Private inventory stays in Pod memory; return only its aggregate hash."""
+    root = Path(root)
+    records, links, logical = [], {}, 0
+    link_counts = {}
+    identities = []
+    device = root.lstat().st_dev
+    for path in entries(root):
+        s = path.lstat()
+        name = path.relative_to(root).as_posix()
+        if s.st_dev != device or len(records) >= MAX_ENTRIES:
+            raise PayloadError('Nested filesystem or inventory limit; no full capture possible.')
+        mode = s.st_mode
+        if not (stat.S_ISDIR(mode) or stat.S_ISREG(mode) or stat.S_ISLNK(mode) or stat.S_ISFIFO(mode)):
+            raise PayloadError('Socket/device/unknown file type cannot be faithfully captured.')
+        attrs = {k: base64.b64encode(os.getxattr(path, k, follow_symlinks=False)).decode()
+                 for k in sorted(os.listxattr(path, follow_symlinks=False))}
+        if any(not k.startswith('user.') and k not in {'system.posix_acl_access', 'system.posix_acl_default', 'security.capability', 'security.selinux'} for k in attrs):
+            raise PayloadError('Extended metadata requires unsupported restore privileges; no full capture possible.')
+        if len(json.dumps(attrs)) > 1024*1024:
+            raise PayloadError('Extended metadata exceeds inspection limit.')
+        row = [name, mode, s.st_uid, s.st_gid, s.st_mtime_ns, attrs]
+        if stat.S_ISREG(mode):
+            key = s.st_dev, s.st_ino
+            count, expected = link_counts.get(key, (0, s.st_nlink))
+            link_counts[key] = (count+1, expected)
+            if key in links:
+                row += ['hardlink', links[key]]
+            else:
+                links[key] = name
+                row += ['file', s.st_size, digest_file(path)]
+                logical += s.st_size
+        elif stat.S_ISLNK(mode):
+            row += ['symlink', os.readlink(path)]
+        after = path.lstat()
+        def identity(st):
+            return (st.st_dev, st.st_ino, st.st_mode, st.st_size, st.st_mtime_ns, st.st_ctime_ns, st.st_nlink)
+        if identity(s) != identity(after):
+            raise PayloadError('Source changed during inspection; no full capture possible.')
+        identities.append((name, identity(after)))
+        records.append(row)
+    if any(count != expected for count, expected in link_counts.values()):
+        raise PayloadError('External or changing hardlink topology cannot be faithfully captured.')
+    raw = json.dumps(records, ensure_ascii=True, separators=(',', ':')).encode()
+    result = {'tree_sha256': hashlib.sha256(raw).hexdigest(), 'entries': len(records), 'logical_bytes': logical}
+    if capture:
+        result['identity_sha256'] = hashlib.sha256(json.dumps(identities).encode()).hexdigest()
+    return result
+
+
+class BoundedWriter:
+    def __init__(self, stream, limit):
+        self.stream, self.limit = stream, limit
+    def write(self, data):
+        if self.stream.tell()+len(data) > self.limit:
+            raise PayloadError('Payload exceeds declared staging capacity.')
+        return self.stream.write(data)
+    def tell(self):
+        return self.stream.tell()
+    def flush(self):
+        self.stream.flush()
+
+
+def pack(root, stage, limit):
+    root, stage = Path(root), Path(stage)
+    if root.is_symlink() or stage.is_symlink() or root == stage or root in stage.parents or stage in root.parents:
+        raise PayloadError('Source and staging must be disjoint real directories.')
+    if list(stage.iterdir()):
+        raise PayloadError('Staging is not empty; refusing overwrite.')
+    before = scan(root, capture=True)
+    # PAX/xattr/path headers vary: conservative reservation, bounded writes too.
+    estimate = before['logical_bytes'] + before['entries']*16384 + 10240
+    free = os.statvfs(stage).f_bavail * os.statvfs(stage).f_frsize
+    if estimate > limit or free < estimate + 64*1024*1024:
+        raise PayloadError('Insufficient bounded node staging capacity; source remains untouched.')
+    path = stage/PAYLOAD
+    try:
+        with open(path, 'xb') as output:
+            os.chmod(path, 0o600)
+            with tarfile.open(fileobj=BoundedWriter(output, limit), mode='w|', format=tarfile.PAX_FORMAT, dereference=False) as archive:
+                for item in entries(root):
+                    info = archive.gettarinfo(str(item), item.relative_to(root).as_posix())
+                    s = item.lstat()
+                    info.pax_headers['hermes.mtime_ns'] = str(s.st_mtime_ns)
+                    info.pax_headers['hermes.atime_ns'] = str(s.st_atime_ns)
+                    info.pax_headers['hermes.xattrs'] = json.dumps({k: base64.b64encode(os.getxattr(item, k, follow_symlinks=False)).decode() for k in os.listxattr(item, follow_symlinks=False)}, sort_keys=True)
+                    if info.isfile():
+                        with open(item, 'rb') as stream:
+                            archive.addfile(info, stream)
+                    else:
+                        archive.addfile(info)
+            output.flush()
+            os.fsync(output.fileno())
+        if scan(root, capture=True) != before:
+            raise PayloadError('Source changed during capture; retry during a quiet interval or use --offline.')
+        before.pop('identity_sha256')
+        result = dict(before, format=FORMAT, archive_sha256=digest_file(path), archive_bytes=path.stat().st_size)
+        validate_archive(path, result)
+        return result
+    except BaseException:
+        # Only the exact output created by this invocation; never source data.
+        if path.exists():
+            path.unlink()
+        raise
+
+
+def validate_archive(path, evidence):
+    if (evidence.get('format') != FORMAT or path.is_symlink() or not path.is_file()
+            or path.stat().st_size != evidence['archive_bytes'] or digest_file(path) != evidence['archive_sha256']):
+        raise PayloadError('Full payload is missing/truncated/corrupted; no destination writes.')
+    seen = {}
+    logical = 0
+    records = []
+    with tarfile.open(path, 'r:') as archive:
+        for member in archive:
+            name = member.name
+            p = PurePosixPath(name)
+            if (len(seen) >= MAX_ENTRIES or name in seen or p.is_absolute() or '..' in p.parts
+                    or str(p) != name or '\\' in name or member.sparse is not None
+                    or not (member.isdir() or member.isfile() or member.issym() or member.islnk() or member.isfifo())):
+                raise PayloadError('Unsafe payload member; no destination writes.')
+            if name == '.':
+                if seen or not member.isdir():
+                    raise PayloadError('Invalid payload root.')
+            elif any(str(parent) not in seen or not seen[str(parent)].isdir() for parent in p.parents):
+                raise PayloadError('Payload parent is absent or not a directory.')
+            if member.islnk() and (member.linkname not in seen or not seen[member.linkname].isfile()):
+                raise PayloadError('Unsafe hardlink target.')
+            for key in ('hermes.mtime_ns', 'hermes.atime_ns'):
+                int(member.pax_headers[key])
+            attrs = json.loads(member.pax_headers['hermes.xattrs'])
+            for key, value in attrs.items():
+                if not isinstance(key, str):
+                    raise PayloadError('Invalid extended metadata.')
+                base64.b64decode(value, validate=True)
+            kind = (stat.S_IFDIR if member.isdir() else stat.S_IFLNK if member.issym()
+                    else stat.S_IFIFO if member.isfifo() else stat.S_IFREG)
+            row = [name, kind | member.mode, member.uid, member.gid,
+                   int(member.pax_headers['hermes.mtime_ns']), dict(sorted(attrs.items()))]
+            if member.isfile():
+                logical += member.size
+                h = hashlib.sha256()
+                with archive.extractfile(member) as stream:
+                    for chunk in iter(lambda: stream.read(1024*1024), b''):
+                        h.update(chunk)
+                row += ['file', member.size, h.hexdigest()]
+            elif member.islnk():
+                row += ['hardlink', member.linkname]
+            elif member.issym():
+                row += ['symlink', member.linkname]
+            records.append(row)
+            seen[name] = member
+    raw = json.dumps(records, ensure_ascii=True, separators=(',', ':')).encode()
+    if hashlib.sha256(raw).hexdigest() != evidence['tree_sha256']:
+        raise PayloadError('Archive tree differs from inspected source; no destination writes.')
+    if logical != evidence['logical_bytes']:
+        raise PayloadError('Payload logical size mismatch; no destination writes.')
+    if len(seen) != evidence['entries']:
+        raise PayloadError('Payload entry count mismatch.')
+    return seen
+
+
+def restore(root, stage, evidence):
+    root, stage = Path(root), Path(stage)
+    path = stage/PAYLOAD
+    members = validate_archive(path, evidence)
+    if root.is_symlink() or list(root.iterdir()):
+        raise PayloadError('Full restore requires an empty real destination; no overlay.')
+    free = os.statvfs(root).f_bavail * os.statvfs(root).f_frsize
+    if free < evidence['logical_bytes'] + evidence['entries']*4096:
+        raise PayloadError('Insufficient fresh PVC capacity; no extraction started.')
+    with tarfile.open(path, 'r:') as archive:
+        for member in archive:
+            dest = root/member.name
+            if member.name == '.':
+                continue
+            if member.isdir():
+                dest.mkdir(mode=0o700)
+            elif member.isfile():
+                with archive.extractfile(member) as source, open(dest, 'xb') as output:
+                    output.writelines(iter(lambda: source.read(1024*1024), b''))
+            elif member.issym():
+                dest.symlink_to(member.linkname)
+            elif member.islnk():
+                os.link(root/member.linkname, dest, follow_symlinks=False)
+            elif member.isfifo():
+                os.mkfifo(dest, 0o600)
+    # Children first; directory modes/mtime restored only after writing children.
+    for member in reversed(list(members.values())):
+        dest = root/member.name
+        os.chown(dest, member.uid, member.gid, follow_symlinks=False)
+        if not member.issym():
+            os.chmod(dest, member.mode, follow_symlinks=False)
+        attrs = json.loads(member.pax_headers['hermes.xattrs'])
+        for key in os.listxattr(dest, follow_symlinks=False):
+            if key not in attrs:
+                os.removexattr(dest, key, follow_symlinks=False)
+        for key, value in attrs.items():
+            data = base64.b64decode(value)
+            # Inherited SELinux labels may already match; avoid needless relabel.
+            if key not in os.listxattr(dest, follow_symlinks=False) or os.getxattr(dest, key, follow_symlinks=False) != data:
+                os.setxattr(dest, key, data, follow_symlinks=False)
+        os.utime(dest, ns=(int(member.pax_headers['hermes.atime_ns']), int(member.pax_headers['hermes.mtime_ns'])), follow_symlinks=False)
+    actual = scan(root)
+    if any(actual[k] != evidence[k] for k in actual):
+        raise PayloadError('Full contents/metadata comparison failed; application must stay stopped.')
+    # Restore atimes after the independent verification read.
+    for member in reversed(list(members.values())):
+        dest = root/member.name
+        os.utime(dest, ns=(int(member.pax_headers['hermes.atime_ns']), int(member.pax_headers['hermes.mtime_ns'])), follow_symlinks=False)
+        if member.isfile() or member.isdir():
+            fd = os.open(dest, os.O_RDONLY | os.O_NOFOLLOW)
+            try:
+                os.fsync(fd)
+            finally:
+                os.close(fd)
+    return dict(actual, verified=True)
+
+
+def main():
+    args = sys.argv[1:]
+    structured = args[:1] == ['--structured-result']
+    if structured:
+        args = args[1:]
+    try:
+        action, root, stage, value = args
+        result = pack(Path(root), Path(stage), int(value)) if action == 'pack' else restore(Path(root), Path(stage), json.loads(value))
+    except BaseException as error:  # noqa: BLE001 -- redact all path/content-bearing failures
+        code = 'operation_failed'
+        if isinstance(error, PayloadError):
+            code = next((key for key, message in ERROR_MESSAGES.items() if str(error) == message), code)
+        if structured:
+            # Successful transport is not successful capture: caller MUST reject.
+            print(json.dumps({'payload_error': code}, sort_keys=True))
+            return
+        print(str(error) if isinstance(error, PayloadError) else ERROR_MESSAGES[code], file=sys.stderr)
+        sys.exit(1)
+    print(json.dumps(result, sort_keys=True))
+
+
+if __name__ == '__main__':
+    main()

@@ -1,6 +1,109 @@
 # Changelog
 
-## v0.2.0 — MS2 reached — 2026-12-12
+## v0.3.0 — Single-PVC installer and maintenance — 2026-12-13
+
+This replacement release consolidates the still-applicable installation, configuration,
+diagnostics and optional-tooling changes from v0.1.x and v0.2.0 with maintenance.
+Historical milestone acceptance remains in [Project status](PROJECT_DESCRIPTION.md).
+
+### Breaking release scope
+
+- This release withdraws **all v0.1.x releases/tags and v0.2.0**.
+- Only one home PVC at `/opt/data` is supported; workspace is an ordinary
+  `/opt/data/workspace` directory. Legacy dual-PVC settings/layouts are refused,
+  not silently converted or deleted. Updating source does not change a running instance.
+- The migration requirement is withdrawn; no migration command is shipped. Operators
+  must independently preserve existing data and arrange a manual fresh deployment.
+  Do not remove legacy settings/mounts to bypass refusal. No automatic cleanup is provided.
+
+### Installation and configuration
+
+- Interactive and unattended configuration, protected local settings, reviewed
+  installation changes and read-only diagnostics. Existing installation identity,
+  credentials, provider settings and user content are preserved on supported reruns.
+- Digest-pinned official Hermes Agent 1.x image selection for fresh installs,
+  persistent storage and an Ingress route; TLS, DNS and shared infrastructure remain
+  operator-owned. Existing installations never silently upgrade.
+- Configure is grouped into Context, Kubernetes, Application, Options,
+  Authentication / SSO and Summary, with readable spacing and concise feature prompts.
+- Local/SSH execution is chosen first, invalid targets are rejected immediately,
+  and SSH key selection is remote-only and metadata-based.
+- Bounded read-only context/class/Pod-CIDR suggestions preserve explicit inputs;
+  noninteractive configuration remains offline. No hardcoded proxy-network fallback.
+- Install lists planned resources individually and separates review, confirmation,
+  creation, readiness and final results.
+
+### Authentication, optional tooling and security
+
+- Native username/password login or OIDC using a registered public client with
+  PKCE/S256. OIDC registration details distinguish operator acknowledgment from
+  actual provider registration; the installer does not administer identity providers.
+- Optional pinned Ansible addon and create-missing-only workspace/skill seeds;
+  existing custom files and matching environments are preserved.
+- Optional create-only Ed25519 identity, namespace-based comments for future keys,
+  native shell PATH support, aliases and a conditional profile compatibility link.
+  Existing identities are not rotated implicitly.
+- Native skill-write approval is enabled by default and explicitly configurable.
+  It gates `skill_manage`, not arbitrary filesystem or terminal writes.
+
+### Configuration-aware diagnostics
+
+- Doctor reports grouped OK/WARN/FAIL/SKIP checks, counts, actionable failures,
+  independent-check continuation, conditional feature checks and meaningful exits.
+- Coverage includes ownership, rollout/image, storage, routing, authentication policy,
+  HTTPS, OIDC initiation, optional addon/SSH/profile metadata and skill-write approval.
+- Real Ansible version commands run as UID 10000 in a disposable HOME/config/cache
+  environment; the overrestrictive audit-hook wrapper was removed. Temporary files
+  are cleaned up and persistent settings remain unchanged. Trusted package execution
+  is not a security sandbox.
+- Effective agent PATH/aliases remain explicitly unverified by doctor; it does not
+  source user shell profiles. Browser login/MFA remains a separate verification boundary.
+
+### Maintenance
+
+- Release/status inspection, confirmed restart and protected plan/upgrade workflows
+  use saved installation identity and scoped operator confirmation.
+- Velero-backed full archive capture and destructive clean restore target the single
+  home PVC. Archiving before FSB preserves cache-tagged data and addon binaries without
+  changing source markers or shared Kopia policy. Velero remains operator-managed.
+- Online capture makes a bounded non-interrupting attempt and fails closed on changing
+  or unsupported data. Cold capture stops writers with explicit confirmation.
+- Backup listing and exact-name deletion distinguish completed backups from tested
+  recovery. Clean restore replaces data rather than merging into populated storage.
+- Native credential inspection explains hash-only password storage; rotation offers
+  hidden prompt, generated and environment-input modes. OIDC uses provider guidance,
+  not installer-managed password rotation.
+
+### Validation and limits
+
+- Release validation: 273 isolated tests passed; Ruff, shell syntax and whitespace checks passed.
+
+- MS1/MS2 configuration, installation, application behavior and doctor reporting were
+  operator-accepted. Their unit/PTY and isolated checks remain historical evidence,
+  not a substitute for final-release validation; simulated API readiness is not live proof.
+- Live single-PVC cold backup and destructive clean restore verified **61,725 entries**,
+  including cache-tagged data and addon binaries, before startup. Final doctor:
+  **29 OK, 0 WARN, 0 FAIL, 3 SKIP**; the instance runs OIDC on Hermes v1.0.3.
+- The protected upgrade path applied and reversed a policy change on the **same
+  v1.0.3 digest**. This does not verify a cross-version application upgrade.
+- Online capture fails closed on current live sockets; safe refusal and unchanged
+  application identity/restarts were verified. **Successful online capture/restore
+  is not proven.** Native password rotation in all three modes was tested only on v1.0.2.
+- Pre-delete metadata/provenance checks are not independent payload verification;
+  full payload/tree verification occurs on fresh storage before application startup.
+- No automatic upgrade, restart, password/key rotation or data conversion is caused
+  by updating this checkout. Preserve existing protected configuration and recovery data.
+  No general reset/uninstall, provider setup or installer-managed backup system is added.
+- This is a deliberately bounded release, **not acceptance of every MS3 gate**.
+  General profiles/seeding remain MS4. See [maintenance contracts and remaining
+  limits](docs/MAINTENANCE.md) and [the current roadmap](PROJECT_DESCRIPTION.md).
+
+## Historical releases
+
+Entries below are retained as historical release notes. Releases before v0.3.0
+are marked `(removed)`; struck-through storage items are no longer supported.
+
+## v0.2.0 (removed) — MS2 reached — 2026-12-12
 
 MS2 is complete: configuration usability, installation presentation and useful,
 configuration-aware diagnostics. The operator accepted the configure/install
@@ -39,7 +142,7 @@ walkthrough, application behavior and final doctor report.
 - The v0.1.0 milestone allocation below is historical; the current roadmap is in
   [PROJECT_DESCRIPTION.md](PROJECT_DESCRIPTION.md).
 
-## v0.1.0 — MS1 reached — 2026-12-12
+## v0.1.0 (removed) — MS1 reached — 2026-12-12
 
 First public release of the Hermes Agent 1.x Kubernetes installer. MS1 is accepted
 based on recorded k3s checks and operator feedback, including end-user SSO.
@@ -48,8 +151,7 @@ based on recorded k3s checks and operator feedback, including end-user SSO.
 
 - Interactive and unattended configuration, protected local settings, reviewed
   installation changes and read-only diagnostics.
-- Digest-pinned official image selection for fresh installs, separate home and
-  workspace PVCs, and an operator-owned TLS/Ingress integration.
+- Digest-pinned official image selection for fresh installs, ~~separate home and workspace PVCs~~, and an operator-owned TLS/Ingress integration.
 - Native password login or OIDC using a registered public client with PKCE/S256.
 - Optional pinned Ansible addon and create-missing-only workspace/skill seeds;
   existing custom files and matching environments are preserved.

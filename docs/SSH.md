@@ -106,20 +106,9 @@ environment test or an authenticated user session. A Python audit hook blocks
 credential/config/private-key opens before native imports. `ssh -G` is offline;
 no target authentication is attempted. Disposable homes are removed afterward.
 
-## Current live acceptance — approved fresh rebuild
+## Validation boundary
 
-On 2026-12-12, the confirmed deletion/rebuild of namespace `test` and both PVCs
-installed the current source through normal configure/install. The new canonical
-key is `/opt/data/.ssh/id_ed25519`; its public fingerprint is retained only in protected local evidence.
-The UID-10000 alias `/opt/data/home/.ssh -> ../.ssh` is present. Directory/private/
-public modes are 0700/0600/0644. A second bootstrap preserved the fingerprint and
-all inspected metadata. No SSH enrollment or remote connection was performed.
-
-The actual native terminal tool passed noninteractive HOME/PATH, command resolution,
-all three aliases, `vim --help` and offline `ssh -G`. Hermes Python remained
-`/opt/hermes/.venv/bin/python`. The audit hook blocked auth/private-key reads;
-settings were consumed internally with only the approval boolean emitted, not a
-configuration dump. An earlier over-broad audit rejected settings and source
-module imports; those probe failures were not an application fault. No runtime
-approval configuration was disabled or changed. End-user authenticated sessions
-and remote SSH access remain separate operator acceptance.
+See [maintenance validation](MAINTENANCE.md#validation-and-remaining-acceptance)
+for current single-PVC recovery evidence, including preserved identities.
+End-user authenticated sessions and remote SSH access remain separate operator acceptance.
+Earlier deployments: see [guide](bevore_v0.3.0_deployment.md).
