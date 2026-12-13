@@ -17,3 +17,10 @@ class MaintenanceHelp(unittest.TestCase):
                      'rotate-passwords --prompt', 'rotate-passwords --generate',
                      'rotate-passwords --from-env', 'tested baseline'):
             self.assertIn(text, result.stdout)
+        for command in ('upgrade PLAN', 'backup create --online', 'backup list',
+                        'backup delete BACKUP', 'restore BACKUP', 'rotate-passwords --prompt'):
+            self.assertIn('\n\n  ' + command, result.stdout)
+        for option in ('plan --latest-stable', 'plan --version VERSION', 'plan --output OUTPUT',
+                       'backup create --offline', 'restore --accept-data-loss',
+                       'rotate-passwords --generate', 'rotate-passwords --from-env'):
+            self.assertNotIn('\n\n  ' + option, result.stdout)

@@ -1,4 +1,4 @@
-# kube.hermes_setup_v1 — v0.3.2; single-PVC only since v0.3.0
+# kube.hermes_setup_v1 — v0.3.3; single-PVC only since v0.3.0
 
 ## Goal and document ownership
 
@@ -241,6 +241,12 @@ infrastructure administration or automatic application upgrade is included.
   descriptions, including all plan selectors. Planning behavior is unchanged.
 - 268 isolated tests, Ruff and whitespace checks passed. Operator testing remains
   separate; the test checkout was not modified.
+
+### v0.3.3 help formatting
+
+- Command groups are separated by blank lines; related options stay together.
+- 268 isolated tests, including help spacing, plus Ruff and whitespace checks pass.
+  This is presentation-only; deployment behavior and verification limits are unchanged.
 
 ### Remaining verification limits
 

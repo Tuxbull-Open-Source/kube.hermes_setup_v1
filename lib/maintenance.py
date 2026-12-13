@@ -30,6 +30,8 @@ def option_overview(subparsers, prefix=''):
         if prefix and len(lines) == start:
             description = next((entry.help for entry in subparsers._choices_actions if entry.dest == name), 'No additional arguments.')
             lines.append('  ' + command + '\n      ' + description)
+        if start and len(lines) > start:
+            lines.insert(start, '')
     return lines
 
 

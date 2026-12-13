@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.3.3 — Grouped maintenance help — 2026-12-13
+
+- Separate subcommand groups in the main maintenance-help overview with blank lines,
+  including nested backup commands. Related options remain together without gaps.
+- Formatting only: command behavior, defaults and safety checks are unchanged.
+- 268 isolated tests passed, including explicit help-group spacing checks; Ruff and
+  whitespace checks passed. No deployment or operator-checkout changes performed.
+
+
 ## v0.3.2 — Maintenance help — 2026-12-13
 
 - Top-level `maintenance.sh --help` now lists subcommand arguments and options

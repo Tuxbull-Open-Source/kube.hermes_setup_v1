@@ -1,6 +1,6 @@
-# Maintenance — v0.3.2
+# Maintenance — v0.3.3
 
-v0.3.2 ships a bounded single-PVC maintenance workflow, not blanket acceptance of
+v0.3.3 ships a bounded single-PVC maintenance workflow, not blanket acceptance of
 all MS3 scenarios. Cold capture/clean restore is live-verified; successful online
 recovery and cross-version upgrades remain unverified. Review the limits below
 before changing an installation.
