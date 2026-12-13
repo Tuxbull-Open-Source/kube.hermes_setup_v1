@@ -94,7 +94,7 @@ class TransportTests(unittest.TestCase):
         out = io.StringIO()
         with redirect_stdout(out):
             b.Client(App, {'namespace': 'test'}, 'velero').wait('backups.velero.io', 'backup')
-        self.assertIn('home: Completed; bytes 9/9', out.getvalue())
+        self.assertIn('home: Completed; 9.0 B/9.0 B', out.getvalue())
 
     def test_no_timeout_success(self):
         from unittest.mock import patch
@@ -284,7 +284,8 @@ class CreateTests(unittest.TestCase):
             return original(c, *args, **kwargs)
         api.kube = kube
         carrier = {'resource': 'pods', 'name': 'helper', 'uid': 'helper'}
-        with patch.object(b, 'inventory', return_value=[carrier]), patch.object(b, 'confirm'), self.assertRaisesRegex(ValueError, 'all payload bytes'):
+        app_pod = {'resource': 'pods', 'name': 'gateway-pod', 'uid': 'p'}
+        with patch.object(b, 'inventory', return_value=[carrier, app_pod]), patch.object(b, 'confirm'), self.assertRaisesRegex(ValueError, 'all payload bytes'):
             b.create_backup(b.Client(api, api.c, 'velero'), api.c, 'rustfs', False)
         self.assertIsNotNone(api.backup)
         self.assertEqual([p['metadata']['uid'] for p in api.pods], ['p'])
@@ -306,7 +307,7 @@ class CreateTests(unittest.TestCase):
                 return body
             def wait(self, *args, **kwargs):
                 raise ValueError('timeout')
-        with patch.object(b, 'preflight', return_value=(deployment, volumes, [])), patch.object(b, 'confirm'), patch.object(b, 'cold_start', return_value=(deployment, {'metadata': {'name': 'helper'}}, volumes)), patch.object(b, 'cold_finish') as finish, patch.object(b, 'run_payload', return_value={}):
+        with patch.object(b, 'preflight', return_value=(deployment, volumes, [])), patch.object(b, 'confirm'), patch.object(b, 'cold_start', return_value=(deployment, {'metadata': {'name': 'helper'}}, volumes)), patch.object(b, 'cold_finish') as finish, patch.object(b, 'run_payload', return_value={'entries': 2}):
             with self.assertRaisesRegex(ValueError, 'timeout'):
                 b.create_backup(Fake(), c, 'rustfs', True)
             finish.assert_not_called()

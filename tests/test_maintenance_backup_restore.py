@@ -193,9 +193,12 @@ class StorageTests(unittest.TestCase):
 
 
 class ExecutionTests(unittest.TestCase):
-    def run_fixture(self, fail=None, original_replicas=1):
+    def run_fixture(self, fail=None, original_replicas=1, online=False):
         import maintenance_backup as b
         c, backup, objects, pvbs = PlanTests().fixture()
+        if online:
+            from test_maintenance_backup_online import online_fixture
+            c, backup, objects, pvbs = online_fixture(recorded=True)
         backup['metadata'].update(name='backup', labels={r.OWNER: 'id'})
         backup['metadata']['annotations'].update({'hermes-setup.io/namespace': 'test', 'hermes-setup.io/context': 'ctx'})
         backup['spec'] = {'includedNamespaces': ['test']}
@@ -262,6 +265,7 @@ class ExecutionTests(unittest.TestCase):
             def __init__(self):
                 self.app = app
                 self.restored = None
+                self.policy = None
             def get(self, kind, name=None, **kw):
                 if kind == 'backups.velero.io':
                     return copy.deepcopy(backup) if name else {'items': [backup]}
@@ -279,12 +283,20 @@ class ExecutionTests(unittest.TestCase):
                 calls.append('velero-'+body['kind'])
                 if fail == 'velero-'+body['kind']:
                     raise ValueError('injected velero create')
+                if body['kind'] == 'ConfigMap' and 'policy.json' in body['data']:
+                    self.policy = json.loads(body['data']['policy.json'])
                 if body['kind'] == 'Restore':
+                    if online:
+                        assert body['spec'].get('resourcePolicy'), 'Online Restore must select only validated resource names'
                     self.restored = copy.deepcopy(body)
                     self.restored['metadata']['uid'] = 'restore-uid'
                     for key, original in objects.items():
                         if key[0] == 'deployments.apps':
                             continue
+                        if self.policy and fail != 'ignore-policy':
+                            rules = self.policy['namespacedFilterPolicies'][0]['resourceFilters']
+                            if not any(key[0] in rule['kinds'] and key[1] in rule['names'] for rule in rules):
+                                continue
                         obj = copy.deepcopy(original)
                         obj['metadata'].update(uid='fresh-'+key[1], resourceVersion='1')
                         obj['metadata']['labels']['velero.io/restore-name'] = body['metadata']['name']
@@ -336,6 +348,17 @@ class ExecutionTests(unittest.TestCase):
             except ValueError as exc:
                 error = exc
         return calls, live, error
+
+    def test_online_restore_filters_app_pod_before_payload_execution(self):
+        calls, live, error = self.run_fixture(online=True)
+        self.assertIsNone(error)
+        self.assertIn('payload-verify', calls)
+        self.assertNotIn(('pods', 'gateway-865b6c549c-g2lnk'), live)
+        calls, live, error = self.run_fixture(online=True, fail='ignore-policy')
+        self.assertIsNotNone(error)
+        self.assertNotIn('payload-verify', calls)
+        self.assertNotIn('scale-1', calls)
+        self.assertIn(('configmaps', 'hermes-clean-restore-lock'), live)
 
     def test_original_zero_is_preserved_without_readiness_or_health_claim(self):
         calls, live, error = self.run_fixture(original_replicas=0)
@@ -448,6 +471,34 @@ class PlanTests(unittest.TestCase):
                'spec': {'pod': {'name': 'capture', 'namespace': 'test', 'uid': 'pod'}, 'volume': 'payload'},
                'status': {'phase': 'Completed', 'snapshotID': 'snapshot', 'progress': {'bytesDone': 10240, 'totalBytes': 10240}}}
         return c, backup, objects, [pvb]
+
+    def test_cold_socket_provenance_matches_mode_and_restore_notice(self):
+        c, backup, objects, pvbs = self.fixture()
+        ann = backup['metadata']['annotations']
+        value = json.loads(ann['hermes-setup.io/payload'])
+        value.update(capture_mode='offline', consistency='cold-runtime-exclusions', omitted_entries=2, changed_entries=0)
+        ann['hermes-setup.io/mode'] = 'offline'
+        ann['hermes-setup.io/payload'] = json.dumps(value)
+        self.assertEqual(r.validate_inventory(c, backup, objects, pvbs)['payload'], value)
+        notice = r.capture_notice(value)
+        self.assertIn('Unix sockets', notice)
+        self.assertIn('2', notice)
+        self.assertNotIn('dirty', notice)
+        for change in ({'capture_mode': 'online'}, {'consistency': 'best-effort'}, {'changed_entries': 1},
+                       {'changed_entries': False}, {'omitted_entries': True}, {'omitted_entries': -1}):
+            ann['hermes-setup.io/payload'] = json.dumps(dict(value, **change))
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                r.validate_inventory(c, backup, objects, pvbs)
+        for field in ('capture_mode', 'consistency', 'omitted_entries', 'changed_entries'):
+            bad = dict(value)
+            bad.pop(field)
+            ann['hermes-setup.io/payload'] = json.dumps(bad)
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                r.validate_inventory(c, backup, objects, pvbs)
+        ann['hermes-setup.io/payload'] = json.dumps(value)
+        ann['hermes-setup.io/mode'] = 'online'
+        with self.assertRaises(ValueError):
+            r.validate_inventory(c, backup, objects, pvbs)
 
     def test_online_provenance_matches_mode_and_keeps_integrity_checks(self):
         c, backup, objects, pvbs = self.fixture()

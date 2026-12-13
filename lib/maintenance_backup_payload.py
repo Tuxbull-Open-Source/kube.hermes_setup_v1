@@ -7,6 +7,8 @@ create entries ourselves without following symlinks. No populated destination.
 Sparse files retain all logical bytes (allocation holes are not promised).
 ctime/inode numbers are filesystem identities, not portable restore metadata.
 Offline capture checks these identities and fails closed on source changes.
+Only Unix sockets are excluded offline, with bounded private provenance in the
+archive; their identities still participate in source-stability verification.
 Online capture is explicitly dirty/best-effort: bounded private issue evidence
 and the actual archive tree are verified, not a fictional point-in-time source.
 It does not assert database or application consistency.
@@ -54,19 +56,33 @@ def entries(root):
     yield from walk(root)
 
 
-def scan(root, *, capture=False):
-    """Private inventory stays in Pod memory; return only its aggregate hash."""
+def scan(root, *, capture=False, omit_sockets=False):
+    """Hash the portable tree; optional socket evidence stays private to pack."""
     root = Path(root)
     records, links, logical = [], {}, 0
     link_counts = {}
     identities = []
+    report = {'capture_mode': 'offline', 'consistency': 'cold-runtime-exclusions',
+              'omitted_entries': 0, 'changed_entries': 0, 'issues': [], 'issues_truncated': False}
     device = root.lstat().st_dev
-    for path in entries(root):
+    for count, path in enumerate(entries(root)):
         s = path.lstat()
         name = path.relative_to(root).as_posix()
-        if s.st_dev != device or len(records) >= MAX_ENTRIES:
+        if s.st_dev != device or count >= MAX_ENTRIES:
             raise PayloadError('Nested filesystem or inventory limit; no full capture possible.')
         mode = s.st_mode
+        def identity(st):
+            return (st.st_dev, st.st_ino, st.st_mode, st.st_size, st.st_mtime_ns, st.st_ctime_ns, st.st_nlink)
+        if omit_sockets and stat.S_ISSOCK(mode):
+            # Exclude only runtime sockets from the portable tree, not from
+            # the strict source identity check (including replacement/removal).
+            identities.append((name, identity(s)))
+            report['omitted_entries'] += 1
+            if len(report['issues']) < 100:
+                report['issues'].append({'path': name[:128], 'path_truncated': len(name) > 128, 'code': 'unix_socket'})
+            else:
+                report['issues_truncated'] = True
+            continue
         if not (stat.S_ISDIR(mode) or stat.S_ISREG(mode) or stat.S_ISLNK(mode) or stat.S_ISFIFO(mode)):
             raise PayloadError('Socket/device/unknown file type cannot be faithfully captured.')
         attrs = {k: base64.b64encode(os.getxattr(path, k, follow_symlinks=False)).decode()
@@ -89,8 +105,6 @@ def scan(root, *, capture=False):
         elif stat.S_ISLNK(mode):
             row += ['symlink', os.readlink(path)]
         after = path.lstat()
-        def identity(st):
-            return (st.st_dev, st.st_ino, st.st_mode, st.st_size, st.st_mtime_ns, st.st_ctime_ns, st.st_nlink)
         if identity(s) != identity(after):
             raise PayloadError('Source changed during inspection; no full capture possible.')
         identities.append((name, identity(after)))
@@ -101,6 +115,8 @@ def scan(root, *, capture=False):
     result = {'tree_sha256': hashlib.sha256(raw).hexdigest(), 'entries': len(records), 'logical_bytes': logical}
     if capture:
         result['identity_sha256'] = hashlib.sha256(json.dumps(identities).encode()).hexdigest()
+    if omit_sockets:
+        result['capture_report'] = report
     return result
 
 
@@ -123,9 +139,11 @@ def pack(root, stage, limit):
         raise PayloadError('Source and staging must be disjoint real directories.')
     if list(stage.iterdir()):
         raise PayloadError('Staging is not empty; refusing overwrite.')
-    before = scan(root, capture=True)
+    before = scan(root, capture=True, omit_sockets=True)
+    report = before['capture_report']
     # PAX/xattr/path headers vary: conservative reservation, bounded writes too.
-    estimate = before['logical_bytes'] + before['entries']*16384 + 10240
+    estimate = before['logical_bytes'] + before['entries']*16384 + 10240 + len(
+        tarfile.TarInfo.create_pax_global_header({'hermes.capture': json.dumps(report)}))
     free = os.statvfs(stage).f_bavail * os.statvfs(stage).f_frsize
     if estimate > limit or free < estimate + 64*1024*1024:
         raise PayloadError('Insufficient bounded node staging capacity; source remains untouched.')
@@ -133,8 +151,11 @@ def pack(root, stage, limit):
     try:
         with open(path, 'xb') as output:
             os.chmod(path, 0o600)
-            with tarfile.open(fileobj=BoundedWriter(output, limit), mode='w|', format=tarfile.PAX_FORMAT, dereference=False) as archive:
+            with tarfile.open(fileobj=BoundedWriter(output, limit), mode='w|', format=tarfile.PAX_FORMAT,
+                              dereference=False, pax_headers={'hermes.capture': json.dumps(report)}) as archive:
                 for item in entries(root):
+                    if stat.S_ISSOCK(item.lstat().st_mode):
+                        continue
                     info = archive.gettarinfo(str(item), item.relative_to(root).as_posix())
                     s = item.lstat()
                     info.pax_headers['hermes.mtime_ns'] = str(s.st_mtime_ns)
@@ -147,9 +168,11 @@ def pack(root, stage, limit):
                         archive.addfile(info)
             output.flush()
             os.fsync(output.fileno())
-        if scan(root, capture=True) != before:
+        if scan(root, capture=True, omit_sockets=True) != before:
             raise PayloadError('Source changed during capture; retry during a quiet interval or use --offline.')
         before.pop('identity_sha256')
+        before.pop('capture_report')
+        before.update({k: report[k] for k in ('capture_mode', 'consistency', 'omitted_entries', 'changed_entries')})
         result = dict(before, format=FORMAT, archive_sha256=digest_file(path), archive_bytes=path.stat().st_size)
         validate_archive(path, result)
         return result

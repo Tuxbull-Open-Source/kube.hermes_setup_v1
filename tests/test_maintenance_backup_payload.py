@@ -11,6 +11,146 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'lib'))
 
 
 class PayloadTests(unittest.TestCase):
+    def test_cold_stopped_sockets_roundtrip_with_private_provenance(self):
+        import json
+        import socket
+        import subprocess
+        import tarfile
+
+        import maintenance_backup_payload as p
+        with (tempfile.TemporaryDirectory() as root, tempfile.TemporaryDirectory() as stage,
+              tempfile.TemporaryDirectory() as dest):
+            root, stage, dest = Path(root), Path(stage), Path(dest)
+            (root/'nested').mkdir()
+            for name in ('private-socket', 'nested/private-socket'):
+                with socket.socket(socket.AF_UNIX) as sock:
+                    sock.bind(str(root/name))
+            (root/'nested/CACHEDIR.TAG').write_bytes(b'Signature: 8a477f597d28d172789f06886806bc55')
+            (root/'.kopiaignore').write_text('*\n')
+            (root/'nested/data').write_bytes(b'captured')
+            os.setxattr(root/'nested/data', 'user.synthetic', b'metadata')
+            os.link(root/'nested/data', root/'hardlink')
+            (root/'external').symlink_to('/outside/never-read')
+            os.mkfifo(root/'pipe', 0o600)
+            command = [sys.executable, '-I', '-c', Path(p.__file__).read_text(),
+                       '--structured-result', 'pack', str(root), str(stage), str(1024*1024)]
+            result = subprocess.run(command, capture_output=True, text=True, check=True)
+            evidence = json.loads(result.stdout)
+            self.assertEqual(evidence.get('capture_mode'), 'offline')
+            self.assertEqual(evidence['consistency'], 'cold-runtime-exclusions')
+            self.assertEqual(evidence['omitted_entries'], 2)
+            self.assertEqual(evidence['changed_entries'], 0)
+            self.assertNotIn('private-socket', result.stdout+result.stderr)
+            with tarfile.open(stage/p.PAYLOAD) as archive:
+                names = archive.getnames()
+                report = json.loads(archive.pax_headers['hermes.capture'])
+                self.assertEqual({i['path'] for i in report['issues']},
+                                 {'private-socket', 'nested/private-socket'})
+                self.assertEqual({i['code'] for i in report['issues']}, {'unix_socket'})
+                self.assertNotIn('private-socket', names)
+                self.assertNotIn('nested/private-socket', names)
+            with self.assertRaisesRegex(ValueError, 'provenance'):
+                p.restore(dest, stage, dict(evidence, omitted_entries=0))
+            self.assertEqual(list(dest.iterdir()), [])
+            self.assertTrue(p.restore(dest, stage, evidence)['verified'])
+            self.assertEqual((dest/'nested/data').read_bytes(), b'captured')
+            self.assertEqual(os.getxattr(dest/'nested/data', 'user.synthetic'), b'metadata')
+            self.assertEqual((dest/'hardlink').stat().st_ino, (dest/'nested/data').stat().st_ino)
+            self.assertEqual((dest/'.kopiaignore').read_text(), '*\n')
+            self.assertTrue((dest/'nested/CACHEDIR.TAG').is_file())
+            self.assertEqual(os.readlink(dest/'external'), '/outside/never-read')
+            self.assertFalse((dest/'private-socket').exists())
+            self.assertFalse((dest/'nested/private-socket').exists())
+            self.assertTrue((root/'private-socket').is_socket())
+            self.assertTrue((root/'nested/private-socket').is_socket())
+
+    def test_cold_socket_report_is_bounded_and_inventory_limit_includes_omissions(self):
+        import json
+        import socket
+        import tarfile
+        from unittest.mock import patch
+
+        import maintenance_backup_payload as p
+        with tempfile.TemporaryDirectory() as root, tempfile.TemporaryDirectory() as stage:
+            for i in range(105):
+                with socket.socket(socket.AF_UNIX) as sock:
+                    sock.bind(str(Path(root)/str(i)))
+            with patch.object(p, 'MAX_ENTRIES', 100), self.assertRaisesRegex(ValueError, 'limit'):
+                p.pack(Path(root), Path(stage), 1024*1024)
+            self.assertEqual(list(Path(stage).iterdir()), [])
+            evidence = p.pack(Path(root), Path(stage), 1024*1024)
+            self.assertEqual(evidence['omitted_entries'], 105)
+            self.assertEqual(evidence['entries'], 1)
+            self.assertEqual((Path(stage)/p.PAYLOAD).stat().st_mode & 0o777, 0o600)
+            with tarfile.open(Path(stage)/p.PAYLOAD) as archive:
+                report = json.loads(archive.pax_headers['hermes.capture'])
+                self.assertEqual(len(report['issues']), 100)
+                self.assertTrue(report['issues_truncated'])
+
+    def test_cold_socket_replacement_and_regular_changes_still_fail(self):
+        import socket
+        from unittest.mock import patch
+
+        import maintenance_backup_payload as p
+        for change in ('socket', 'regular'):
+            with self.subTest(change=change), tempfile.TemporaryDirectory() as root, tempfile.TemporaryDirectory() as stage:
+                root, stage = Path(root), Path(stage)
+                with socket.socket(socket.AF_UNIX) as sock:
+                    sock.bind(str(root/'runtime'))
+                (root/'file').write_bytes(b'original')
+                original_add = p.tarfile.TarFile.addfile
+                def change_after_read(archive, info, stream=None, *, original_add=original_add, change=change, root=root):
+                    original_add(archive, info, stream)
+                    if info.name == 'file':
+                        if change == 'socket':
+                            (root/'runtime').unlink()
+                            with socket.socket(socket.AF_UNIX) as sock:
+                                sock.bind(str(root/'runtime'))
+                        else:
+                            (root/'file').write_bytes(b'modified')
+                with patch.object(p.tarfile.TarFile, 'addfile', change_after_read), self.assertRaisesRegex(ValueError, 'changed'):
+                    p.pack(root, stage, 1024*1024)
+                self.assertEqual(list(stage.iterdir()), [])
+
+    def test_cold_unknown_type_still_refused(self):
+        from unittest.mock import patch
+
+        import maintenance_backup_payload as p
+        with tempfile.TemporaryDirectory() as root, tempfile.TemporaryDirectory() as stage:
+            os.mkfifo(Path(root)/'unknown')
+            with patch.object(p.stat, 'S_ISFIFO', return_value=False), self.assertRaisesRegex(ValueError, 'unknown'):
+                p.pack(Path(root), Path(stage), 1024*1024)
+            self.assertEqual(list(Path(stage).iterdir()), [])
+
+    def test_historical_cold_archive_without_provenance_restores(self):
+        import base64
+        import json
+        import tarfile
+
+        import maintenance_backup_payload as p
+        with (tempfile.TemporaryDirectory() as root, tempfile.TemporaryDirectory() as stage,
+              tempfile.TemporaryDirectory() as dest):
+            root, stage, dest = Path(root), Path(stage), Path(dest)
+            (root/'file').write_bytes(b'historical')
+            evidence = dict(p.scan(root), format=p.FORMAT)
+            # Original cold format: ordinary PAX members, no global capture header.
+            with tarfile.open(stage/p.PAYLOAD, 'w:', format=tarfile.PAX_FORMAT) as archive:
+                for item in p.entries(root):
+                    info = archive.gettarinfo(str(item), item.relative_to(root).as_posix())
+                    s = item.lstat()
+                    info.pax_headers = {'hermes.mtime_ns': str(s.st_mtime_ns),
+                                        'hermes.atime_ns': str(s.st_atime_ns),
+                                        'hermes.xattrs': json.dumps({k: base64.b64encode(os.getxattr(item, k)).decode()
+                                                                    for k in os.listxattr(item)})}
+                    if info.isfile():
+                        with open(item, 'rb') as stream:
+                            archive.addfile(info, stream)
+                    else:
+                        archive.addfile(info)
+            evidence.update(archive_bytes=(stage/p.PAYLOAD).stat().st_size, archive_sha256=p.digest_file(stage/p.PAYLOAD))
+            self.assertTrue(p.restore(dest, stage, evidence)['verified'])
+            self.assertEqual((dest/'file').read_bytes(), b'historical')
+
     def test_online_socket_roundtrip_and_private_persistent_report(self):
         import json
         import socket
@@ -214,15 +354,15 @@ class PayloadTests(unittest.TestCase):
                 evidence = p.pack_online(Path(root), Path(stage), 1024*1024)
             self.assertGreaterEqual(evidence['changed_entries'], 1)
 
-    def test_structured_socket_failure_and_standalone_nonzero(self):
+    def test_structured_real_device_failure_and_standalone_nonzero(self):
         import json
-        import socket
         import subprocess
 
         import maintenance_backup_payload as p
-        with (tempfile.TemporaryDirectory() as root, tempfile.TemporaryDirectory() as stage,
-              socket.socket(socket.AF_UNIX) as sock):
-            sock.bind(str(Path(root)/'private-socket'))
+        with tempfile.TemporaryDirectory() as stage:
+            # CAP_MKNOD is unavailable in unprivileged QA; inspect an existing
+            # real device instead. It must fail before staging/source writes.
+            root = '/dev/null'
             command = [sys.executable, '-I', '-c', Path(p.__file__).read_text()]
             args = ['pack', root, stage, str(1024*1024)]
             result = subprocess.run(command+['--structured-result']+args, capture_output=True, text=True, check=False)
@@ -232,7 +372,7 @@ class PayloadTests(unittest.TestCase):
             standalone = subprocess.run(command+args, capture_output=True, text=True, check=False)
             self.assertNotEqual(standalone.returncode, 0)
             self.assertIn('Socket/device/unknown', standalone.stderr)
-            for private in (root, stage, 'private-socket'):
+            for private in (root, stage):
                 self.assertNotIn(private, result.stdout+result.stderr+standalone.stderr)
             self.assertEqual(list(Path(stage).iterdir()), [])
 
@@ -361,9 +501,7 @@ class PayloadTests(unittest.TestCase):
                 p.pack(root, stage, 1024*1024)
             self.assertEqual(list(stage.iterdir()), [])
 
-    def test_capacity_collision_and_socket_fail_without_source_changes(self):
-        import socket
-
+    def test_capacity_and_collision_fail_without_source_changes(self):
         import maintenance_backup_payload as p
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp)
@@ -379,10 +517,6 @@ class PayloadTests(unittest.TestCase):
                 p.pack(root, stage, 1024*1024)
             self.assertEqual((stage/'existing').read_text(), 'preserve')
             (stage/'existing').unlink()
-            with socket.socket(socket.AF_UNIX) as sock:
-                sock.bind(str(root/'socket'))
-                with self.assertRaisesRegex(ValueError, 'Socket'):
-                    p.pack(root, stage, 1024*1024)
             self.assertEqual((root/'private').read_bytes(), b'unchanged')
             self.assertEqual(list(stage.iterdir()), [])
 

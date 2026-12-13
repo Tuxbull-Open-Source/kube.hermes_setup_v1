@@ -388,6 +388,37 @@ class Credentials(unittest.TestCase):
                 self.assertIn(('secret', 'gateway-basic'), store)
                 auth.assert_not_called()
 
+    def test_all_rotation_methods_reject_oidc_and_cancel_before_reads(self):
+        mod = self.module()
+        for mode in ('--prompt', '--generate', '--from-env'):
+            with self.subTest(mode=mode), patch.object(app, 'kube') as kube, \
+                 patch('builtins.input', return_value='no') as prompt, \
+                 patch('sys.stdin.isatty', return_value=True), patch('sys.stderr.isatty', return_value=True), \
+                 patch('sys.stdout', Terminal()), patch.object(mod, 'rotate') as rotate:
+                args = self.parser().parse_args(['rotate-passwords', mode])
+                with self.assertRaisesRegex(app.InputError, 'provider'):
+                    mod.run(app, dict(BASE, mode='oidc'), args)
+                prompt.assert_not_called()
+                with self.assertRaisesRegex(app.InputError, 'Cancelled'):
+                    mod.run(app, BASE, args)
+                kube.assert_not_called()
+                rotate.assert_not_called()
+
+    def test_all_rotation_methods_fail_safely_after_rollout_authentication(self):
+        password = 'Synthetic-password-matrix-42!'
+        for mode in ('--prompt', '--generate', '--from-env'):
+            with self.subTest(mode=mode), self.rotation_fixture() as (mod, c, store, writes, out, auth), \
+                 patch('getpass.getpass', return_value=password), \
+                 patch('secrets.token_urlsafe', return_value=password), \
+                 patch.dict('os.environ', {'HERMES_SETUP_NEW_PASSWORD': password}):
+                auth.side_effect = RuntimeError(password)
+                with self.assertRaisesRegex(app.InputError, 'recovery') as error:
+                    mod.run(app, c, self.parser().parse_args(['rotate-passwords', mode]))
+                self.assertNotIn(password, out.getvalue() + str(error.exception))
+                self.assertNotIn('Password rotation verified', out.getvalue())
+                self.assertIn(('secret', 'gateway-basic'), store)
+                self.assertFalse(any(args[0] == 'delete' for args, _ in writes))
+
     def test_parser_modes_and_malformed_arguments(self):
         p = self.parser()
         self.assertEqual(p.parse_args(['show-passwords']).command, 'show-passwords')

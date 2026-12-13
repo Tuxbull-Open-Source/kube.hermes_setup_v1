@@ -49,7 +49,7 @@ DATA_RESOURCES = ['persistentvolumeclaims', 'configmaps', 'secrets', 'services',
 GATE = 'hermes-clean-restore-gate'
 
 
-def data_restore(c, namespace, name, backup, modifiers):
+def data_restore(c, namespace, name, backup, modifiers, policy=None):
     gate = {'name': GATE, 'image': c['image'],
             'command': ['/opt/hermes/.venv/bin/python', '-I', '-c',
                         'import time\nwhile True: time.sleep(3600)'],
@@ -70,6 +70,7 @@ def data_restore(c, namespace, name, backup, modifiers):
                      'existingResourcePolicy': 'none',
                      'labelSelector': {'matchLabels': {OWNER: c['installation_id']}},
                      'resourceModifier': {'kind': 'ConfigMap', 'name': modifiers},
+                     **({'resourcePolicy': {'kind': 'ConfigMap', 'name': policy}} if policy else {}),
                      'itemOperationTimeout': '4h0m0s',
                      'hooks': {'resources': [{'name': 'hold-application-stopped',
                                              'includedNamespaces': [c['namespace']],
@@ -189,6 +190,9 @@ def deletion_request(resource, meta, namespace):
 
 
 def capture_notice(evidence):
+    if evidence.get('capture_mode') == 'offline':
+        return ('Cold runtime exclusions: omitted Unix sockets='+str(evidence['omitted_entries'])
+                +'. Socket endpoints are recreated by their applications; captured durable entries remain strictly verified.')
     if evidence.get('capture_mode') != 'online':
         return ''
     return ('WARNING: Online best-effort capture has dirty/unverified consistency; omitted entries='
@@ -196,7 +200,87 @@ def capture_notice(evidence):
             +'. Restoring and verifying the captured tree does not establish full source fidelity or database consistency.')
 
 
-def validate_inventory(c, backup, objects, pvbs):
+def archival_gateway_pods(c, backup, objects, volumes):
+    """Classify the single online Deployment additional-item Pod, never restore it.
+
+    Older captures omitted it from inventory because the Backup label selector
+    is bypassed by additional-item collection. Require the exact supported
+    gateway template/selector and ReplicaSet naming relationship, not merely an
+    owner label. This is archival classification, not authority to run the Pod.
+    """
+    carriers = {v['pod'] for v in volumes}
+    extras = [obj for (kind, name), obj in objects.items() if kind == 'pods' and name not in carriers]
+    if not extras:
+        return []
+    if backup['metadata']['annotations'].get('hermes-setup.io/mode') != 'online' or len(extras) != 1:
+        raise ValueError('Unexpected backed-up Pods; review the backup boundary.')
+    dep = objects[('deployments.apps', 'gateway')]
+    template = dep['spec']['template']
+    selector = dep['spec']['selector']
+
+    def matches(actual, expected):
+        if isinstance(expected, dict):
+            return isinstance(actual, dict) and all(k in actual and matches(actual[k], v) for k, v in expected.items())
+        if isinstance(expected, list):
+            return isinstance(actual, list) and len(actual) == len(expected) and all(matches(a, e) for a, e in zip(actual, expected))
+        return actual == expected
+
+    pod = extras[0]
+    meta = pod['metadata']
+    labels = meta.get('labels', {})
+    hash_value = labels.get('pod-template-hash', '')
+    refs = meta.get('ownerReferences', [])
+    expected_rs = 'gateway-'+hash_value
+    if (pod.get('kind') != 'Pod' or meta.get('namespace') != c['namespace']
+            or labels.get(OWNER) != c['installation_id']
+            or not re.fullmatch('[a-z0-9]{1,16}', hash_value)
+            or not re.fullmatch(re.escape(expected_rs)+r'-[a-z0-9]{5}', meta['name'])
+            or len(refs) != 1 or refs[0].get('apiVersion') != 'apps/v1'
+            or refs[0].get('kind') != 'ReplicaSet' or refs[0].get('name') != expected_rs
+            or not refs[0].get('uid') or refs[0].get('controller') is not True
+            or not selector.get('matchLabels') or selector.get('matchExpressions')
+            or not matches(labels, selector['matchLabels'])
+            or any(not matches(meta.get(field, {}), template.get('metadata', {}).get(field, {}))
+                   for field in ('labels', 'annotations'))
+            or not matches(pod['spec'], template['spec'])
+            or any(len(pod['spec'].get(k, [])) != len(template['spec'].get(k, []))
+                   for k in ('containers', 'initContainers', 'volumes'))):
+        raise ValueError('Additional Pod is not the archived gateway template/owner; nothing deleted.')
+    rs = objects.get(('replicasets.apps', expected_rs))
+    if rs is not None and (rs['metadata']['uid'] != refs[0]['uid'] or not any(
+            o.get('uid') == dep['metadata']['uid'] and o.get('controller') is True
+            for o in rs['metadata'].get('ownerReferences', []))):
+        raise ValueError('Archived ReplicaSet ownership disagrees; nothing deleted.')
+    return [meta['name']]
+
+
+def restore_objects(objects, plan):
+    """Only validated carrier Pods enter the data restore/readback boundary."""
+    excluded = {('pods', name) for name in plan['archival_pods']}
+    return {key: obj for key, obj in objects.items() if key not in excluded}
+
+
+def restore_policy(c, namespace, name, objects):
+    # Velero v1.19: RestoreSpec.ResourcePolicy; resource_policies.go
+    # NamespacedFilterPolicy/ResourceFilter.names; restore.go filters BEFORE
+    # creating objects. Unlike modifiers, this is a selection boundary.
+    # No controllers are selected, so none can add their application Pods.
+    rules = []
+    for resource in DATA_RESOURCES:
+        names = sorted(key[1] for key in objects if key[0] == resource)
+        if names:
+            for value in names:
+                if not re.fullmatch(r'[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?', value):
+                    raise ValueError('Restore policy requires exact names, not patterns.')
+            rules.append({'kinds': [resource], 'names': names,
+                          'labelSelector': {'matchLabels': {OWNER: c['installation_id']}}})
+    return {'apiVersion': 'v1', 'kind': 'ConfigMap', 'immutable': True,
+            'metadata': {'name': name, 'namespace': namespace, 'labels': {OWNER: c['installation_id']}},
+            'data': {'policy.json': json.dumps({'version': 'v1', 'namespacedFilterPolicies': [
+                {'namespaces': [c['namespace']], 'resourceFilters': rules}]})}}
+
+
+def validate_inventory(c, backup, objects, pvbs, *, ownership=None):
     """Prove required objects and FSB associations before planning deletion."""
     import maintenance_backup as b
     try:
@@ -221,7 +305,32 @@ def validate_inventory(c, backup, objects, pvbs):
         inventory = [v for v in inventory if not v['resource'].endswith('.metrics.k8s.io')]
         recorded = {(v['resource'], v['name']): v['uid'] for v in inventory}
         actual = {k: v['metadata']['uid'] for k, v in objects.items() if k[0] != 'namespaces'}
-        if len(recorded) != len(inventory) or recorded != actual:
+        volumes = strict_json(ann['hermes-setup.io/volumes'])
+        archival_pods = archival_gateway_pods(c, backup, objects, volumes)
+        # Narrow compatibility for old online selector inventories. Never remove
+        # recorded entries from comparison: their UIDs must still match exactly.
+        legacy_extra = {('pods', name) for name in archival_pods} - set(recorded)
+        if legacy_extra:
+            selector = {'matchLabels': {OWNER: c['installation_id']}, 'matchExpressions': [
+                {'key': 'pod-template-hash', 'operator': 'DoesNotExist'}]}
+            if (ann.get('hermes-setup.io/inventory-policy') is not None
+                    or backup.get('spec', {}).get('labelSelector') != selector):
+                raise ValueError('Unrecorded additional Pod is not a legacy online capture.')
+            # Old inventories provide no Pod UID attestation. Require the
+            # surviving ReplicaSet UID to prove the complete ownership chain
+            # back to the archived Deployment UID. A matching name is not proof.
+            for key in legacy_extra:
+                ref = objects[key]['metadata']['ownerReferences'][0]
+                rs = (ownership or {}).get(('replicasets.apps', ref['name']), {})
+                dep_uid = objects[('deployments.apps', 'gateway')]['metadata']['uid']
+                if (rs.get('uid') != ref['uid'] or rs.get('namespace') != c['namespace']
+                        or rs.get('labels', {}).get(OWNER) != c['installation_id']
+                        or not any(o.get('apiVersion') == 'apps/v1' and o.get('kind') == 'Deployment'
+                                   and o.get('name') == 'gateway' and o.get('uid') == dep_uid
+                                   and o.get('controller') is True for o in rs.get('ownerReferences', []))):
+                    raise ValueError('Legacy additional Pod lacks a verified ReplicaSet/Deployment UID chain; nothing deleted.')
+        compared = {k: uid for k, uid in actual.items() if k not in legacy_extra}
+        if len(recorded) != len(inventory) or recorded != compared:
             raise ValueError('Archive and recorded resource inventory disagree; nothing deleted.')
         if {k for k in objects if k[0] == 'deployments.apps'} != {('deployments.apps', 'gateway')}:
             raise ValueError('Unsupported controller inventory.')
@@ -264,7 +373,7 @@ def validate_inventory(c, backup, objects, pvbs):
                 raise ValueError('FSB did not process all required payload bytes; nothing deleted.')
             snapshots[(v['pod'], v['volume'])] = p['status']['snapshotID']
         # Every restored Pod must be an actual data carrier, not an extra workload.
-        if {k[1] for k in objects if k[0] == 'pods'} != {v['pod'] for v in volumes}:
+        if {k[1] for k in objects if k[0] == 'pods'} != {v['pod'] for v in volumes} | set(archival_pods):
             raise ValueError('Unexpected backed-up Pods; review the backup boundary.')
         for (resource, _), obj in objects.items():
             if resource != 'pods':
@@ -275,7 +384,8 @@ def validate_inventory(c, backup, objects, pvbs):
                     or spec.get('ephemeralContainers') or spec.get('hostPID') or spec.get('hostIPC')
                     or any('hostPath' in v for v in spec.get('volumes', []))):
                 raise ValueError('Unsafe restore hook/sidecar/Pod cannot be staged.')
-        return {'config': saved, 'replicas': replicas, 'snapshots': snapshots, 'volumes': volumes, 'payload': payload_evidence}
+        return {'config': saved, 'replicas': replicas, 'snapshots': snapshots, 'volumes': volumes,
+                'payload': payload_evidence, 'archival_pods': archival_pods}
     except (KeyError, TypeError, OverflowError):
         raise ValueError('Incomplete backup inventory/configuration; contents suppressed.') from None
 
@@ -469,7 +579,7 @@ def remove_exact(target, resource, meta):
     raise ValueError('Resource deletion remains pending; application must stay stopped.')
 
 
-def no_active_operations(velero, c, backup):
+def no_active_operations(velero, c, backup=None):
     for kind in ('backups.velero.io', 'restores.velero.io'):
         for obj in velero.get(kind)['items']:
             spec = obj.get('spec', {})
@@ -478,9 +588,10 @@ def no_active_operations(velero, c, backup):
                 raise ValueError('An overlapping Velero operation is active or unclassified.')
     for kind in ('podvolumebackups.velero.io', 'podvolumerestores.velero.io'):
         for obj in velero.get(kind)['items']:
-            if obj.get('spec', {}).get('pod', {}).get('namespace') == c['namespace'] and obj.get('status', {}).get('phase') not in {'Completed', 'Failed', 'Canceled'}:
-                raise ValueError('A volume operation is still active; no clean restore allowed.')
-    if any(v.get('spec', {}).get('backupName') == backup['metadata']['name']
+            namespace = obj.get('spec', {}).get('pod', {}).get('namespace')
+            if (not namespace or namespace == c['namespace']) and obj.get('status', {}).get('phase') not in {'Completed', 'Failed', 'Canceled'}:
+                raise ValueError('A volume operation is still active or unclassified; no recovery allowed.')
+    if backup is not None and any(v.get('spec', {}).get('backupName') == backup['metadata']['name']
            for v in velero.get('deletebackuprequests.velero.io')['items']):
         raise ValueError('Selected backup has a deletion request; no restore allowed.')
 
@@ -580,7 +691,7 @@ def execute_clean(velero, c, backup, plan, objects, before, namespace, config_pa
             raise ValueError('Installation changed after confirmation; no deletion performed.')
         no_active_operations(velero, c, backup)
         fresh_pvbs = velero.get('podvolumebackups.velero.io', selector='velero.io/backup-name='+backup['metadata']['name'])['items']
-        if validate_inventory(c, backup, objects, fresh_pvbs)['snapshots'] != plan['snapshots']:
+        if validate_inventory(c, backup, objects, fresh_pvbs, ownership=before)['snapshots'] != plan['snapshots']:
             raise ValueError('Snapshot identity changed during confirmation; no deletion performed.')
         # Foreground deletion of the controller stops and collects its Pods/RSs.
         # Never scale a restored controller: it would kill the FSB carrier Pod.
@@ -631,9 +742,15 @@ def execute_clean(velero, c, backup, plan, objects, before, namespace, config_pa
         for key in objects:
             if key[0] != 'namespaces' and get_metadata(target, *key) is not None:
                 raise ValueError('Restore destination is not empty; no overlay permitted.')
+        selected = restore_objects(objects, plan)
+        policy_name = operation+'-policy'
+        policy = restore_policy(plan['config'], velero.c['namespace'], policy_name, selected)
+        policy_live = velero.create(policy)
+        if policy_live.get('data') != policy['data'] or policy_live.get('immutable') is not True:
+            raise ValueError('Restore selection policy readback changed; no Restore submitted.')
         modifier_name = operation+'-modifiers'
         velero.create(restore_modifiers(plan['config'], velero.c['namespace'], modifier_name))
-        restored = velero.create(data_restore(plan.get('carrier_config', plan['config']), velero.c['namespace'], operation, backup['metadata']['name'], modifier_name))
+        restored = velero.create(data_restore(plan.get('carrier_config', plan['config']), velero.c['namespace'], operation, backup['metadata']['name'], modifier_name, policy_name))
         completed = velero.wait('restores.velero.io', operation)
         if (completed['metadata']['uid'] != restored['metadata']['uid']
                 or completed.get('status', {}).get('progress', {}).get('itemsRestored') != completed.get('status', {}).get('progress', {}).get('totalItems')
@@ -644,7 +761,7 @@ def execute_clean(velero, c, backup, plan, objects, before, namespace, config_pa
         observed = metadata_inventory(target)
         observed.pop(('configmaps', lock_name), None)
         observed = check_boundary(observed, c['installation_id'], require_gateway=False)
-        verify_restored_resources(objects, observed, operation, c['installation_id'], before)
+        verify_restored_resources(selected, observed, operation, c['installation_id'], before)
         pods = {p['metadata']['name']: p for p in target.get('pods')['items']}
         if set(pods) != {key[0] for key in plan['snapshots']}:
             raise ValueError('Unexpected restored Pod inventory; application stays stopped.')
@@ -766,7 +883,7 @@ def clean_restore(velero, c, backup, pvbs, config_path):
         if ('configmaps', 'hermes-clean-restore-lock') in before:
             raise ValueError('Previous clean restore requires operator recovery; lock already exists.')
         objects = read_archive(download_archive(velero, backup), c)
-        plan = validate_inventory(c, backup, objects, pvbs)
+        plan = validate_inventory(c, backup, objects, pvbs, ownership=before)
         plan['config'], plan['expected'] = verify_config_objects(app, plan['config'], objects)
         plan['carrier_config'] = dict(plan['config'], image=objects[('deployments.apps', 'gateway')]['spec']['template']['spec']['containers'][0]['image'])
         plan['old_pvs'] = {}

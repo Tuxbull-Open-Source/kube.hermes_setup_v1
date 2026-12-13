@@ -134,7 +134,9 @@ class FlowTests(unittest.TestCase):
                     self.assertEqual(api.backup['spec']['labelSelector']['matchExpressions'],
                                      [{'key': 'pod-template-hash', 'operator': 'DoesNotExist'}])
                     recorded = json.loads(api.backup['metadata']['annotations'][b.PREFIX+'inventory'])
-                    self.assertEqual({r['uid'] for r in recorded}, {'d', 'home-uid', 's', 'helper'})
+                    self.assertEqual({r['uid'] for r in recorded}, {'d', 'home-uid', 's', 'helper', 'p'})
+                    self.assertEqual(api.backup['metadata']['annotations'][b.PREFIX+'inventory-policy'],
+                                     'online-additional-pods-v1')
 
     def test_online_capture_persists_dirty_provenance_and_warning(self):
         api = API()
@@ -150,6 +152,64 @@ class FlowTests(unittest.TestCase):
         self.assertIn('best-effort', confirm.call_args.args[1])
         self.assertNotIn('Full archive captured:', output.getvalue())
         self.assertEqual(api.d['spec']['replicas'], 1)
+
+    def test_create_output_is_grouped_without_raw_evidence(self):
+        api = API()
+        output = io.StringIO()
+        with patch.object(sys.stdin, 'isatty', return_value=True), patch('builtins.input', return_value='test') as answer, redirect_stdout(output):
+            b.create_backup(b.Client(api, api.c, 'velero'), api.c, 'rustfs', False)
+        text = output.getvalue()
+        headings = ['Online backup\n', '\n\nWARNING:', '\n\nCapture\n', '\n\nVelero backup\n', '\n\nResult\n', '\n\nCleanup\n']
+        for heading in headings:
+            self.assertIn(heading, text)
+        positions = [text.index(h) for h in headings]
+        self.assertEqual(positions, sorted(positions))
+        for line in ('  Target: namespace test; home PVC and owned resources', '  Context: ctx',
+                     '  Application: stays running', '  Staging: read-only source PVC; separate disk emptyDir (10Gi)',
+                     '  Archive: creating', '  Captured entries: 2', '  Omitted entries: 1',
+                     '  Detected changes: 2', '  Status: Completed', '  Resources: 8/8',
+                     '  Volumes: 1/1', '  Processed: 10.0 KiB',
+                     '  Consistency: best-effort; dirty/unverified', '  Recovery test: not performed',
+                     '  Warnings: 0', '  Errors: 0', '  Helper: removed', '  Application: was not stopped'):
+            self.assertIn(line, text)
+        self.assertIn('  Expiry:', text)
+        self.assertNotIn(' | ', text)
+        self.assertNotIn('Any interrupted capture', text)
+        self.assertNotIn('a'*64, text)
+        self.assertNotIn('b'*64, text)
+        self.assertEqual(answer.call_args.args[0], 'Type "test" to backup hermes agent in namespace "test" to continue: ')
+        evidence = json.loads(api.backup['metadata']['annotations'][b.PREFIX+'payload'])
+        self.assertEqual(evidence['archive_sha256'], 'a'*64)
+        self.assertEqual(text.count(api.backup['metadata']['name']), 1)
+
+    def test_create_counts_distinguish_missing_null_zero_and_errors(self):
+        for value in ('missing', None, 0, 3):
+            with self.subTest(value=value):
+                api = API()
+                original = api.kube
+                def kube(c, *args, original=original, api=api, value=value, **kwargs):
+                    raw = original(c, *args, **kwargs)
+                    if args[0] == 'create' and json.loads(kwargs['data'])['kind'] == 'Backup':
+                        for key in ('warnings', 'errors'):
+                            if value == 'missing':
+                                api.backup['status'].pop(key)
+                            else:
+                                api.backup['status'][key] = value
+                        return json.dumps(api.backup)
+                    return raw
+                api.kube = kube
+                output = io.StringIO()
+                with patch.object(b, 'confirm'), redirect_stdout(output):
+                    if value == 3:
+                        with self.assertRaisesRegex(ValueError, 'incomplete resource/volume evidence'):
+                            b.create_backup(b.Client(api, api.c, 'velero'), api.c, 'rustfs', False)
+                    else:
+                        self.assertEqual(b.create_backup(b.Client(api, api.c, 'velero'), api.c, 'rustfs', False), 0)
+                expected = 'not reported by Velero' if value in ('missing', None) else str(value)
+                for label in ('Warnings', 'Errors'):
+                    self.assertIn(f'  {label}: {expected}\n', output.getvalue())
+                self.assertEqual('Any interrupted capture is unverified.' in output.getvalue(), value == 3)
+                self.assertEqual([p['metadata']['uid'] for p in api.pods], ['p'])
 
     def test_unowned_extra_claim_fails_before_writes(self):
         api = API()
@@ -191,6 +251,43 @@ class FlowTests(unittest.TestCase):
             self.assertFalse(any(args[0] in {'patch', 'rollout'} for _, args, _ in api.writes))
             self.assertNotIn('private-socket', output.getvalue())
 
+    def test_offline_socket_capture_reports_exclusion_and_restores_durable_file(self):
+        import socket
+        import subprocess
+        import tempfile
+
+        import maintenance_backup_payload as p
+        api = API()
+        original = api.kube
+        with (tempfile.TemporaryDirectory() as root, tempfile.TemporaryDirectory() as stage,
+              tempfile.TemporaryDirectory() as dest, socket.socket(socket.AF_UNIX) as sock):
+            sock.bind(str(Path(root)/'private-socket'))
+            (Path(root)/'durable').write_text('keep me')
+            def kube(c, *args, **kwargs):
+                if args[0] != 'exec':
+                    return original(c, *args, **kwargs)
+                self.assertEqual(api.d['spec']['replicas'], 0)
+                command = list(args[args.index('--')+1:])
+                command[0] = sys.executable
+                command[-3:-1] = [root, stage]
+                return subprocess.run(command, capture_output=True, text=True, check=True).stdout
+            api.kube = kube
+            output = io.StringIO()
+            with patch.object(b, 'confirm'), redirect_stdout(output):
+                self.assertEqual(b.create_backup(b.Client(api, api.c, 'velero'), api.c, 'rustfs', True), 0)
+            evidence = json.loads(api.backup['metadata']['annotations'][b.PREFIX+'payload'])
+            self.assertEqual(evidence['capture_mode'], 'offline')
+            self.assertEqual(evidence['consistency'], 'cold-runtime-exclusions')
+            self.assertEqual(evidence['omitted_entries'], 1)
+            self.assertEqual(evidence['changed_entries'], 0)
+            self.assertTrue(p.restore(dest, stage, evidence)['verified'])
+            self.assertEqual((Path(dest)/'durable').read_text(), 'keep me')
+            self.assertFalse((Path(dest)/'private-socket').exists())
+            self.assertIn('Omitted Unix sockets: 1', output.getvalue())
+            self.assertNotIn('private-socket', output.getvalue())
+            self.assertEqual(api.d['spec']['replicas'], 1)
+            self.assertEqual(api.pods, [])
+
     def test_payload_responses_are_bounded_and_sanitized(self):
         api = API()
         target = b.Client(api, api.c, 'test')
@@ -216,6 +313,119 @@ class FlowTests(unittest.TestCase):
                 with self.assertRaises(type(error)) as caught:
                     b.run_payload(target, pod, 'hold', 'pack-online', 1024)
                 self.assertIs(caught.exception, error)
+
+    def test_offline_pack_failure_recovers_original_state_without_backup(self):
+        for replicas in (0, 1):
+            with self.subTest(replicas=replicas):
+                api = API()
+                api.d['spec']['replicas'] = replicas
+                if not replicas:
+                    api.pods = []
+                original = api.kube
+                def kube(c, *args, original=original, **kwargs):
+                    if args[0] == 'get' and args[1] in {'restores.velero.io', 'podvolumebackups.velero.io', 'podvolumerestores.velero.io'}:
+                        return json.dumps({'items': []})
+                    return original(c, *args, **kwargs)
+                api.kube = kube
+                output = io.StringIO()
+                with patch.object(b, 'confirm'), patch.object(b, 'run_payload', side_effect=ValueError('capture failed')), redirect_stdout(output), self.assertRaisesRegex(ValueError, 'capture failed'):
+                    b.create_backup(b.Client(api, api.c, 'velero'), api.c, 'rustfs', True)
+                self.assertEqual(api.d['spec']['replicas'], replicas)
+                self.assertEqual(api.pods, [])
+                self.assertIsNone(api.backup)
+                self.assertIn('restored original replicas='+str(replicas), output.getvalue())
+                self.assertIn('No recovery point created', output.getvalue())
+                self.assertNotIn('requires attention', output.getvalue())
+                if not replicas:
+                    self.assertFalse(any(args[0] == 'rollout' for _, args, _ in api.writes))
+
+    def test_offline_helper_replacement_during_ready_wait_is_not_adopted(self):
+        api = API()
+        original = api.kube
+        def kube(c, *args, **kwargs):
+            raw = original(c, *args, **kwargs)
+            if args[0] == 'wait':
+                api.pods[0]['metadata']['uid'] = 'replacement'
+            return raw
+        api.kube = kube
+        with patch.object(b, 'confirm'), redirect_stdout(io.StringIO()), self.assertRaisesRegex(ValueError, 'identity changed'):
+            b.create_backup(b.Client(api, api.c, 'velero'), api.c, 'rustfs', True)
+        self.assertIsNone(api.backup)
+        self.assertEqual(api.d['spec']['replicas'], 0)
+        self.assertEqual(api.pods[0]['metadata']['uid'], 'replacement')
+
+    def test_offline_ready_failure_recovers_known_helper(self):
+        api = API()
+        original = api.kube
+        def kube(c, *args, **kwargs):
+            if args[0] == 'wait':
+                raise ValueError('helper readiness failed')
+            if args[0] == 'get' and args[1] in {'restores.velero.io', 'podvolumebackups.velero.io', 'podvolumerestores.velero.io'}:
+                return json.dumps({'items': []})
+            return original(c, *args, **kwargs)
+        api.kube = kube
+        output = io.StringIO()
+        with patch.object(b, 'confirm'), redirect_stdout(output), self.assertRaisesRegex(ValueError, 'helper readiness failed'):
+            b.create_backup(b.Client(api, api.c, 'velero'), api.c, 'rustfs', True)
+        self.assertEqual(api.d['spec']['replicas'], 1)
+        self.assertEqual(api.pods, [])
+        self.assertIsNone(api.backup)
+        self.assertIn('restored original replicas=1', output.getvalue())
+
+    def test_offline_failure_recovery_refuses_ambiguity_active_operations_and_drift(self):
+        faults = ('helper-lost-response', 'backup-lost-response', 'backup-active', 'restore-active',
+                  'volume-active', 'volume-restore-active', 'volume-unclassified', 'operations-unreadable',
+                  'helper-owner', 'helper-uid', 'deployment-owner', 'deployment-spec',
+                  'namespace-owner', 'delete-failed')
+        for fault in faults:
+            with self.subTest(fault=fault):
+                api = API()
+                original = api.kube
+                failed = False
+                def kube(c, *args, original=original, api=api, fault=fault, **kwargs):
+                    nonlocal failed
+                    if (args[0] == 'create' and fault in {'helper-lost-response', 'backup-lost-response'}
+                            and json.loads(kwargs['data'])['kind'] == ('Pod' if fault == 'helper-lost-response' else 'Backup')):
+                        original(c, *args, **kwargs)
+                        raise ValueError('injected primary failure')
+                    if args[0] == 'exec' and fault not in {'helper-lost-response', 'backup-lost-response'}:
+                        failed = True
+                        if fault == 'helper-owner':
+                            api.pods[0]['metadata']['labels'][b.OWNER] = 'foreign'
+                        if fault == 'helper-uid':
+                            api.pods[0]['metadata']['uid'] = 'replacement'
+                        if fault == 'deployment-owner':
+                            api.d['metadata']['labels'][b.OWNER] = 'foreign'
+                        if fault == 'deployment-spec':
+                            api.d['spec']['changed'] = True
+                        raise ValueError('injected primary failure')
+                    if args[0] == 'delete' and fault == 'delete-failed':
+                        raise ValueError('private cleanup diagnostic')
+                    if args[0] == 'get':
+                        active_kind = {'backup-active': 'backups.velero.io', 'restore-active': 'restores.velero.io',
+                                       'volume-active': 'podvolumebackups.velero.io', 'volume-restore-active': 'podvolumerestores.velero.io',
+                                       'volume-unclassified': 'podvolumebackups.velero.io'}.get(fault)
+                        if failed and args[1] == active_kind and fault == 'volume-unclassified':
+                            return json.dumps({'items': [{'spec': {}, 'status': {'phase': 'InProgress'}}]})
+                        if failed and args[1] == active_kind:
+                            return json.dumps({'items': [{'spec': {'includedNamespaces': ['test'], 'pod': {'namespace': 'test'}}, 'status': {'phase': 'InProgress'}}]})
+                        if failed and fault == 'operations-unreadable' and args[1] == 'restores.velero.io':
+                            raise ValueError('unreadable')
+                        if failed and fault == 'namespace-owner' and args[1] == 'namespace':
+                            return json.dumps({'metadata': {'labels': {b.OWNER: 'foreign'}}})
+                        if args[1] in {'restores.velero.io', 'podvolumerestores.velero.io'} or (args[1] == 'podvolumebackups.velero.io' and api.backup is None):
+                            return json.dumps({'items': []})
+                    return original(c, *args, **kwargs)
+                api.kube = kube
+                output = io.StringIO()
+                with patch.object(b, 'confirm'), redirect_stdout(output), self.assertRaisesRegex(ValueError, 'injected primary failure'):
+                    b.create_backup(b.Client(api, api.c, 'velero'), api.c, 'rustfs', True)
+                self.assertEqual(api.d['spec']['replicas'], 0)
+                self.assertEqual(len(api.pods), 1)
+                self.assertIn('requires attention', output.getvalue())
+                self.assertNotIn('restored original replicas', output.getvalue())
+                self.assertNotIn('private cleanup diagnostic', output.getvalue())
+                self.assertEqual(sum(args[0] == 'patch' for _, args, _ in api.writes), 1)
 
     def test_online_pack_failure_cleans_helper_without_interrupting_app(self):
         api = API()
@@ -283,6 +493,7 @@ class FlowTests(unittest.TestCase):
                 output = io.StringIO()
                 with patch.object(b, 'confirm'), redirect_stdout(output), self.assertRaises((ValueError, KeyboardInterrupt)):
                     b.create_backup(b.Client(api, api.c, 'velero'), api.c, 'rustfs', False)
+                self.assertIn('Any interrupted capture is unverified.', output.getvalue())
                 if boundary.startswith('backup-'):
                     self.assertIn('Inspect Backup ', output.getvalue())
                 else:

@@ -1,9 +1,9 @@
-# Maintenance — v0.3.4
+# Maintenance — v0.3.5
 
-v0.3.4 ships a bounded single-PVC maintenance workflow, not blanket acceptance of
-all MS3 scenarios. Cold capture/clean restore is live-verified; successful online
-recovery and cross-version upgrades remain unverified. Review the limits below
-before changing an installation.
+v0.3.5 ships a bounded single-PVC maintenance workflow, not blanket acceptance of
+all MS3 scenarios. The v0.3.5 repairs have passed live cold/online clean restore
+and a v1.0.2-to-v1.0.3 upgrade. See [QA report](MAINTENANCE_QA.md) for the exact
+source/test scope and remaining limits before changing an installation.
 
 ## Supported storage
 
@@ -105,7 +105,9 @@ warning precedes the explicit namespace confirmation.
 Sockets/devices and disappearing or replaced entries can be omitted. Concurrently
 changing regular files are copied as observed; no database or point-in-time consistency
 is promised. Hardlinks become independent captured files in online mode and are
-reported as changes. Offline capture remains strict and preserves hardlinks.
+reported as changes. Offline capture preserves hardlinks and strict file/source
+checks; v0.3.5 cold-capture repairs exclude only stale Unix sockets with recorded
+provenance. Device/unknown types remain errors.
 
 Online backups are always marked `dirty/unverified`, even with zero detected issues.
 Omission/change counts are persisted with backup metadata. A private mode-0600
@@ -120,12 +122,18 @@ consistency before destructive confirmation, and still verifies archive integrit
 safe extraction and the captured tree. Read/storage/transport errors, insufficient
 capacity and invalid archives remain failures. Keep a verified cold recovery point.
 
-The new behavior passes real filesystem socket/change/restore tests and simulated
-cluster-flow tests. A live online capture/restore with this implementation remains
-unverified; earlier live tests exercised the old strict refusal path only.
+The repaired implementation passes real filesystem tests and live online capture/
+clean restore (63,808 captured entries verified). Earlier versions were refused
+when Velero added an archival controller Pod that was absent from recorded inventory.
+The current repair records/validates these identities and restores only approved
+data resources; older archives without sufficient identity evidence remain refused.
 
-Online resource selection excludes controller-owned Pods/ReplicaSets while retaining
-the owned application configuration and neutral payload helper. The helper is removed
+Online initial selection excludes controller Pods, but Velero additional-item actions
+can archive them. The repaired inventory accounts for these archival-only Pods. An
+immutable per-operation resource-filter ConfigMap selects exact data resources during
+restore, excluding archival workloads while retaining the gated neutral helper.
+These operation records remain as evidence; global Velero policy is not changed.
+The helper is removed
 on failures/interrupts; an interrupted capture is unverified. API unavailability or
 process death can leave helper cleanup to the operator.
 
@@ -181,13 +189,13 @@ resolved v1.0.3 and runs OIDC; native rotation is not claimed verified on that v
 
 ## Validation and remaining acceptance
 
-The latest live cold capture contained **61,725 entries**. A complete destructive CLI
+An earlier live cold capture contained **61,725 entries**. A complete destructive CLI
 restore subsequently returned **exit 0** without manual intervention. Its archive/tree
 hashes matched before startup. Post-start checks verified cached fixture bytes, hidden
 files, hardlinks, symlinks, user xattrs and addon binaries. Doctor returned **29 OK,
 0 WARN, 0 FAIL, 3 SKIP**; exactly one PVC is Bound and no recovery lock/helper remains.
-The hidden `.ms3-full-restore-proof` workspace fixture is retained for repeat QA and is
-part of this test backup; it contains synthetic non-secret data only.
+That earlier checkpoint used synthetic non-secret recovery fixtures; it is historical
+evidence, separate from the current QA report.
 
 Live testing also covered release/status/OIDC guidance, restart, backup listing/deletion
 and no-op plans.
@@ -195,6 +203,9 @@ and no-op plans.
 The real plan/upgrade path also applied and reversed a skill-approval change on the
 same v1.0.3 digest; final doctor confirmed approval true. This does not prove a
 cross-version upgrade.
-Successful online capture/restore and cross-version upgrade/failure acceptance remain
-unverified and outside the release's verified scope. These limits prevent an
-unqualified claim that all MS3 scenarios are accepted.
+The subsequent v0.3.5 QA run additionally verified cold restore (63,802 entries),
+online restore (63,808 entries), automatic recovery after a real injected cold-capture
+failure, Ansible policy changes in both directions, all native rotation modes on
+v1.0.2, and a real upgrade to v1.0.3 followed by native login. Original OIDC operation
+was restored afterward. Browser/MFA, user-data acceptance and the documented
+best-effort/pre-delete-verification limits remain explicit in the QA report.

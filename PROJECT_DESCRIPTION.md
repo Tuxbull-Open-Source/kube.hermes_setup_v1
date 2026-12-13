@@ -1,4 +1,4 @@
-# kube.hermes_setup_v1 — v0.3.4; single-PVC only since v0.3.0
+# kube.hermes_setup_v1 — v0.3.5; single-PVC only since v0.3.0
 
 ## Goal and document ownership
 
@@ -264,12 +264,56 @@ infrastructure administration or automatic application upgrade is included.
   point until the new online path has passed capture and restore testing.
 - [x] Integrated implementation passes 284 isolated tests, including real filesystem
   socket/change capture and restore, and simulated cluster workflows.
-- [ ] Verify a real online backup and recovery path with the new implementation.
+- [x] Operator supplied a successful real online capture transcript for v0.3.4.
+- [x] Real online clean restore completed with CLI exit 0 and 63,808 captured entries verified; application consistency remains best-effort.
+
+### Backup presentation — included in v0.3.5
+
+- [x] Group create output into target, warning, capture, Velero progress, result and
+  cleanup, using indentation and blank lines. Display the backup name once during
+  normal progress; retain identifiers in actionable failure guidance.
+- [x] Emit progress only when reported state changes, using readable byte units.
+  Missing in-flight counters mean not yet reported; missing final warning/error
+  counters mean not reported by Velero. Never turn absent evidence into zero.
+- [x] Use a labeled result summary, not the `backup list` table row. Separate
+  operation completion, application consistency and recovery-test status.
+- [x] Keep checksums in backup evidence without cluttering normal output. Show
+  interrupted-capture guidance only on failure/interruption, not after success.
+- Operator-supplied v0.3.4 output demonstrates an online Completed backup with 11/11
+  resources, 1/1 volume capture, 63,801 archive entries, four omissions and one detected
+  change. This is reported live capture evidence, not an independently verified restore.
+
+- Final integrated verification: 327 isolated tests passed, with Ruff, shell syntax
+  and whitespace checks clean. The matrix below also records the repaired cold
+  socket and pre-creation recovery behavior.
+
+### Maintenance repair and full QA — verified locally and live for v0.3.5
+
+- [x] Cold capture: omit and record stale Unix sockets only; retain strict regular-file,
+  metadata, source-stability and unsupported-device checks.
+- [x] Pre-creation failure: safely remove the owned helper and restore the original
+  replica count only after proving no capture remains active; preserve nonzero exit.
+- [x] Exercise every maintenance command and selector, including cancellation,
+  malformed input, missing evidence, drift and ambiguous failure paths.
+- [x] Run authorized live capture/restore, upgrade and native-credential tests;
+  retain existing backups and restore the original OIDC operating state afterward.
+- [x] Complete [maintenance QA matrix](docs/MAINTENANCE_QA.md), separating local
+  simulations, real filesystem tests, live results and outstanding limitations.
+- Immediate incident recovery: after read-only confirmation that no Velero operation
+  was active, the exact failed helper was removed with identity preconditions and
+  the gateway restored to one ready replica. Existing backups were not deleted.
+
+- Final OIDC state restored; doctor 29 OK / 0 WARN / 0 FAIL / 3 SKIP. Operator
+  checkout/configuration unchanged; temporary remote QA source and password removed.
 
 ### Remaining verification limits
 
-- Successful online capture/restore is **not proven**; safe refusal is not successful recovery.
-- Cross-version application upgrade and its live failure/recovery acceptance remain unverified.
+- Online capture and clean restore have now passed live with the corrected resource
+  selection. Best-effort capture still does not establish application consistency.
+  Older online archives may be refused if additional Pod identity cannot be proved.
+- Real v1.0.2-to-v1.0.3 upgrade and post-upgrade native login passed. An observed
+  rollout HTTPS failure was recovered via cold restore; bounded convergence then
+  passed. Other fault paths are isolated tests as identified in the QA matrix.
 - Native rotation on v1.0.3 is not verified; the command retains its tested-image restriction.
 - Restore's pre-delete metadata/provenance checks are not independent pre-delete payload
   verification. Full payload/tree verification occurs on fresh storage before startup.

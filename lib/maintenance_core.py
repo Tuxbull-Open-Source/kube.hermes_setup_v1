@@ -3,6 +3,7 @@ import hashlib
 import json
 import os
 import sys
+import time
 import uuid
 from pathlib import Path
 
@@ -147,7 +148,7 @@ def read_plan(app,path):
     return data['payload']
 
 
-def candidate(app,c,observed,selected):
+def candidate(app,c,observed,selected,selection='recorded-plan'):
     desired=app.validate(dict(c,**selected))
     old=observed['config']
     immutable=set(c)|set(old)
@@ -156,7 +157,12 @@ def candidate(app,c,observed,selected):
     app.require(c['mode']==old['mode'] and c.get('username')==old.get('username'), 'Apply login-mode/username transitions with install.sh before planning an image upgrade; credentials are never included in plans.')
     running=old.get('image',app.IMAGE)
     tag=lambda image: image.split('hermes-agent:')[1].split('@')[0]
-    app.require(version(tag(selected['image'])) >= version(tag(running)), 'Downgrades are not supported; no plan created.')
+    app.require(version(tag(selected['image'])) >= version(tag(running)),
+                'Downgrades are not supported; no plan created. Running image: ' + running +
+                '. Selected target (' + selection + '): ' + selected['image'] +
+                '. Default selection is the installer-tested baseline, not the running image. '
+                'Supported selectors: --latest-stable or --version VERSION (stable 1.x); '
+                'select a version at least as new as the running image and review compatibility.')
     return desired
 
 
@@ -174,7 +180,8 @@ def describe(payload):
 def plan(app,c,args):
     observed=snapshot(app,c)
     selected=resolve(app,args.version,args.latest_stable)
-    desired=candidate(app,c,observed,selected)
+    selection='latest-stable' if args.latest_stable else 'explicit-version' if args.version else 'tested-baseline'
+    desired=candidate(app,c,observed,selected,selection)
     changes=[k for k in sorted(set(desired)|set(observed['config'])) if desired.get(k)!=observed['config'].get(k)]
     # Adding platform metadata alone does not require application restart.
     effective=[k for k in changes if k not in ('image_amd64_digest','image_arm64_digest','oidc_registration')]
@@ -197,13 +204,27 @@ def plan(app,c,args):
     payload={'schema':1,'config':c,'selected':selected,'desired':desired,'stamps':observed['stamps'],
              'running_image':observed['config'].get('image',app.IMAGE),'baseline_hash':digest(observed['objects']),
              'desired_objects_hash':digest(app.revision_objects(desired,observed['password'])),
-             'selection':'latest-stable' if args.latest_stable else 'explicit-version' if args.version else 'tested-baseline',
+             'selection':selection,
              'changes':effective}
     describe(payload)
     path=Path(args.output) if args.output else Path(args.config).parent/('upgrade-'+uuid.uuid4().hex+'.json')
     write_plan(app,path,payload)
     print('Protected plan: '+str(path))
     return 0
+
+
+def wait_https(app, c):
+    """Retry HTTPS/auth checks while ingress converges after rollout."""
+    deadline = time.monotonic() + 120
+    while True:
+        try:
+            app.probe_https(c)
+            return
+        except (app.InputError, OSError):
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise
+            time.sleep(min(2, remaining))
 
 
 def upgrade(app,c,args):
@@ -217,7 +238,7 @@ def upgrade(app,c,args):
                 and os.access(config_path.parent,os.W_OK), 'Upgrade requires an operator-owned mode-600 config in a writable mode-700 directory before any cluster changes.')
     observed=snapshot(app,c)
     app.require(payload.get('stamps')==observed['stamps'] and payload.get('baseline_hash')==digest(observed['objects']), 'Plan deployment revision is stale; recreate it.')
-    desired=candidate(app,c,observed,payload['selected'])
+    desired=candidate(app,c,observed,payload['selected'],payload.get('selection','recorded-plan'))
     app.require(desired==payload.get('desired'),'Plan desired configuration mismatch.')
     objects=app.revision_objects(desired,observed['password'])
     app.require(digest(objects)==payload.get('desired_objects_hash'),'Installer policy/renderer changed since planning; recreate the plan.')
@@ -268,7 +289,7 @@ def upgrade(app,c,args):
         print('Waiting for planned gateway rollout (300s).',flush=True)
         app.kube(c,'rollout','status','deployment/gateway','--timeout=300s')
         app.require(app.contains(app.deployment_spec(desired,objects),next(o for o in objects if o['kind']=='Deployment')['spec']['template']['spec']),'Post-upgrade template verification failed.')
-        app.probe_https(desired)
+        wait_https(app, desired)
         guard_revision(app,c,final_stamps,allow_rollout=True)
         ns=next(o for o in objects if o['kind']=='Namespace')
         changed.append('Namespace fingerprint')

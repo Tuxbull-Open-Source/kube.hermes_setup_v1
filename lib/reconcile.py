@@ -112,14 +112,19 @@ def baseline(app, c, name):
     # deriving mutable fields is NOT permission to accept changed storage/image/transport.
     app.require(next(o for o in objects if o['kind'] == 'ConfigMap')['data'] == data,
                 'Unrecognized policy contents; refusing migration.')
+    # Optional features are not bound by the namespace fingerprint. Infer their
+    # running flags for BOTH original and revision policies, never from pending
+    # saved selections. Callers still verify the complete rendered template and
+    # reviewed immutable addon contents; volume names alone do not establish trust.
+    volumes = app.lookup(c, 'deployment', 'gateway', ['spec.template.spec.volumes[*].name']).split()
+    for field, volume in (('ansible_bootstrap', 'ansible-bootstrap'), ('ssh_keygen', 'ssh-bootstrap')):
+        enabled = volume in volumes
+        if enabled or field in old:
+            old[field] = 'enabled' if enabled else 'disabled'
     if name != 'gateway-policy':
-        policy = objects[1]
-        volumes = app.lookup(c, 'deployment', 'gateway', ['spec.template.spec.volumes[*].name']).split()
-        for field, volume in (('ansible_bootstrap', 'ansible-bootstrap'), ('ssh_keygen', 'ssh-bootstrap')):
-            enabled = volume in volumes
-            if enabled or field in old:
-                old[field] = 'enabled' if enabled else 'disabled'
-        objects = feature_objects(app, old, password, policy)
+        objects = feature_objects(app, old, password, objects[1])
+    else:
+        objects = app.render(old, legacy_skills_policy=legacy_skills)
     if not legacy_skills:
         old.setdefault('skills_write_approval', settings['skills']['write_approval'])
     return old, password, objects

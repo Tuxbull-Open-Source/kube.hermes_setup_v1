@@ -1,5 +1,28 @@
 # Changelog
 
+## v0.3.5 — Maintenance recovery fixes and QA — 2026-12-13
+
+- Grouped backup-create output with deduplicated readable progress, labeled results
+  and accurate failure/cleanup wording; aligned backup-list columns preserve full names.
+  Missing Velero counters are distinct from reported zero.
+- Cold capture excludes and records stale Unix sockets only while retaining strict
+  file/source checks. Verified failures before Backup creation safely restore original
+  replicas after owned-helper cleanup; ambiguous/active operations remain fail-closed.
+- Corrected online archive inventory for Velero-added controller Pods and exact data
+  restore filtering. Old archives without sufficient identity evidence remain refused.
+- Corrected pending Ansible/SSH feature classification for original policies and added
+  bounded post-rollout HTTPS convergence before upgrade state persistence.
+- Improved downgrade diagnostics and malformed-registry-response validation.
+- 327 isolated tests, Ruff, shell syntax and whitespace checks pass. Live QA covers
+  cold and online capture/clean restore, injected cold failure recovery, restart,
+  disposable-backup deletion, policy changes, a real v1.0.2-to-v1.0.3 upgrade and
+  all native password rotation methods on v1.0.2. See the maintenance QA report.
+- Original OIDC operation restored; existing operator backup and checkout preserved.
+  Temporary remote QA files/password removed. Browser/MFA and user-data acceptance
+  remain operator checks. Native password rotation remains restricted to the tested
+  v1.0.2 image; rotation on v1.0.3 is not enabled. Online capture remains best-effort.
+- Detailed command-by-command evidence and limitations: [Maintenance QA](docs/MAINTENANCE_QA.md).
+
 ## v0.3.4 — Best-effort online backup and post-setup guides — 2026-12-13
 
 - Online backup now uses non-interrupting best-effort capture by default, without

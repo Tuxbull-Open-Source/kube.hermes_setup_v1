@@ -151,10 +151,14 @@ def validate_payload_evidence(value, *, mode=None):
         raise ValueError('Missing or invalid full payload evidence.')
     provenance = {'capture_mode', 'consistency', 'omitted_entries', 'changed_entries'}
     if provenance.intersection(value):
-        if (value.get('capture_mode') != 'online' or value.get('consistency') != 'best-effort'
-                or any(type(value.get(k)) is not int or value[k] < 0 for k in ('omitted_entries', 'changed_entries'))
-                or mode == 'offline'):
-            raise ValueError('Invalid online payload provenance.')
+        capture_mode = value.get('capture_mode')
+        if (any(type(value.get(k)) is not int or value[k] < 0 for k in ('omitted_entries', 'changed_entries'))
+                or capture_mode not in {'online', 'offline'}
+                or (mode is not None and capture_mode != mode)
+                or (capture_mode == 'online' and value.get('consistency') != 'best-effort')
+                or (capture_mode == 'offline' and (value.get('consistency') != 'cold-runtime-exclusions'
+                                                   or value['changed_entries'] != 0))):
+            raise ValueError('Invalid payload provenance.')
     elif mode == 'online':
         raise ValueError('Missing online payload provenance.')
     return value
@@ -234,23 +238,40 @@ class Client:
 
     def wait(self, kind, name, *, accept_failure=False):
         deadline = time.monotonic() + WAIT_SECONDS
+        displayed = {}
+        def report(key, line):
+            if displayed.get(key) != line:
+                print(line, flush=True)
+                displayed[key] = line
         try:
             while time.monotonic() < deadline:
                 obj = self.get(kind, name)
                 status = obj.get('status', {})
-                phase = status.get('phase', 'New')
+                phase = status.get('phase', 'waiting')
                 progress = status.get('progress', {})
-                print(f'{name}: {phase}; items {progress.get("itemsBackedUp", progress.get("itemsRestored", "unknown"))}/{progress.get("totalItems", "unknown")}', flush=True)
+                items = progress.get('itemsBackedUp', progress.get('itemsRestored'))
+                total = progress.get('totalItems')
+                counts = 'not yet reported' if items is None and total is None else f'{items if items is not None else "not yet reported"}/{total if total is not None else "not yet reported"}'
+                label = 'Resources' if kind == 'backups.velero.io' else name
+                report('resources', f'  {label}: {phase}; {counts}')
                 if kind in {'backups.velero.io', 'restores.velero.io'}:
                     operation = 'backup' if kind == 'backups.velero.io' else 'restore'
                     volume_kind = 'podvolume'+operation+'s.velero.io'
-                    for pvb in self.get(volume_kind, selector='velero.io/'+operation+'-name='+name).get('items', []):
+                    volume_items = self.get(volume_kind, selector='velero.io/'+operation+'-name='+name).get('items', [])
+                    if not volume_items:
+                        report('volumes', '  Volumes: waiting; not yet reported')
+                    for pvb in volume_items:
                         vs = pvb.get('status', {})
                         vp = vs.get('progress', {})
-                        print(f'  {pvb.get("spec", {}).get("volume", "unknown")}: {vs.get("phase", "unknown")}; bytes {vp.get("bytesDone", "unknown")}/{vp.get("totalBytes", "unknown")}', flush=True)
+                        done, total_bytes = vp.get('bytesDone'), vp.get('totalBytes')
+                        size = 'not yet reported' if done is None and total_bytes is None else (human_size(done) if done is not None else 'not yet reported')+'/'+(human_size(total_bytes) if total_bytes is not None else 'not yet reported')
+                        meta, spec = pvb.get('metadata', {}), pvb.get('spec', {})
+                        key = (meta.get('uid', meta.get('name')), spec.get('pod', {}).get('uid'), spec.get('volume'))
+                        report(key, f'  {spec.get("volume", "volume")}: {vs.get("phase", "waiting")}; {size}')
                 if phase in TERMINAL:
                     if not accept_failure and (phase != 'Completed' or status.get('errors', 0)):
-                        raise self.app.InputError(f'{name}: {phase}; errors={status.get("errors", 0)}; recovery not verified.')
+                        errors = status.get('errors')
+                        raise self.app.InputError(f'{name}: {phase}; errors={errors if errors is not None else "not reported by Velero"}; recovery not verified.')
                     return obj
                 time.sleep(POLL_SECONDS)
         except KeyboardInterrupt:
@@ -285,20 +306,31 @@ def backup_row(backup, pvbs):
     good, expected, size, _ = volume_evidence(backup, pvbs)
     return [meta['name'], meta.get('creationTimestamp', 'unknown'),
             meta.get('annotations', {}).get(PREFIX+'mode', 'unknown'),
-            'dirty/unverified' if meta.get('annotations', {}).get(PREFIX+'mode') == 'online' else 'not recovery-tested',
+            ('dirty/unverified' if meta.get('annotations', {}).get(PREFIX+'mode') == 'online' else
+             'offline / writers stopped' if meta.get('annotations', {}).get(PREFIX+'mode') == 'offline' else 'unknown'),
             status.get('phase', 'unknown'),
             f'{good}/{expected if expected is not None else "unknown"}', human_size(size),
-            status.get('expiration', 'unknown'), str(status.get('warnings', 'unknown')), str(status.get('errors', 'unknown'))]
+            status.get('expiration', 'unknown'),
+            *[str(status[key]) if status.get(key) is not None else '-' for key in ('warnings', 'errors')]]
 
 
 def list_backups(velero, c):
     backups = velero.get('backups.velero.io', selector=OWNER+'='+c['installation_id'])['items']
     print(f'Context: {c["context"]}  Namespace: {c["namespace"]}  Times: UTC')
-    print('NAME | CREATED | MODE | CONSISTENCY | STATUS | VOLUMES | PROCESSED SIZE | EXPIRES | WARN | ERROR')
+    headers = ['NAME', 'CREATED', 'MODE', 'CONSISTENCY', 'STATUS', 'VOLUMES',
+               'PROCESSED SIZE', 'EXPIRES', 'WARN', 'ERROR']
+    rows = []
     for backup in sorted(backups, key=lambda b: b['metadata'].get('creationTimestamp', ''), reverse=True):
         pvbs = velero.get('podvolumebackups.velero.io', selector='velero.io/backup-name='+backup['metadata']['name'])['items']
-        print(' | '.join(backup_row(backup, pvbs)))
+        rows.append(backup_row(backup, pvbs))
+    widths = [max(len(row[i]) for row in [headers, *rows]) for i in range(len(headers))]
+    print('  '.join(value.ljust(width) for value, width in zip(headers, widths)).rstrip())
+    print('  '.join('-' * width for width in widths))
+    for row in rows:
+        print('  '.join(value.rjust(width) if i in (5, 6, 8, 9) else value.ljust(width)
+                        for i, (value, width) in enumerate(zip(row, widths))).rstrip())
     print('Size: reported volume-data bytes processed; not physical/deduplicated usage or reclaimable space. Completed is not a recovery test.')
+    print('WARN/ERROR: - = not reported by Velero; 0 = reported zero.')
 
 
 def require_no_restore_lock(app, c):
@@ -389,7 +421,12 @@ def inventory(client, identity, *, online=False):
             selected = client.call('get', kind, '-l', OWNER+'='+identity+',!pod-template-hash', '-o', 'go-template='+template)
             if kind not in {'pods', 'replicasets.apps'} and selected != rows:
                 raise client.app.InputError('Online selector would omit owned configuration; no full capture possible.')
-            rows = selected
+            # Velero's Deployment additional-item action includes its active
+            # Pod even when !pod-template-hash excludes it from initial listing.
+            # ReplicaSets remain excluded. Record every Pod UID, then constrain
+            # the final capture to the preflight app Pod plus our carrier.
+            if kind != 'pods':
+                rows = selected
         for row in rows.splitlines():
             name, uid, excluded = row.split('\t')
             if excluded == 'true':
@@ -434,6 +471,8 @@ def preflight(velero, c, offline):
         mounts_claim = any(v.get('persistentVolumeClaim', {}).get('claimName') in configured for v in pod.get('spec', {}).get('volumes', []))
         if mounts_claim and not any(o.get('uid') in rs_uids and o.get('controller') for o in pod['metadata'].get('ownerReferences', [])):
             raise app.InputError('Unexpected claim consumer; no writers will be stopped.')
+        if mounts_claim and not offline and not pod['metadata'].get('labels', {}).get('pod-template-hash'):
+            raise app.InputError('Online capture requires a hashed gateway Pod distinct from the neutral carrier.')
     volumes = required_volumes(app, c, pods, claims) if pods or not offline else []
     if offline and deployment['spec'].get('replicas') == 0 and not volumes:
         for claim in claims:
@@ -442,7 +481,7 @@ def preflight(velero, c, offline):
     return deployment, volumes, inventory(target, c['installation_id'], online=not offline)
 
 
-def cold_start(velero, c, deployment, name):
+def cold_start(velero, c, deployment, name, *, recovery=None):
     target = Client(velero.app, c, c['namespace'])
     stopped = scale(target, deployment, 0)
     print('Gateway stopped; waiting for all claim consumers to disappear.', flush=True)
@@ -456,8 +495,13 @@ def cold_start(velero, c, deployment, name):
             raise velero.app.InputError('Writers did not stop; gateway remains at zero, no backup started.')
         time.sleep(POLL_SECONDS)
     helper = target.create(helper_pod(c, name))
+    if recovery is not None:
+        recovery.update(stopped=stopped, helper=helper)
     target.call('wait', '--for=condition=Ready', 'pod/'+name, '--timeout=300s')
-    helper = target.get('pod', name)
+    live = target.get('pod', name)
+    if live['metadata']['uid'] != helper['metadata']['uid']:
+        raise velero.app.InputError('Cold helper identity changed; refusing capture or recovery.')
+    helper = live
     volumes = required_volumes(velero.app, c, target.get('pods')['items'], target.get('persistentvolumeclaims')['items'])
     volumes[0]['volume'] = 'payload'
     return stopped, helper, volumes
@@ -480,6 +524,28 @@ def cold_finish(velero, c, stopped, helper, replicas):
     if replicas:
         target.call('rollout', 'status', 'deployment/gateway', '--timeout=300s')
     print(f'Application recovery: restored original replicas={replicas}; helper removed.', flush=True)
+
+
+def recover_before_backup(velero, c, stopped, helper, replicas):
+    """Only called when no Backup create request was sent and identities are known."""
+    from maintenance_backup_restore import no_active_operations
+
+    target = Client(velero.app, c, c['namespace'])
+    require_no_restore_lock(velero.app, c)
+    no_active_operations(velero, c)
+    namespace = target.get('namespace', c['namespace'])
+    current = target.get('deployment', 'gateway')
+    carrier = target.get('pod', helper['metadata']['name'])
+    if (any(obj['metadata'].get('labels', {}).get(OWNER) != c['installation_id']
+            for obj in (namespace, current, carrier))
+            or carrier['metadata']['uid'] != helper['metadata']['uid']
+            or carrier['metadata'].get('labels', {}).get(PREFIX+'cold-helper') != 'true'
+            or carrier['spec'] != helper['spec']
+            or current['metadata']['uid'] != stopped['metadata']['uid']
+            or current['metadata'].get('generation') != stopped['metadata'].get('generation')
+            or current['spec'] != stopped['spec']):
+        raise velero.app.InputError('Recovery ownership or specification changed; automatic recovery refused.')
+    cold_finish(velero, c, stopped, helper, replicas)
 
 
 def capture_configuration(app, c):
@@ -522,13 +588,16 @@ def create_backup(velero, c, storage, offline):
     deployment, volumes, resources = preflight(velero, c, offline)
     replicas = deployment['spec']['replicas']
     mode = 'offline' if offline else 'online'
-    print(f'Context {c["context"]}; namespace {c["namespace"]}; mode {mode}; home PVC and owned resources. Contains credentials and SSH identities.', flush=True)
-    print('Archive: source PVC mounted read-only; separate disk emptyDir stages captured bytes including tagged caches. Node ephemeral reservation/limit='+saved['storage_size']+'. Sparse files expand to logical bytes; insufficient capacity and read/storage errors fail closed. No global Velero policy is changed.', flush=True)
+    print(('Offline' if offline else 'Online')+' backup', flush=True)
+    print(f'  Target: namespace {c["namespace"]}; home PVC and owned resources', flush=True)
+    print(f'  Context: {c["context"]}', flush=True)
+    print('  Application: '+('stopped during capture' if offline else 'stays running'), flush=True)
+    print('  Staging: read-only source PVC; separate disk emptyDir ('+saved['storage_size']+')', flush=True)
+    print('  Scope: includes tagged caches, credentials and SSH identities. Sparse files expand to logical bytes; capacity/read/storage failures remain errors. No global Velero policy is changed.', flush=True)
     warning = ('Offline capture causes downtime and may leave the gateway stopped on interruption.' if offline else
                'Online best-effort capture never stops, restarts or pauses the app. Runtime objects may be omitted and files may change; omissions/changes are recorded. Consistency is dirty/unverified even when none are observed. This is NOT a database-consistent or point-in-time snapshot.')
-    if not offline:
-        print(flush=True)
-        warning = 'WARNING: ' + warning
+    print(flush=True)
+    warning = 'WARNING: ' + warning
     confirm(velero.app, warning+' Temporary node staging holds sensitive data until helper cleanup.', c['namespace'], backup=True)
     # Revalidate after the interactive pause, before any write.
     latest, latest_volumes, latest_resources = preflight(velero, c, offline)
@@ -538,14 +607,17 @@ def create_backup(velero, c, storage, offline):
     helper = stopped = None
     capture_may_be_active = False
     backup_creation_attempted = False
+    succeeded = False
     target = Client(velero.app, c, c['namespace'])
     online_body = None
+    cold_recovery = {}
     try:
         helper_config = dict(saved)
+        print('\nCapture', flush=True)
         if 'image' not in helper_config:
             helper_config['image'] = velero.app.IMAGE
         if offline:
-            stopped, helper, volumes = cold_start(velero, helper_config, deployment, name+'-cold')
+            stopped, helper, volumes = cold_start(velero, helper_config, deployment, name+'-cold', recovery=cold_recovery)
         else:
             online_body = helper_pod(helper_config, name+'-online')
             online_body['metadata']['labels'].pop(PREFIX+'cold-helper')
@@ -558,14 +630,25 @@ def create_backup(velero, c, storage, offline):
             helper = live
             volumes = required_volumes(velero.app, c, [helper], target.get('persistentvolumeclaims')['items'])
             volumes[0]['volume'] = 'payload'
+        print('  Archive: creating', flush=True)
         evidence = run_payload(target, helper, 'hold', 'pack' if offline else 'pack-online', capacity_bytes(saved['storage_size']))
+        print('  Archive: captured', flush=True)
+        print('  Captured entries: '+str(evidence['entries']), flush=True)
+        if offline and evidence.get('capture_mode') == 'offline':
+            print('  Omitted Unix sockets: '+str(evidence['omitted_entries'])+' (runtime endpoints; recreated by applications)', flush=True)
+        if not offline:
+            print('  Omitted entries: '+str(evidence['omitted_entries']), flush=True)
+            print('  Detected changes: '+str(evidence['changed_entries']), flush=True)
         resources = inventory(target, c['installation_id'], online=not offline)
-        if not offline and ({r['uid'] for r in resources if r['resource'] == 'pods'} != {helper['metadata']['uid']}
+        if not offline and ({r['uid'] for r in resources if r['resource'] == 'pods'} !=
+                            {helper['metadata']['uid']} | {v['pod_uid'] for v in latest_volumes}
                             or any(r['resource'] == 'replicasets.apps' for r in resources)):
-            raise velero.app.InputError('Online selector must capture only the neutral carrier, not controller Pods/ReplicaSets.')
+            raise velero.app.InputError('Online inventory must contain exactly the original gateway Pod and neutral carrier; no ReplicaSets.')
         body = backup_manifest(c, velero.c['namespace'], storage, name, mode, volumes, replicas, resources)
+        if not offline:
+            body['metadata']['annotations'][PREFIX+'inventory-policy'] = 'online-additional-pods-v1'
         body['metadata']['annotations'].update({PREFIX+'config': json.dumps(saved, sort_keys=True), PREFIX+'format': payload.FORMAT, PREFIX+'payload': json.dumps(evidence, sort_keys=True)})
-        print(f'Backup identifier: {name}; Velero namespace: {velero.c["namespace"]}', flush=True)
+        print(f'\nVelero backup\n  Name: {name}\n  Namespace: {velero.c["namespace"]}', flush=True)
         # Set before the request: a transport failure can mean API acceptance.
         capture_may_be_active = True
         backup_creation_attempted = True
@@ -579,11 +662,20 @@ def create_backup(velero, c, storage, offline):
         capture_may_be_active = False
         good, expected, _size, errors = volume_evidence(completed, pvbs)
         status = completed.get('status', {})
-        print(' | '.join(backup_row(completed, pvbs)), flush=True)
-        for volume in volumes:
-            print('Volume '+volume['claim']+': '+('completed snapshot' if not any(e.startswith(volume['volume']+':') for e in errors) else 'unverified'), flush=True)
-        print('Duration: '+str(status.get('startTimestamp', 'unknown'))+' to '+str(status.get('completionTimestamp', 'unknown')), flush=True)
+        progress = status.get('progress', {})
+        print('\nResult', flush=True)
+        print('  Status: '+status.get('phase', 'not reported by Velero'), flush=True)
+        print(f'  Resources: {progress.get("itemsBackedUp", "not yet reported")}/{progress.get("totalItems", "not yet reported")}', flush=True)
+        print(f'  Volumes: {good}/{expected if expected is not None else "not yet reported"}', flush=True)
+        print('  Processed: '+(human_size(_size) if _size is not None else 'not reported by Velero')+' (logical volume-data bytes; not physical/deduplicated storage)', flush=True)
+        print('  Consistency: '+('offline; writers stopped' if offline else 'best-effort; dirty/unverified'), flush=True)
+        print('  Recovery test: not performed', flush=True)
+        for field in ('expiration', 'warnings', 'errors'):
+            label = 'Expiry' if field == 'expiration' else field.title()
+            value = status.get(field)
+            print(f'  {label}: {value if value is not None else "not reported by Velero"}', flush=True)
         if offline:
+            print('\nCleanup', flush=True)
             cold_finish(velero, c, stopped, helper, replicas)
             helper = None
         progress = status.get('progress', {})
@@ -591,15 +683,24 @@ def create_backup(velero, c, storage, offline):
             raise velero.app.InputError('Backup did not process all payload bytes; not a full recovery point.')
         if status.get('phase') != 'Completed' or status.get('errors', 0) or errors or good != expected or not expected or progress.get('itemsBackedUp') != progress.get('totalItems') or not progress.get('totalItems'):
             raise velero.app.InputError('Backup '+name+': incomplete resource/volume evidence; not a verified full backup.')
-        if not offline:
-            print('Online best-effort capture: dirty/unverified consistency; omitted entries='+str(evidence['omitted_entries'])+'; changed entries='+str(evidence['changed_entries'])+'. Full source fidelity is not claimed.', flush=True)
-        print(('Full archive captured: ' if offline else 'Captured archive: ')+str(evidence['entries'])+' entries; logical bytes='+str(evidence['logical_bytes'])+'; archive SHA256='+evidence['archive_sha256']+'. Snapshot content verification requires clean restore; PVB Completed alone is not proof of recovery.', flush=True)
+        succeeded = True
         return 0
     except BaseException:
         if not backup_creation_attempted:
             print('No recovery point created; Velero Backup creation was not attempted.', flush=True)
         if offline:
-            print(f'Backup {name}: application recovery requires attention. Original replicas={replicas}; helper={name}-cold. Capture may be active={capture_may_be_active}. Do not resume writes until all volume operations are terminal; inspect the saved context and Velero namespace.', flush=True)
+            stopped = stopped if stopped is not None else cold_recovery.get('stopped')
+            helper = helper if helper is not None else cold_recovery.get('helper')
+            recovered = False
+            if not backup_creation_attempted and stopped is not None and helper is not None:
+                print('\nApplication recovery', flush=True)
+                try:
+                    recover_before_backup(velero, c, stopped, helper, replicas)
+                    recovered = True
+                except BaseException:  # noqa: BLE001 -- preserve capture failure, never leak raw recovery errors
+                    print('  Recovery: incomplete or refused; helper removal and original replicas are not both verified. Inspect before changing writers.', flush=True)
+            if not recovered:
+                print(f'Backup {name}: application recovery requires attention. Original replicas={replicas}; helper={name}-cold. Capture may be active={capture_may_be_active}. Do not resume writes until all volume operations are terminal; inspect the saved context and Velero namespace.', flush=True)
         elif backup_creation_attempted:
             print(f'Inspect Backup {name} in {velero.c["namespace"]}; capture may continue. Application was not intentionally stopped.', flush=True)
         raise
@@ -613,7 +714,9 @@ def create_backup(velero, c, storage, offline):
                         or (helper is not None and current['metadata']['uid'] != helper['metadata']['uid'])):
                     raise velero.app.InputError('Online helper identity changed; refusing cleanup of a replacement.')
                 delete_exact(target, 'pods', current)
-            print('Online helper absent; application was not stopped. Any interrupted capture is unverified.', flush=True)
+            print('\nCleanup\n  Helper: '+('removed' if current is not None else 'absent')+'\n  Application: was not stopped', flush=True)
+            if not succeeded:
+                print('  Any interrupted capture is unverified.', flush=True)
 
 
 def restore_backup(velero, c, name, config_path=None):

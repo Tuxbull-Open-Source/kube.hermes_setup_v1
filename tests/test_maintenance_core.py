@@ -110,19 +110,40 @@ class Core(unittest.TestCase):
     def test_plan_binds_renderer_and_upgrade_never_resolves_again(self):
         self.exercise_upgrade()
 
+    def test_upgrade_persists_verified_selection_to_real_protected_file(self):
+        self.exercise_upgrade(persist=True)
+
     def test_upgrade_reports_ambiguous_patch_request_before_response(self):
         self.exercise_upgrade('patch')
 
     def test_upgrade_reports_save_failure_without_claiming_success(self):
         self.exercise_upgrade('save')
 
-    def exercise_upgrade(self, failure=None):
+    def test_upgrade_applies_pending_optional_features(self):
+        for field in ('ansible_bootstrap', 'ssh_keygen'):
+            for running in ('enabled', 'disabled'):
+                with self.subTest(field=field, running=running):
+                    self.exercise_upgrade(persist=True, feature=(field, running))
+
+    def test_upgrade_waits_for_https_convergence_before_persisting(self):
+        self.exercise_upgrade(persist=True, transient_https=True)
+
+    def exercise_upgrade(self, failure=None, persist=False, feature=None, transient_https=False):
         import maintenance_core as m
         c=dict(CONFIG)
         selected={'image':app.IMAGE.replace('v1.0.2','v1.0.3'),'image_amd64_digest':'sha256:'+'a'*64,'image_arm64_digest':'sha256:'+'b'*64}
         objects=app.render(c)
         stamps={o['kind'].lower()+'/'+o['metadata']['name']:['uid','1'] for o in objects}
         snap={'config':c,'password':'gateway-basic','objects':objects,'stamps':stamps}
+        if feature:
+            from test_maintenance_matrix import running_release
+            field, running = feature
+            old = dict(c, **selected, **{field: running})
+            c = dict(old, **{field: 'disabled' if running == 'enabled' else 'enabled'})
+            with running_release(old):
+                snap = m.snapshot(app, c)
+            # Keep synthetic revision stamps used by this mutation harness.
+            snap['stamps'] = {key: ['uid', '1'] for key in snap['stamps']}
         with tempfile.TemporaryDirectory() as td:
             path=Path(td)/'p.json'; cfg=Path(td)/'instance.json'
             Path(td).chmod(0o700)
@@ -138,7 +159,7 @@ class Core(unittest.TestCase):
                 if fields==['data']: return json.dumps(cms[name]['data'])
                 return c['installation_id']+'|true'
             with contextlib.ExitStack() as stack:
-                for obj,name,kwargs in [(m,'snapshot',{'return_value':snap}),(m,'confirm',{}),(m,'resolve',{'side_effect':AssertionError('fresh lookup')}),(app,'feature_preflight',{}),(app,'object_exists',{'return_value':False}),(app,'lookup',{'side_effect':lookup}),(app,'kube',{'return_value':''}),(m.reconcile,'stamp',{'return_value':['uid','1']}),(m.reconcile,'patch_object',{'return_value':['uid','2']}),(app,'deployment_spec',{'return_value':next(o for o in desired_objects if o['kind']=='Deployment')['spec']['template']['spec']}),(app,'probe_https',{}),(app,'verify_release',{}),(app,'save_image_selection',{})]:
+                for obj,name,kwargs in [(m,'snapshot',{'return_value':snap}),(m,'confirm',{}),(m,'resolve',{'side_effect':AssertionError('fresh lookup')}),(app,'feature_preflight',{}),(app,'object_exists',{'return_value':False}),(app,'lookup',{'side_effect':lookup}),(app,'kube',{'return_value':''}),(m.reconcile,'stamp',{'return_value':['uid','1']}),(m.reconcile,'patch_object',{'return_value':['uid','2']}),(app,'deployment_spec',{'return_value':next(o for o in desired_objects if o['kind']=='Deployment')['spec']['template']['spec']}),(app,'probe_https',{}),(app,'verify_release',{}),(app,'save_image_selection',{'wraps': app.save_image_selection} if persist else {})]:
                     stack.enter_context(patch.object(obj,name,**kwargs))
                 output = stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
                 if failure:
@@ -155,9 +176,35 @@ class Core(unittest.TestCase):
                         self.assertIn('Namespace fingerprint', output.getvalue())
                     self.assertEqual(json.loads(cfg.read_text()), c)
                     return
+                clock = [0.0]
+                def sleep(seconds):
+                    clock[0] += seconds
+                stack.enter_context(patch('time.monotonic', side_effect=lambda: clock[0]))
+                stack.enter_context(patch('time.sleep', side_effect=sleep))
+                if transient_https:
+                    def probe(desired):
+                        app.save_image_selection.assert_not_called()
+                        self.assertFalse(any(call.args[2] == 'namespace'
+                                             for call in m.reconcile.patch_object.call_args_list))
+                        if app.probe_https.call_count == 1:
+                            raise app.InputError('HTTPS status not 200')
+                    app.probe_https.side_effect = probe
                 self.assertEqual(m.upgrade(app,c,args),0)
                 app.save_image_selection.assert_called_once_with(str(cfg),c,payload['desired'])
-                app.probe_https.assert_called_once()
+                self.assertEqual(app.probe_https.call_count, 2 if transient_https else 1)
+                if transient_https:
+                    self.assertGreater(clock[0], 0)
+                    self.assertLessEqual(clock[0], 120)
+                if feature:
+                    operations = [op for call in m.reconcile.patch_object.call_args_list
+                                  if call.args[2] == 'deployment' for op in call.args[5]]
+                    volumes = next(op['value'] for op in operations if op['path'] == '/spec/template/spec/volumes')
+                    volume = 'ansible-bootstrap' if field == 'ansible_bootstrap' else 'ssh-bootstrap'
+                    self.assertEqual(any(v['name'] == volume for v in volumes), c[field] == 'enabled')
+                if persist:
+                    self.assertEqual(app.load(cfg), payload['desired'])
+                    self.assertEqual(cfg.stat().st_mode & 0o777, 0o600)
+                    self.assertEqual(set(Path(td).iterdir()), {cfg, path})
 
     def test_upgrade_checks_failed_health_without_saving_or_rollback(self):
         import maintenance_core as m
@@ -181,10 +228,22 @@ class Core(unittest.TestCase):
             with contextlib.ExitStack() as stack:
                 for obj,name,kwargs in [(m,'snapshot',{'return_value':snap}),(m,'confirm',{}),(app,'feature_preflight',{}),(app,'object_exists',{'return_value':False}),(app,'lookup',{'side_effect':lookup}),(app,'kube',{'return_value':''}),(m.reconcile,'stamp',{'return_value':['uid','1']}),(m.reconcile,'patch_object',{'return_value':['uid','2']}),(app,'deployment_spec',{'return_value':next(o for o in desired_objects if o['kind']=='Deployment')['spec']['template']['spec']}),(app,'probe_https',{'side_effect':app.InputError('unhealthy')}),(app,'verify_release',{}),(app,'save_image_selection',{})]: stack.enter_context(patch.object(obj,name,**kwargs))
                 output=stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
-                with self.assertRaises(app.InputError): m.upgrade(app,c,args)
+                clock = [0.0]
+                def sleep(seconds):
+                    clock[0] += seconds
+                stack.enter_context(patch('time.monotonic', side_effect=lambda: clock[0]))
+                stack.enter_context(patch('time.sleep', side_effect=sleep))
+                with self.assertRaisesRegex(app.InputError, 'unhealthy'):
+                    m.upgrade(app,c,args)
+                self.assertEqual(clock[0], 120)
+                self.assertGreater(app.probe_https.call_count, 1)
                 app.save_image_selection.assert_not_called()
+                self.assertEqual(json.loads(cfg.read_text()), c)
                 self.assertIn('Upgrade incomplete',output.getvalue())
-                self.assertFalse(any(call.args[2]==c['namespace'] for call in m.reconcile.patch_object.call_args_list))
+                self.assertIn('no automatic image rollback or data restore', output.getvalue())
+                self.assertFalse(any(call.args[2] == 'namespace' for call in m.reconcile.patch_object.call_args_list))
+                self.assertEqual(sum(call.args[2] == 'deployment' for call in m.reconcile.patch_object.call_args_list), 1)
+                self.assertFalse(any('undo' in call.args for call in app.kube.call_args_list))
 
     def test_revision_guard_rejects_replaced_gateway_even_if_ready(self):
         import maintenance_core as m
