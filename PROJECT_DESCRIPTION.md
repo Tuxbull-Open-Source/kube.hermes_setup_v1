@@ -1,4 +1,4 @@
-# kube.hermes_setup_v1 — v0.3.1 cleanup; single-PVC only since v0.3.0
+# kube.hermes_setup_v1 — v0.3.2; single-PVC only since v0.3.0
 
 ## Goal and document ownership
 
@@ -234,6 +234,13 @@ infrastructure administration or automatic application upgrade is included.
   compatibility fields. The optional real-image smoke was not rerun.
 - Operator acceptance of v0.3.1 is pending the planned test; cleanup implementation
   is complete, but the live verification limits below remain unchanged.
+
+### v0.3.2 help improvement
+
+- Main maintenance help lists registered subcommand arguments and options with brief
+  descriptions, including all plan selectors. Planning behavior is unchanged.
+- 268 isolated tests, Ruff and whitespace checks passed. Operator testing remains
+  separate; the test checkout was not modified.
 
 ### Remaining verification limits
 

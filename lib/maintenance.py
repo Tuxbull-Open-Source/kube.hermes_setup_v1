@@ -12,6 +12,27 @@ import installer as app
 
 ROOT = Path(__file__).resolve().parents[1]
 
+
+def option_overview(subparsers, prefix=''):
+    """Derive the overview from registered arguments so extensions stay visible."""
+    lines = []
+    for name, child in subparsers.choices.items():
+        command = (prefix + ' ' + name).strip()
+        start = len(lines)
+        for action in child._actions:
+            if isinstance(action, argparse._SubParsersAction):
+                lines.extend(option_overview(action, command))
+            elif action.dest not in ('help', 'config') and action.help != argparse.SUPPRESS:
+                argument = action.metavar or action.dest.upper()
+                if action.option_strings:
+                    argument = action.option_strings[0] + ((' ' + argument) if action.nargs != 0 else '')
+                lines.append('  ' + command + ' ' + argument + '\n      ' + (action.help or 'Required argument.'))
+        if prefix and len(lines) == start:
+            description = next((entry.help for entry in subparsers._choices_actions if entry.dest == name), 'No additional arguments.')
+            lines.append('  ' + command + '\n      ' + description)
+    return lines
+
+
 def parser():
     p = argparse.ArgumentParser(prog='maintenance.sh', description='Read-only inspection, confirmed mutations, credential disclosure and destructive recovery.')
     p.add_argument('--config', default=str(ROOT / '.state/instance.json'), help='protected saved installation configuration')
@@ -20,7 +41,7 @@ def parser():
         'check-release': 'Read-only installer GitHub releases and alignment hints; no configuration needed.',
         'status': 'Read-only compact observed status and pending managed settings; use doctor.sh for diagnostics.',
         'restart': 'Mutating: confirmed gateway-only restart; interrupts sessions/tasks, preserves settings and data.',
-        'plan': 'Read-only cluster inspection; writes a protected local upgrade plan. Requires a healthy owned installation.',
+        'plan': 'Plan against the installer-tested baseline by default (not latest). Read-only cluster inspection; writes a protected local plan.',
         'upgrade': 'Mutating: execute a verified plan after confirmation. Requires a verified full backup; data migrations are not reversible by image rollback.'}
     for name, description in descriptions.items():
         q = sub.add_parser(name, help=description, description=description, epilog='Example: ./maintenance.sh ' + name + (' PLAN' if name == 'upgrade' else ''))
@@ -28,10 +49,10 @@ def parser():
         if name == 'plan':
             group = q.add_mutually_exclusive_group()
             group.add_argument('--latest-stable', action='store_true', help='latest stable official 1.x; not the tested baseline')
-            group.add_argument('--version', help='exact stable official version, e.g. v1.0.2')
+            group.add_argument('--version', help='exact stable official 1.x version, e.g. v1.0.3')
             q.add_argument('--output', help='new protected plan path (default: alongside saved configuration)')
         if name == 'upgrade':
-            q.add_argument('plan', metavar='PLAN')
+            q.add_argument('plan', metavar='PLAN', help='execute this saved upgrade plan after validation and confirmation')
     extensions = {}
     for name in ('maintenance_backup', 'maintenance_credentials'):
         if importlib.util.find_spec(name) is not None:
@@ -39,6 +60,14 @@ def parser():
             before = set(sub.choices)
             module.configure_parser(sub)
             extensions.update({key: module for key in set(sub.choices) - before})
+    p.formatter_class = argparse.RawDescriptionHelpFormatter
+    p.epilog = ('Subcommand arguments and options:\n'
+                '  plan\n      Default: installer-tested baseline; downgrades are refused.\n'
+                + '\n'.join(option_overview(sub))
+                + '\n\nChoose either --latest-stable or --version, not both.\n'
+                'Password input modes are mutually exclusive; default is --prompt.\n'
+                'Backup creation requires either --online or --offline.\n'
+                'Use COMMAND --help for complete syntax; --config PATH selects saved settings.')
     return p, extensions
 
 def main(argv=None):

@@ -2,7 +2,7 @@
 
 A lightweight Kubernetes installer for the official Hermes Agent 1.x image and its integrated Webapp, with persistent storage, an Ingress route, and a choice of native username/password login or external OIDC SSO.
 
-> **v0.3.1 — single-PVC cleanup release.** One home PVC at `/opt/data`
+> **v0.3.2 — maintenance help improvements.** One home PVC at `/opt/data`
 > contains the ordinary `/opt/data/workspace` directory.
 > Earlier deployments: see [guide](docs/bevore_v0.3.0_deployment.md).
 >

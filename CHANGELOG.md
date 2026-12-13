@@ -1,5 +1,18 @@
 # Changelog
 
+## v0.3.2 — Maintenance help — 2026-12-13
+
+- Top-level `maintenance.sh --help` now lists subcommand arguments and options
+  directly, with brief descriptions derived from the registered parsers.
+- Clarifies default `plan` (installer-tested baseline), `--latest-stable`,
+  `--version VERSION` and `--output OUTPUT`, plus backup, restore and password
+  rotation options and mutually exclusive selections.
+- Planning behavior and the tested image baseline are unchanged. This is a help
+  improvement, not an application upgrade or a fix for baseline downgrade refusal.
+- 268 isolated tests passed; Ruff and whitespace checks passed. Help is tested
+  without an existing configuration file. No deployment changes were performed.
+
+
 ## v0.3.1 — Cleanup — 2026-12-13
 
 ### Single-PVC cleanup
