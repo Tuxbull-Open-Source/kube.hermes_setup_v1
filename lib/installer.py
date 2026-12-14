@@ -416,7 +416,7 @@ def configure(a):
                 require(all(not any(ch in c.get(key, '') for ch in '@?#') for key in ('issuer', 'public_url')),
                         'Use credential-free issuer/public URLs before acknowledging client registration.')
                 registration = c.get("issuer", "") + "|" + c.get("client_id", "") + "|" + c.get("public_url", "") + "/auth/callback"
-                print("\nOIDC application registration required at your provider:\n"
+                print("\nSSO client settings:\n"
                       "  Issuer: " + c.get('issuer', '') + "\n"
                       "  Client ID: " + c.get('client_id', '') + "\n"
                       "  Redirect URI: " + c.get('public_url', '') + "/auth/callback\n"
@@ -426,7 +426,8 @@ def configure(a):
                       "Acknowledgment is not proof of registration or successful login.")
                 if c.get("oidc_registration") != registration:
                     c.pop("oidc_registration", None)
-                    confirmed = (screen.decision('OIDC client registration', 'Defer registration', 'Already registered') if screen else
+                    confirmed = (screen.decision('Is this client registered at your SSO provider with the settings shown above?',
+                                                 'Not yet — I’ll register it before installing', 'Yes — continue with SSO setup') if screen else
                                  prompt("\nType yes to acknowledge this registration (Enter defers): ").strip() == "yes")
                     if confirmed:
                         c["oidc_registration"] = registration
