@@ -307,7 +307,10 @@ def configure(a):
             choices = [(key, entry['alias'], entry['label']) for key, entry in entries.items()]
             section('Starter')
             pick = screen.choose if screen else choose
-            c['starter_role'] = pick('Starter choice', choices, c['starter_role'])
+            role = pick('Starter choice', choices, c['starter_role'])
+            if role is None:
+                raise Back
+            c['starter_role'] = role
             entry = entries[c['starter_role']]
             name = entry['label']
             print('Selected starter: ' + name)
@@ -335,7 +338,18 @@ def configure(a):
             suffix = f" [{display}]" if display else ''
             if screen and key in FIELDS + EXTRA.get(c.get("mode"), []):
                 label = "* " + label
-            answer = prompt(f"{label}{suffix}: ").strip()
+            toggle = (('disabled', 'Disabled'), ('enabled', 'Enabled'))
+            fixed = {'mode': (('username-password', 'Native username/password'), ('oidc', 'OpenID Connect (SSO)')),
+                     'ansible_bootstrap': toggle, 'ssh_keygen': toggle,
+                     'skills_write_approval': (('yes', 'Yes'), ('no', 'No'))}
+            if screen and key in fixed:
+                options = [(v, v, title) for v, title in fixed[key]]
+                current = display if display in {v for v, _, _ in options} else options[0][0]
+                answer = screen.choose(label.split(':', 1)[0], options, current)
+                if answer is None:
+                    raise Back
+            else:
+                answer = prompt(f"{label}{suffix}: ").strip()
             if not answer and key not in c and proposed:
                 answer = proposed
             if answer and key in ('ansible_bootstrap', 'ssh_keygen'):

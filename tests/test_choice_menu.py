@@ -66,9 +66,12 @@ class ChoiceMenu(unittest.TestCase):
                         steps = [(b'Profile: Stock Hermes', None), (b'Enter selects', b'1\r'), (b'Enter selects', b'2\r'),
                                  (b'Profile: Systems Architect', None), (b'Enter selects', b'2\r'),
                                  (b'kubectl run', b'\x1b'),
-                                 (b'Enter selects', b'5\r'), (b'bootstrap: enabled/disabled [enabled]:', b':back\n'),
-                                 (b'Enter selects', b'5\r'), (b'bootstrap: enabled/disabled [enabled]:', b'disabled\n'),
-                                 (b'Agent: enabled/disabled [enabled]:', b'\n'), (b'default true) [yes]:', b'\n'),
+                                 (b'Enter selects', b'5\r'), (b'Optional Ansible bootstrap', b'\x1b'),
+                                 (b'Enter selects', b'5\r'), (b'Optional Ansible bootstrap', b'1\r'),
+                                 (b'Optional SSH key generation', b'\r'), (b'Require approval for skill_manage', b'\r'),
+                                 (b'Enter selects', b'6\r'), (b'OpenID Connect', b'\x1bOB\r'),
+                                 (b'SSO provider URL', b'https://login.example.org\n'),
+                                 (b'SSO application ID', b'qa-webapp\n'), (b'Enter defers', b'\n'),
                                  (b'Enter selects', b'7\r'), (b'Enter to return to setup:', b'\n'),
                                  (b'Enter selects', b'7\r'), (b'Enter to return to setup:', b'yes\n'),
                                  (b'Saved configuration', None)]
@@ -93,6 +96,8 @@ class ChoiceMenu(unittest.TestCase):
                 os.close(master)
                 os.close(slave)
             saved = json.loads(dst.read_text())
+            self.assertEqual(saved['mode'], 'oidc')
+            self.assertNotIn('oidc_registration', saved)
             self.assertEqual((saved['starter_role'], saved['ansible_bootstrap'], saved['ssh_keygen']),
                              ('universal-system-architect', 'disabled', 'enabled'))
 

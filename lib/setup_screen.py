@@ -85,7 +85,7 @@ class Screen:
             elif ch in (10,13,self.c.KEY_ENTER):
                 return choices[pos][0]
             elif ch in (27,ord('q')):
-                return 'Cancel' if details else current
+                return 'Cancel' if details else None
 
     def input(self, label):
         notes = self.notes.getvalue().strip()
