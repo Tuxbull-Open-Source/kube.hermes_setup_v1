@@ -2,15 +2,17 @@
 
 A lightweight Kubernetes installer for the official Hermes Agent 1.x image and its integrated Webapp, with persistent storage, an Ingress route, and a choice of native username/password login or external OIDC SSO.
 
-> **[v0.3.6 — MS3 PoC acceptance](CHANGELOG.md#v036--ms3-poc-acceptance--2026-12-14).** One home PVC at `/opt/data`
-> contains the ordinary `/opt/data/workspace` directory.
-> Earlier deployments: see [guide](docs/bevore_v0.3.0_deployment.md).
->
-> Maintenance includes verified cold backup/clean restore and reviewed lifecycle
-> operations. The maintenance repairs have passed live online recovery and cross-version
-> upgrade checks; see [QA report](docs/MAINTENANCE_QA.md) for evidence and limits.
-> MS3 is accepted within the tested v0.3.5 PoC scope, not for untested scenarios. See [Changelog](CHANGELOG.md) and
-> [maintenance scope and limits](docs/MAINTENANCE.md). General profiles/seeding remain MS4.
+**Lab use only. Never use this proof-of-concept installer in production.** Upgrading a customized installation requires familiarity with Kubernetes, Hermes and the recovery procedure.
+
+**[v0.4.0-rc.1 — MS4 prerelease](CHANGELOG.md#v040-rc1--ms4-prerelease)** adds first-install starters, a section-based configuration menu and per-backup retention and notes. Try the candidate from a separate checkout:
+
+```sh
+git clone --branch v0.4.0-rc.1 --depth 1 https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1.git
+cd kube.hermes_setup_v1
+./configure.sh
+```
+
+Saving configuration does not deploy. The [MS4 QA report](docs/MS4_QA.md) distinguishes local recovery tests from the persistent install, live upgrade and Velero restore checks still required for stable promotion. For the previous stable release, see [v0.3.6](https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1/releases/tag/v0.3.6).
 
 ## Prerequisites
 
@@ -22,6 +24,12 @@ A lightweight Kubernetes installer for the official Hermes Agent 1.x image and i
 - For SSO: an existing **OIDC provider**, such as Authelia, with the Webapp client and access policy registered. See [Group-restricted login with Authelia (FreeIPA or AD)](docs/authelia_oicd.md).
 
 Missing local tools are reported with installation commands for you to run. The scripts never install local packages automatically. Username/password means the Webapp's native login form, not HTTP Basic Auth. This mode is intended for trusted LAN/VPN environments.
+
+## Starter roles (MS4 test candidate)
+
+With an interactive terminal, `configure.sh` keeps the overview, section editors and review inside one screen. Authentication and on/off choices use the same Up/Down + Enter list as the section menu. Free-text fields keep the cursor on the `>` input row. The overview shows one selectable row per field: choose a section for its walkthrough or select a field to edit it directly. Interactive confirmation uses **Not yet — I’ll register it before installing / Yes — continue with SSO setup** for OIDC and **Return to editing / Save configuration** for local saving. Neither is pre-approved. Each section shows its current values; `*` marks required fields and `<missing>` marks unset values. Context distinguishes where kubectl runs from which Kubernetes context it uses. Invalid or incomplete settings refuse save and return to the menu. Choose a section to edit it, use Esc or `:back` at a field prompt to discard that section, or revisit earlier sections before **Review and save**. The first menu choice on a fresh setup is Starter. After saving, the wizard prints the effective non-secret operator fields read back from disk. Plain terminals retain the sequential walkthrough; unattended configuration uses the same validation without any menu. The [JSON catalog](examples/profiles/bootstrap-profiles.json) supplies the labels, selected skills, workspace files (relative to `examples/workspace/`), and suggested tool defaults. For example, Architect selects `AGENTS.md`; `workspace/ansible/` and `tbo-ansible` are delivered only if the final saved Ansible switch is enabled, even with Stock. Do not list Ansible-owned paths in a profile. Use Up/Down and Enter on a capable terminal, or a number/name at the plain prompt. Choose stock Hermes (the default), Systems Architect, or Systems Administrator. The choice seeds a `SOUL.md`, selected `tbo-` skills and a workspace note for specialized roles before first startup. In a fresh interactive setup, Architect and Administrator preselect Ansible and SSH key generation unless the answer file or environment already specifies a value. Enter accepts each displayed value; type `disabled` to opt out. Stock and noninteractive installs default to disabled. The role itself does not seed memory, install dependencies or authorize remote access. The Ansible option alone owns `tbo-ansible`.
+
+To inspect the candidate wizard on a machine that already has an installation **without changing the existing saved settings**, run `./configure.sh --config /path/to/a/new-config.json` with an unused path; decline the final save if only exploring. Do not run `install.sh` against the existing namespace with that new identity. Running configure with the original saved configuration intentionally preserves its starter selection and does not offer a retrofit. Existing agents, reruns, upgrades and restores do not reconcile starter files; request later alignment in an agent session. See [QA scope and limitations](docs/MS4_QA.md).
 
 ## Scripts
 

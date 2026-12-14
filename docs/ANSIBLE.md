@@ -139,7 +139,7 @@ install; no special flag exists.
 The `tbo-ansible` template now distinguishes unresolved FQCN/collection errors from
 Python import failures, including controller versus managed/delegated execution.
 It teaches approved constrained uv dry-run/install, exact import validation and
-separate Galaxy manifests/approval. See the [seed skill](../examples/bootstrap-shared/skills/tbo-ansible/SKILL.md).
+separate Galaxy manifests/approval. See the [seed skill](../examples/skills/tbo-ansible/SKILL.md).
 Existing installed skills are create-only and are **not silently updated**. A live
 skill refresh requires comparing its complete original hash/content and explicit
 approval; a customized version must be preserved/merged rather than overwritten.

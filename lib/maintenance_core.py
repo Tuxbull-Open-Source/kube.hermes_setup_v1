@@ -113,7 +113,7 @@ def status(app,c):
     try:
         old = snapshot(app,c)['config']
         defaults={'image':app.IMAGE,'skills_write_approval':True,'ansible_bootstrap':'disabled','ssh_keygen':'disabled','trusted_proxies':'127.0.0.1/32'}
-        metadata_only = {'oidc_registration', 'image_amd64_digest', 'image_arm64_digest'}
+        metadata_only = {'starter_role', 'oidc_registration', 'image_amd64_digest', 'image_arm64_digest'}
         changes = [key for key in sorted((set(old)|set(c)) - metadata_only)
                    if old.get(key,defaults.get(key)) != c.get(key,defaults.get(key))]
         for key in changes:
@@ -152,7 +152,7 @@ def candidate(app,c,observed,selected,selection='recorded-plan'):
     desired=app.validate(dict(c,**selected))
     old=observed['config']
     immutable=set(c)|set(old)
-    mutable=reconcile.FIELDS|{'image','image_amd64_digest','image_arm64_digest','ansible_bootstrap','ssh_keygen'}
+    mutable=reconcile.FIELDS|{'starter_role','image','image_amd64_digest','image_arm64_digest','ansible_bootstrap','ssh_keygen'}
     app.require(all(c.get(k)==old.get(k) for k in immutable-mutable),'Unsupported target/storage/class change; no upgrade plan created.')
     app.require(c['mode']==old['mode'] and c.get('username')==old.get('username'), 'Apply login-mode/username transitions with install.sh before planning an image upgrade; credentials are never included in plans.')
     running=old.get('image',app.IMAGE)
@@ -178,13 +178,14 @@ def describe(payload):
 
 
 def plan(app,c,args):
+    print(reconcile.ALIGNMENT_NOTICE)
     observed=snapshot(app,c)
     selected=resolve(app,args.version,args.latest_stable)
     selection='latest-stable' if args.latest_stable else 'explicit-version' if args.version else 'tested-baseline'
     desired=candidate(app,c,observed,selected,selection)
     changes=[k for k in sorted(set(desired)|set(observed['config'])) if desired.get(k)!=observed['config'].get(k)]
     # Adding platform metadata alone does not require application restart.
-    effective=[k for k in changes if k not in ('image_amd64_digest','image_arm64_digest','oidc_registration')]
+    effective=[k for k in changes if k not in ('starter_role','image_amd64_digest','image_arm64_digest','oidc_registration')]
     defaults={'image':app.IMAGE,'skills_write_approval':True,'ansible_bootstrap':'disabled','ssh_keygen':'disabled','trusted_proxies':'127.0.0.1/32'}
     effective=[k for k in effective if desired.get(k,defaults.get(k)) != observed['config'].get(k,defaults.get(k))]
     # Reviewed predecessor bootstrap sources/launchers may differ even when
@@ -228,6 +229,7 @@ def wait_https(app, c):
 
 
 def upgrade(app,c,args):
+    print(reconcile.ALIGNMENT_NOTICE)
     payload=read_plan(app,args.plan)
     app.require(payload.get('schema')==1 and payload.get('config')==c,'Plan configuration/installation identity is stale; recreate it.')
     config_path=Path(args.config)

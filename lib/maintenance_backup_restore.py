@@ -635,6 +635,10 @@ def verify_config_objects(app, saved, objects):
     else:
         release = strict_json(data['release.json'])
         expected = app.revision_objects(saved, release['password_secret'], legacy_skills_policy=legacy)
+    if any(v['name'] == 'ansible-bootstrap' for v in volumes):
+        # Resolve only known, full-digest-pinned predecessors from this archive (never the cluster).
+        expected = app.reviewed_feature_baseline(saved, expected, deployment['spec']['template']['spec'],
+            read_policy=lambda name: objects[('configmaps', name)]['data'])
     for obj in expected:
         if obj['kind'] == 'Namespace':
             continue

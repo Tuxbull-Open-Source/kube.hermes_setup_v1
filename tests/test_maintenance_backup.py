@@ -202,6 +202,38 @@ class ListDeleteTests(unittest.TestCase):
         self.assertIn('unknown', text)
         self.assertIn('UTC', text)
 
+    def test_batch_preflight_force_and_partial_completion(self):
+        import contextlib
+        import io
+        from types import SimpleNamespace
+        from unittest.mock import patch
+
+        import maintenance_backup as b
+        c = {'context':'ctx', 'namespace':'test'}
+        client = SimpleNamespace(app=SimpleNamespace(InputError=ValueError), get=lambda *a, **k: {'items':[]})
+        def candidate(v, cfg, name):
+            if name == 'foreign':
+                raise ValueError('foreign owner')
+            return {'metadata':{'uid':name, 'name':name}, 'status':{'phase':'Completed'}}
+        with (patch.object(b, 'deletion_candidate', side_effect=candidate), patch.object(b,'confirm') as prompt,
+              patch.object(b,'submit_deletion') as submit, contextlib.redirect_stdout(io.StringIO())):
+            for names in (['first','foreign'], ['first','first']):
+                with self.assertRaises(ValueError):
+                    b.delete_many(client,c,names,force=True)
+                submit.assert_not_called()
+            self.assertEqual(b.delete_many(client,c,['first','second'],force=True), 0)
+            prompt.assert_not_called()
+            self.assertEqual([x.args[2] for x in submit.call_args_list], ['first','second'])
+            submit.reset_mock()
+            submit.side_effect = [0,ValueError('UID changed')]
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err), self.assertRaisesRegex(ValueError, 'UID changed'):
+                b.delete_many(client,c,['first','second','third'])
+            self.assertEqual(prompt.call_args.args[-1], 'first second third')
+            self.assertEqual(submit.call_count, 2)
+            self.assertIn('Verified deleted: first',err.getvalue())
+            self.assertIn('Not attempted: third',err.getvalue())
+
     def test_delete_submits_velero_request_and_checks_absence(self):
         from unittest.mock import patch
 

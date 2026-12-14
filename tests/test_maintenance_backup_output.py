@@ -37,7 +37,7 @@ class ListTableTests(unittest.TestCase):
         self.assertNotIn('|', header)
         self.assertEqual(set(separator), {'-', ' '})
         columns = ['NAME', 'CREATED', 'MODE', 'CONSISTENCY', 'STATUS', 'VOLUMES',
-                   'PROCESSED SIZE', 'EXPIRES', 'WARN', 'ERROR']
+                   'PROCESSED SIZE', 'EXPIRES', 'NOTE', 'WARN', 'ERROR']
         starts = [header.index(column) for column in columns]
         widths = [len(part) for part in separator.split('  ')]
         self.assertEqual(len(widths), len(columns))
@@ -45,8 +45,9 @@ class ListTableTests(unittest.TestCase):
         self.assertEqual([row[0] for row in cells], [names[1], names[2], names[0]])
         self.assertEqual([row[3] for row in cells], ['dirty/unverified', 'dirty/unverified', 'offline / writers stopped'])
         self.assertEqual([row[-2:] for row in cells], [['0', '123456'], ['12', '1'], ['12345', '0']])
+        self.assertTrue(all(row[8] == '' for row in cells))
         for row in rows:
-            for index in (5, 6, 8, 9):
+            for index in (5, 6, 9, 10):
                 self.assertNotEqual(row[starts[index]+widths[index]-1], ' ')
         self.assertEqual(widths[0], len(names[0]))
 

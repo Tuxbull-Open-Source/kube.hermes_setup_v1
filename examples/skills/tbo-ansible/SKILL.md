@@ -43,6 +43,12 @@ this installer-provided environment. Not permission to manage remote systems.
    and verify target interpreter/temp paths rather than applying container paths
    remotely. Do not assume root, sudo, credentials or SSH access.
 
+## Placement and closeout
+
+- Reuse the established Ansible home. Put shared playbooks, roles, collections and inventory in their matching directories. Keep general Git checkouts outside Ansible home. Name role directories to match actual consumer calls; report a Galaxy-name conflict rather than renaming the role underneath its consumers.
+- Use `projects/<name>/` only for independent configuration or an incompatible test harness. Record its purpose, entry point, why the shared setup is unsuitable and when it can be removed. Do not copy inventory or credentials just to make a test self-contained; use synthetic hosts for local syntax and dispatch tests.
+- Before closing work, account for changed paths, dependencies and test evidence. Preserve reusable inventory, operator edits and dirty worktrees. Remove only disposable files created by the task. An open review is a reason to retain its checkout; archive or move shared work only with specific approval and never overwrite an archive.
+
 ## Missing modules and dependencies
 
 Use this decision tree **before proposing any installation**. A missing Ansible

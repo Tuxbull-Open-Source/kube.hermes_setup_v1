@@ -1,0 +1,6 @@
+---
+- name: Write the selected marker into the disposable fixture
+  ansible.builtin.copy:
+    dest: "{{ example_output | mandatory }}"
+    content: "{{ example_marker }}\n"
+    mode: '0600'

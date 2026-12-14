@@ -69,6 +69,10 @@ def validate(c, *, configured=True):
         "Choose username-password (native Webapp form) or oidc; never HTTP Basic Auth.",
     )
     keys = set(FIELDS + EXTRA[mode])
+    if 'starter_role' in c:
+        from starter import ROLE_ID
+        keys.add('starter_role')
+        require(isinstance(c['starter_role'], str) and re.fullmatch(ROLE_ID, c['starter_role']), 'Invalid starter role ID.')
     if 'skills_write_approval' in c:
         keys.add('skills_write_approval')
     if 'oidc_registration' in c:
@@ -181,7 +185,7 @@ def validate(c, *, configured=True):
 
 # Only these non-secret operator fields are accepted from preseed/ENV.
 OPERATOR_FIELDS = tuple(FIELDS + ["trusted_proxies",
-    "ansible_bootstrap", "ssh_keygen", "skills_write_approval", "username", "issuer", "client_id", "oidc_registration", "ssh_target", "ssh_identity"])
+    "ansible_bootstrap", "ssh_keygen", "skills_write_approval", "starter_role", "username", "issuer", "client_id", "oidc_registration", "ssh_target", "ssh_identity"])
 CONFIG_ENV = {key: "HERMES_SETUP_" + key.upper() for key in OPERATOR_FIELDS}
 
 
@@ -200,7 +204,10 @@ def configure(a):
         old = validate(load(path))
     c = dict(old) if old else {"storage_size": "10Gi",
                                "ansible_bootstrap": "disabled", "ssh_keygen": "disabled"}
+    explicit_tools = set()
     c.setdefault('skills_write_approval', True)
+    if not old:
+        c['starter_role'] = 'none'
     if a.source:
         source = load(a.source)
         require(isinstance(source, dict) and all(type(v) is bool if k == 'skills_write_approval' else isinstance(v, str)
@@ -217,6 +224,7 @@ def configure(a):
             print("Legacy installation_id ignored as input; identity is managed internally.")
         require(all(v.strip() for v in source.values() if isinstance(v, str)),
                 "Blank input values are invalid; omit fields to retain saved settings.")
+        explicit_tools.update(source.keys() & {"ansible_bootstrap", "ssh_keygen"})
         c.update(source)
     # Never inspect arbitrary environment values, and never apply ENV in install/doctor.
     for key, name in CONFIG_ENV.items():
@@ -224,6 +232,8 @@ def configure(a):
         if value:
             require(value.strip() and all(ch.isprintable() for ch in value),
                     "Invalid configuration ENV value; use nonblank printable text.")
+            if key in ('ansible_bootstrap', 'ssh_keygen'):
+                explicit_tools.add(key)
             if key == 'skills_write_approval':
                 require(value in ('true', 'false'), name + ' must be exactly true or false.')
                 c[key] = value == 'true'
@@ -231,16 +241,90 @@ def configure(a):
                 c[key] = value
     require(all(all(ch.isprintable() for ch in value) for value in c.values() if isinstance(value, str)),
             "Configuration values must be printable text.")
+    identity = old['installation_id'] if old else uuid.uuid4().hex
+
+    def prepare(c):
+        required = FIELDS + EXTRA.get(c.get("mode"), [])
+        missing = [key for key in required if not c.get(key)]
+        require(not missing, "Missing required configuration: " + ", ".join(missing) +
+                ". Run configure.sh interactively or supply --from FILE / HERMES_SETUP_<FIELD>.")
+        # Changing auth mode discards only inactive authentication fields, not unrelated settings.
+        for key in {"username", "issuer", "client_id"} - set(EXTRA.get(c.get("mode"), [])):
+            c.pop(key, None)
+        if c["mode"] != "oidc":
+            c.pop("oidc_registration", None)
+        c["installation_id"] = identity
+        validate(c)
+        if old:
+            require(all(c.get(key) == old.get(key) for key in
+                        ("context", "namespace", "ssh_target", "ssh_identity")),
+                    "Cannot change an existing instance target (context/namespace/SSH). "
+                    "Use a separate --config in a private directory for a new instance and unused namespace; "
+                    "this is not adoption or migration.")
+        if old:
+            require(c.get('starter_role', 'none') == old.get('starter_role', 'none'),
+                    'Starter selection is for first configuration only; align an existing profile in an agent session.')
+            if 'starter_role' not in old:
+                c.pop('starter_role', None)  # Legacy absence is stock; do not rewrite it.
+        if not old:
+            from starter_install import preflight
+            preflight(sys.modules[__name__], c)
+        return c
+
+    def summary(c, title):
+        print('\n' + title + '\n' + '-' * len(title))
+        print('Desired configuration (non-secret operator fields):')
+        print(json.dumps({key: c[key] for key in OPERATOR_FIELDS if key in c}, indent=2))
+
     if not a.non_interactive:
+        from choice_menu import choose
         from walkthrough import CONTEXT, suggestion, transport
-        print("Review desired settings. Enter retains the suggestion. No passwords here.")
-        print("Read-only bounded discovery supplies suggestions; TLS/DNS/classes remain operator-managed.")
+        menu = sys.stdin.isatty() and sys.stdout.isatty() and os.environ.get('TERM', 'dumb') not in ('', 'dumb')
+        print('Review desired settings. Enter retains the suggestion. No passwords here.')
+        print('Read-only bounded discovery supplies suggestions; TLS/DNS/classes remain operator-managed.')
+
+        class Back(Exception):
+            pass
+
+        screen = None
+        labels = {'none': 'Stock Hermes'}
+
+        def read_answer(label):
+            return screen.input(label) if screen else input(label)
+
+        def prompt(label):
+            value = read_answer(label)
+            if menu and value.strip() == ':back':
+                raise Back
+            return value
 
         def section(title):
-            print("\n" + title + "\n" + "-" * len(title))
+            print('\n' + title + '\n' + '-' * len(title))
 
-        section('Context')
-        transport(c)
+        def select_starter():
+            from starter import catalog
+            entries = catalog(Path(__file__).resolve().parents[1])
+            choices = [(key, entry['alias'], entry['label']) for key, entry in entries.items()]
+            section('Starter')
+            pick = screen.choose if screen else choose
+            role = pick('Starter choice', choices, c['starter_role'])
+            if role is None:
+                raise Back
+            c['starter_role'] = role
+            entry = entries[c['starter_role']]
+            name = entry['label']
+            print('Selected starter: ' + name)
+            for tool in {'ansible_bootstrap', 'ssh_keygen'} - explicit_tools:
+                c[tool] = 'disabled'
+            if entry['suggested_defaults']:
+                hints = []
+                for tool, value in entry['suggested_defaults'].items():
+                    if tool not in explicit_tools:
+                        c[tool] = value
+                    hints.append(f'{tool}={value}')
+                print(f'Suggested tools for {name}: ' + ', '.join(hints) +
+                      '. Explicit settings win; Enter accepts each displayed value.')
+
 
         def ask(key, label, hint=None):
             print()
@@ -252,9 +336,24 @@ def configure(a):
             if key in ("public_url", "issuer") and any(ch in default for ch in "@?#"):
                 display = "<invalid URL hidden; replace with a non-secret HTTPS URL>"
             suffix = f" [{display}]" if display else ''
-            answer = input(f"{label}{suffix}: ").strip()
+            if screen and key in FIELDS + EXTRA.get(c.get("mode"), []):
+                label = "* " + label
+            toggle = (('disabled', 'Disabled'), ('enabled', 'Enabled'))
+            fixed = {'mode': (('username-password', 'Native username/password'), ('oidc', 'OpenID Connect (SSO)')),
+                     'ansible_bootstrap': toggle, 'ssh_keygen': toggle,
+                     'skills_write_approval': (('yes', 'Yes'), ('no', 'No'))}
+            if screen and key in fixed:
+                options = [(v, v, title) for v, title in fixed[key]]
+                current = display if display in {v for v, _, _ in options} else options[0][0]
+                answer = screen.choose(label.split(':', 1)[0], options, current)
+                if answer is None:
+                    raise Back
+            else:
+                answer = prompt(f"{label}{suffix}: ").strip()
             if not answer and key not in c and proposed:
                 answer = proposed
+            if answer and key in ('ansible_bootstrap', 'ssh_keygen'):
+                explicit_tools.add(key)
             if answer:
                 if key == 'skills_write_approval':
                     require(answer in ('yes', 'no'), 'Skill write approval: answer yes or no.')
@@ -262,7 +361,7 @@ def configure(a):
                 else:
                     c[key] = answer
 
-        for key, label in (
+        fields = (
             ("context", "Kubernetes context (required)"),
             ("namespace", "Dedicated namespace (required)"),
             ("storage_class", "Storage class for persistent data"),
@@ -273,74 +372,137 @@ def configure(a):
             ("ansible_bootstrap", "Optional Ansible bootstrap: enabled/disabled"),
             ("ssh_keygen", "Optional SSH key generation inside Hermes Agent: enabled/disabled"),
             ("skills_write_approval", "Require approval for skill_manage writes: yes/no (default true)"),
-        ):
-            if key in ('namespace', 'public_url', 'ansible_bootstrap'):
-                section({'namespace': 'Kubernetes', 'public_url': 'Application',
-                         'ansible_bootstrap': 'Options'}[key])
-            ask(key, label)
-            if key == 'context':
-                require(re.fullmatch(CONTEXT, c.get('context', ''), re.ASCII),
-                        'Invalid explicit kubectl context; no cluster discovery performed.')
-        section('Authentication / SSO')
-        ask("mode", "Authentication: username-password or oidc (required)")
-        require(c.get("mode") in EXTRA, "Choose username-password or oidc.")
-        if c['mode'] == 'oidc':
-            ask('issuer', 'SSO provider URL (required, e.g. https://sso.example.com)',
-                "Use the identity provider's issuer URL, not the Hermes Webapp URL. Provider paths are allowed.\n"
-                "Hint: Check your provider's OpenID Connect discovery document (.well-known/openid-configuration) and use its issuer value.\n"
-                "Docs: OPERATIONS.md#authentication-and-exposure")
-            ask('client_id', 'SSO application ID (required, e.g. hermes-test)',
-                "Use the client ID of the Hermes application registered with the SSO provider, not a username or password.\n"
-                "Hint: Use the same client ID in your SSO provider's application registration.")
-        else:
-            ask('username', 'username (required)')
-        if c["mode"] == "oidc":
-            require(all(not any(ch in c.get(key, '') for ch in '@?#') for key in ('issuer', 'public_url')),
-                    'Use credential-free issuer/public URLs before acknowledging client registration.')
-            registration = c.get("issuer", "") + "|" + c.get("client_id", "") + "|" + c.get("public_url", "") + "/auth/callback"
-            print("\nOIDC application registration required at your provider:\n"
-                  "  Issuer: " + c.get('issuer', '') + "\n"
-                  "  Client ID: " + c.get('client_id', '') + "\n"
-                  "  Redirect URI: " + c.get('public_url', '') + "/auth/callback\n"
-                  "  Client type: Public (no client secret)\n"
-                  "  PKCE: S256\n"
-                  "This installer does not register or modify the provider's application.\n"
-                  "Acknowledgment is not proof of registration or successful login.")
-            if c.get("oidc_registration") != registration:
-                c.pop("oidc_registration", None)
-                if input("\nType yes to acknowledge this registration (Enter defers): ").strip() == "yes":
-                    c["oidc_registration"] = registration
+        )
+        def edit_section(title, field=None):
+            section(title)
+            if title == 'Starter':
+                select_starter()
+                return
+            if title == 'Authentication / SSO':
+                authentication(field)
+                return
+            if title == 'Context' and field in (None, 'ssh_target', 'ssh_identity'):
+                transport(c, prompt)
+            field_groups = {'Context': ('context',), 'Kubernetes': ('namespace', 'storage_class', 'ingress_class'),
+                            'Application': ('public_url', 'storage_size', 'trusted_proxies'),
+                            'Options': ('ansible_bootstrap', 'ssh_keygen', 'skills_write_approval')}
+            for key, label in fields:
+                if key not in field_groups[title] or field not in (None, key):
+                    continue
+                ask(key, label)
+                if key == 'context':
+                    require(re.fullmatch(CONTEXT, c.get('context', ''), re.ASCII),
+                            'Invalid explicit kubectl context; no cluster discovery performed.')
+
+        def authentication(field=None):
+            def auth_field(key, label, hint=None):
+                if field in (None, key):
+                    ask(key, label, hint)
+            auth_field("mode", "Authentication: username-password or oidc (required)")
+            require(c.get("mode") in EXTRA, "Choose username-password or oidc.")
+            if c['mode'] == 'oidc':
+                auth_field('issuer', 'SSO provider URL (required, e.g. https://sso.example.com)',
+                    "Use the identity provider's issuer URL, not the Hermes Webapp URL. Provider paths are allowed.\n"
+                    "Hint: Check your provider's OpenID Connect discovery document (.well-known/openid-configuration) and use its issuer value.\n"
+                    "Docs: OPERATIONS.md#authentication-and-exposure")
+                auth_field('client_id', 'SSO application ID (required, e.g. hermes-test)',
+                    "Use the client ID of the Hermes application registered with the SSO provider, not a username or password.\n"
+                    "Hint: Use the same client ID in your SSO provider's application registration.")
             else:
-                print('Matching registration acknowledgment retained.')
-    required = FIELDS + EXTRA.get(c.get("mode"), [])
-    missing = [key for key in required if not c.get(key)]
-    require(not missing, "Missing required configuration: " + ", ".join(missing) +
-            ". Run configure.sh interactively or supply --from FILE / HERMES_SETUP_<FIELD>.")
-    # Changing auth mode discards only inactive authentication fields, not unrelated settings.
-    for key in {"username", "issuer", "client_id"} - set(EXTRA.get(c.get("mode"), [])):
-        c.pop(key, None)
-    if c["mode"] != "oidc":
-        c.pop("oidc_registration", None)
-    c["installation_id"] = old["installation_id"] if old else uuid.uuid4().hex
-    validate(c)
-    if old:
-        require(all(c.get(key) == old.get(key) for key in
-                    ("context", "namespace", "ssh_target", "ssh_identity")),
-                "Cannot change an existing instance target (context/namespace/SSH). "
-                "Use a separate --config in a private directory for a new instance and unused namespace; "
-                "this is not adoption or migration.")
-    print("\nSummary\n-------")
-    print("Desired configuration (non-secret operator fields):")
-    print(json.dumps({key: c[key] for key in OPERATOR_FIELDS if key in c}, indent=2))
-    print("Saving does not deploy. Unsupported/destructive changes remain rejected; "
-          "install.sh reviews supported authentication/exposure and optional-feature changes.")
-    if not a.non_interactive:
-        require(input("\nSave desired configuration? Type yes: ").strip() == "yes",
-                "Save cancelled; configuration unchanged.")
+                auth_field('username', 'username (required)')
+            if c["mode"] == "oidc" and field in (None, 'oidc_registration'):
+                require(all(c.get(key) for key in ('issuer', 'client_id', 'public_url')),
+                        'Set the issuer, client ID and Webapp URL before acknowledging registration.')
+                require(all(not any(ch in c.get(key, '') for ch in '@?#') for key in ('issuer', 'public_url')),
+                        'Use credential-free issuer/public URLs before acknowledging client registration.')
+                registration = c.get("issuer", "") + "|" + c.get("client_id", "") + "|" + c.get("public_url", "") + "/auth/callback"
+                print("\nSSO client settings:\n"
+                      "  Issuer: " + c.get('issuer', '') + "\n"
+                      "  Client ID: " + c.get('client_id', '') + "\n"
+                      "  Redirect URI: " + c.get('public_url', '') + "/auth/callback\n"
+                      "  Client type: Public (no client secret)\n"
+                      "  PKCE: S256\n"
+                      "This installer does not register or modify the provider's application.\n"
+                      "Acknowledgment is not proof of registration or successful login.")
+                if c.get("oidc_registration") != registration:
+                    c.pop("oidc_registration", None)
+                    confirmed = (screen.decision('Is this client registered at your SSO provider with the settings shown above?',
+                                                 'Not yet — I’ll register it before installing', 'Yes — continue with SSO setup') if screen else
+                                 prompt("\nType yes to acknowledge this registration (Enter defers): ").strip() == "yes")
+                    if confirmed:
+                        c["oidc_registration"] = registration
+                else:
+                    print('Matching registration acknowledgment retained.')
+
+        sections = ([] if old else ['Starter']) + ['Context', 'Kubernetes', 'Application', 'Options', 'Authentication / SSO']
+        if menu:
+            from setup_screen import overview, session
+            if not old:
+                from starter import catalog
+                labels.update({k:v['label'] for k,v in catalog(Path(__file__).resolve().parents[1]).items()})
+            with session() as screen:
+                actions = sections + ['Review and save', 'Cancel']
+                current = actions[0]
+                while True:
+                    options = [(x, x.lower(), x) for x in actions]
+                    if screen:
+                        screen.clear_notes()
+                        selected = screen.choose('Setup menu', options, current, overview(c, labels, FIELDS + EXTRA.get(c.get('mode'), [])))
+                        screen.section = selected[0] if isinstance(selected, tuple) else selected
+                    else:
+                        selected = choose('Setup menu', options, current)
+                    require(selected != 'Cancel', 'Save cancelled; configuration unchanged.')
+                    if selected == 'Review and save':
+                        try:
+                            ready = prepare(dict(c))
+                        except ValueError as exc:
+                            print('Cannot save:', exc)
+                            read_answer('Enter to return to setup: ')
+                            continue
+                        summary(ready, 'Summary')
+                        accepted = (screen.decision('Review configuration', 'Return to editing', 'Save configuration') if screen else
+                                    read_answer('Type yes to save, or Enter to return to setup: ').strip() == 'yes')
+                        if accepted:
+                            c = ready
+                            break
+                        continue
+                    snapshot, prior_tools = dict(c), set(explicit_tools)
+                    print('Enter keeps the displayed value. Type :back to discard this section and return.')
+                    try:
+                        if isinstance(selected, tuple):
+                            edit_section(*selected)
+                        else:
+                            edit_section(selected)
+                        # Field-level edits invalidate acknowledgment for the old registration.
+                        if 'oidc_registration' in c and c['oidc_registration'] != (
+                                c.get('issuer', '')+'|'+c.get('client_id', '')+'|'+c.get('public_url', '')+'/auth/callback'):
+                            c.pop('oidc_registration')
+                    except (Back, ValueError) as exc:
+                        c.clear()
+                        c.update(snapshot)
+                        explicit_tools.clear()
+                        explicit_tools.update(prior_tools)
+                        if isinstance(exc, ValueError):
+                            print('Section not applied:', exc)
+                            read_answer('Enter to return to setup: ')
+                        current = selected
+                        continue
+                    current = selected[0] if isinstance(selected, tuple) else actions[actions.index(selected) + 1]
+        else:
+            for title in sections:
+                edit_section(title)
+            c = prepare(c)
+            summary(c, 'Summary')
+            print('Saving does not deploy. Run install.sh separately.')
+            require(input('\nSave desired configuration? Type yes: ').strip() == 'yes',
+                    'Save cancelled; configuration unchanged.')
+    else:
+        c = prepare(c)
     require(path.read_bytes() == before if before is not None else not path.exists(),
             "Configuration changed during review; rerun configure.sh.")
     if old == c:
-        print("Configuration unchanged. No cluster changes made.")
+        summary(c, 'Saved configuration')
+        print('Configuration unchanged. No cluster changes made.')
         return
     if not path.parent.exists():
         path.parent.mkdir(mode=0o700, parents=True)
@@ -361,6 +523,9 @@ def configure(a):
         finally:
             if os.path.exists(f.name):
                 os.unlink(f.name)
+    saved = load(path)
+    require(saved == c, 'Saved configuration readback mismatch.')
+    summary(saved, 'Saved configuration')
     print("Configuration saved. No cluster changes made. Run install.sh separately.", flush=True)
 
 
@@ -615,7 +780,7 @@ def render(c, *, legacy_skills_policy=False):
     addon = []
     if c.get("ansible_bootstrap") == "enabled":
         root = Path(__file__).resolve().parents[1]
-        seed = root / 'examples/bootstrap-shared'
+        seed = root / 'examples'
         templates = {str(p.relative_to(seed)): p.read_text()
                      for p in sorted((seed / 'workspace/ansible').rglob('*')) if p.is_file()}
         for relative in ('skills/tbo-ansible/SKILL.md', 'home/.profile', 'home/.bash_profile', 'home/.bashrc'):
@@ -676,7 +841,7 @@ def render(c, *, legacy_skills_policy=False):
         },
     )
     namespace = resource(c, "Namespace", c["namespace"])
-    fingerprint_config = dict(c)
+    fingerprint_config = {k: v for k, v in c.items() if k != 'starter_role'}
     if not legacy_skills_policy:
         fingerprint_config.setdefault('skills_write_approval', True)
     namespace["metadata"]["annotations"] = {
@@ -717,6 +882,7 @@ def render(c, *, legacy_skills_policy=False):
 
 def revision_objects(c, password_secret='gateway-basic', *, legacy_skills_policy=False):
     """Immutable auth revision; records only validated, non-secret desired state."""
+    c = {k: v for k, v in c.items() if k != 'starter_role'}
     objects = render(c, legacy_skills_policy=legacy_skills_policy)
     policy = next(o for o in objects if o['kind'] == 'ConfigMap')
     settings = json.loads(policy['data']['config.yaml'])
@@ -1061,9 +1227,11 @@ def verify_release(c, objects):
                         c['installation_id'] + '|true|Opaque', 'Authentication Secret metadata mismatch; no values read.')
 
 
-def reviewed_feature_baseline(c, previous, actual):
+def reviewed_feature_baseline(c, previous, actual, *, read_policy=None):
     """Only exact reviewed predecessor policies/launcher, followed by full release verification."""
     digests = {
+        # v0.3.6: only the option-owned Ansible skill text changed in MS4.
+        'ansible-bootstrap': ('912e96263d2f76b874315f9a89ec7cfa79bec0ca880d68e2d311cfbd4ae82703',),
         'ssh-bootstrap': (
             'a59c2d0b33dbf9f30b909c08adf7fe9339b393db8d689ff82243e84acbaff8f9',
             '6e46f3bdf5e83b93843f234a1bb093fe70da055f0d84b530e954dbea67f9a71c',
@@ -1071,13 +1239,16 @@ def reviewed_feature_baseline(c, previous, actual):
     }
     pod = next(o for o in previous if o['kind'] == 'Deployment')['spec']['template']['spec']
     for feature, reviewed in digests.items():
+        if read_policy is not None and feature != 'ansible-bootstrap':
+            continue  # Archive compatibility extends only to the MS4 Ansible text revision.
         prefix = 'gateway-' + feature.split('-')[0] + '-'
         mounted = [v['configMap']['name'] for v in actual['volumes']
                    if v['name'] == feature and 'configMap' in v]
         digest = next((d for d in reviewed if mounted == [prefix + d[:16]]), None)
         if digest is None:
             continue  # Full verify_release rejects any unknown policy/specification.
-        data = json.loads(lookup(c, 'configmap', mounted[0], ['data']))
+        data = (read_policy(mounted[0]) if read_policy is not None else
+                json.loads(lookup(c, 'configmap', mounted[0], ['data'])))
         require(hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest() == digest,
                 'Unrecognized previous feature policy; refusing migration.')
         if feature == 'ssh-bootstrap':
@@ -1094,6 +1265,8 @@ def reviewed_feature_baseline(c, previous, actual):
         for volume in pod['volumes']:
             if volume['name'] == feature:
                 volume['configMap']['name'] = mounted[0]
+    if read_policy is not None:
+        return previous  # archives must still match today's full launch commands
     legacy_command = (['/bin/sh', '-c',
         'export PATH="/opt/data/ansible/bin:$PATH"; exec /opt/hermes/docker/entrypoint-dispatch.sh "$@"', '--']
         if c.get('ansible_bootstrap') == 'enabled' else None)
@@ -1247,6 +1420,8 @@ def install(c, a, objects):
         or present.get("PersistentVolumeClaim/home"),
         "Home claim missing for an existing Deployment; restore operator-managed backup, never initialize replacement data.",
     )
+    import starter_install
+    transaction = starter_install.plan(sys.modules[__name__], c, objects, exists, present.get('Deployment/gateway'))
     if exists and present.get('Deployment/gateway'):
         # Preserve partial route/service recovery only after verifying the complete
         # remaining release. Never combine that recovery with feature changes.
@@ -1279,6 +1454,12 @@ def install(c, a, objects):
     print(flush=True)
     for obj in ([] if exists else objects[:1]) + missing:
         kind, name = obj["kind"], obj["metadata"]["name"]
+        if transaction and kind == 'PersistentVolumeClaim' and name == 'home':
+            value = transaction[0]
+            uid = starter_install.namespace_uid(sys.modules[__name__], c, value)
+            obj['metadata'].setdefault('annotations', {})[starter_install.ANNOTATION] = value + ':' + uid
+        if transaction and kind == 'Deployment':
+            starter_install.finish(sys.modules[__name__], c, transaction)
         print(f"Create: {kind}/{name}", flush=True)
         kube(c, "create", "-f", "-", "-o", "name", data=json.dumps(obj))
     print("\nReadiness: waiting up to 300 seconds for gateway.", flush=True)
@@ -1415,6 +1596,9 @@ def main():
         sys.exit(run(sys.modules[__name__], c))
     elif a.render:
         require(not a.password_stdin, "Offline render never needs a password.")
+        if c.get('starter_role', 'none') != 'none':
+            print('Steady-state manifests only. install.sh separately validates and copies the selected starter '
+                  'before first gateway startup; never apply this List to initialize a starter.', file=sys.stderr)
         if 'image' not in c:
             print('Offline image is the legacy v1.0.2 reference only: a fresh install resolves latest stable 1.x; '
                   'an existing legacy deployment retains this pin.', file=sys.stderr)

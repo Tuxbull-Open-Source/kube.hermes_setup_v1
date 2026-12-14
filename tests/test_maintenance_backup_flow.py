@@ -115,6 +115,64 @@ class FlowTests(unittest.TestCase):
         mocked.start()
         self.addCleanup(mocked.stop)
 
+    def test_note_in_backup_overview(self):
+        import maintenance
+        parser, _ = maintenance.parser()
+        for mode, note in [('online','skill testing'), ('offline','pre-upgrade')]:
+            args = parser.parse_args(['backup','create','--'+mode,'--confirm-namespace','test','--note',note])
+            api = API()
+            with patch.object(b,'discover',return_value=(b.Client(api,api.c,'velero'),'rustfs')), redirect_stdout(io.StringIO()):
+                b.run(api,api.c,args)
+            self.assertEqual(api.backup['metadata']['annotations'][b.PREFIX+'note'],note)
+            from unittest.mock import Mock
+            reader = Mock()
+            reader.get.side_effect = [{'items':[api.backup]}, {'items':[]}]
+            output = io.StringIO()
+            with redirect_stdout(output):
+                b.list_backups(reader,api.c)
+            self.assertIn('NOTE',output.getvalue())
+            self.assertIn(note,output.getvalue())
+        for invalid in (' ', 'x'*81, 'two\nlines', '\x1b[31m'):
+            with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                parser.parse_args(['backup','create','--online','--note',invalid])
+
+    def test_optional_note_prompt(self):
+        for tty, supplied, typed, expected in ((True,None,'skill testing','skill testing'),
+                                               (True,None,'',None), (True,'pre-upgrade',None,'pre-upgrade'),
+                                               (False,None,None,None)):
+            api = API()
+            with (patch.object(sys.stdin,'isatty',return_value=tty), redirect_stdout(io.StringIO()),
+                  patch('builtins.input', side_effect=[] if typed is None else [typed]) as ask):
+                b.create_backup(b.Client(api,api.c,'velero'),api.c,'rustfs',False,confirm_namespace='test',note=supplied)
+            self.assertEqual(api.backup['metadata']['annotations'].get(b.PREFIX+'note'),expected)
+            self.assertEqual(ask.call_count,int(typed is not None))
+
+    def test_create_ttl_through_cli(self):
+        import maintenance
+        parser, _ = maintenance.parser()
+        for mode in ('online', 'offline'):
+            for opts, expected in (([], '720h0m0s'), (['--ttl', '365d'], '8760h0m0s')):
+                args = parser.parse_args(['backup','create','--'+mode,'--confirm-namespace','test',*opts])
+                api = API()
+                output = io.StringIO()
+                with patch.object(b,'discover',return_value=(b.Client(api,api.c,'velero'),'rustfs')), redirect_stdout(output):
+                    self.assertEqual(b.run(api,api.c,args), 0)
+                self.assertEqual(api.backup['spec']['ttl'], expected)
+                self.assertIn('Retention: '+expected, output.getvalue().split('WARNING:')[0])
+        for bad in ('0d','-1h','1.5d','1year','999999999d','1d2h'):
+            with self.subTest(bad=bad), redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                parser.parse_args(['backup','create','--online','--ttl',bad])
+
+    def test_explicit_namespace_confirmation(self):
+        api = API()
+        client = b.Client(api, api.c, 'velero')
+        with patch.object(b, 'confirm', side_effect=AssertionError('unexpected prompt')), redirect_stdout(io.StringIO()):
+            with self.assertRaisesRegex(ValueError, 'does not match'):
+                b.create_backup(client, api.c, 'rustfs', False, confirm_namespace='wrong')
+            self.assertFalse(api.writes)
+            self.assertEqual(b.create_backup(client, api.c, 'rustfs', False, confirm_namespace='test'), 0)
+        self.assertIsNotNone(api.backup)
+
     def test_actual_online_and_offline_flows(self):
         for offline in (True, False):
             with self.subTest(offline=offline):

@@ -35,7 +35,7 @@ class Seed(unittest.TestCase):
     def test_enabled_seed_valid_paths_and_skill(self):
         templates = self.templates()
         self.assertIn('workspace/ansible/README.md', templates)
-        agents = Path(app.__file__).resolve().parents[1] / 'examples/bootstrap-shared/workspace/ansible/AGENTS.md'
+        agents = Path(app.__file__).resolve().parents[1] / 'examples/workspace/ansible/AGENTS.md'
         self.assertEqual(templates['workspace/ansible/AGENTS.md'], agents.read_text())
         skill = templates['skills/tbo-ansible/SKILL.md']
         header, body = skill[4:].split('\n---\n', 1)

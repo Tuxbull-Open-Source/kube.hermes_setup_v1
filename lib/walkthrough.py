@@ -147,12 +147,14 @@ def usable_key(value):
         return False
 
 
-def transport(c):
+def transport(c, prompt=None):
+    if prompt is None:
+        prompt = input
     print("\nChoose where kubectl runs. On the Kubernetes administration host, normally use local.\n"
           "Remote SSH is for the installer, not Webapp login or the Hermes agent's outgoing identity.")
     default = c.get('ssh_target', 'local')
     while True:
-        target = input(f"Where should kubectl run (local/user@host) ? [{default}]: ").strip() or default
+        target = prompt(f"Where should kubectl run (local/user@host) ? [{default}]: ").strip() or default
         if target == 'local':
             c.pop('ssh_target', None)
             c.pop('ssh_identity', None)
@@ -170,7 +172,7 @@ def transport(c):
           "Hint: ls -la ~/.ssh/")
     while True:
         suffix = f" [{default}]" if default else ''
-        value = input(f"SSH private key file for {target} (absolute path){suffix}: ").strip() or default
+        value = prompt(f"SSH private key file for {target} (absolute path){suffix}: ").strip() or default
         if usable_key(value):
             c['ssh_identity'] = value
             return
