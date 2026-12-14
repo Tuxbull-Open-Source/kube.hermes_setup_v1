@@ -25,7 +25,7 @@ Missing local tools are reported with installation commands for you to run. The 
 
 ## Starter roles (MS4 test candidate)
 
-On **first configuration**, choose stock Hermes (the default), Systems Architect, or Systems Administrator. The choice seeds a `SOUL.md`, selected `tbo-` skills and a workspace note for specialized roles before first startup. It does not seed user memory, enable SSH or Ansible, install dependencies, or authorize cloud or managed-host access. The Ansible option alone owns `tbo-ansible`.
+On **first configuration**, the starter picker appears before the tool questions. Use Up/Down and Enter on a capable terminal, or a number/name at the plain prompt. Choose stock Hermes (the default), Systems Architect, or Systems Administrator. The choice seeds a `SOUL.md`, selected `tbo-` skills and a workspace note for specialized roles before first startup. It does not seed user memory, enable SSH or Ansible, install dependencies, or authorize cloud or managed-host access. The Ansible option alone owns `tbo-ansible`.
 
 To inspect the candidate wizard on a machine that already has an installation **without changing the existing saved settings**, run `./configure.sh --config /path/to/a/new-config.json` with an unused path; decline the final save if only exploring. Do not run `install.sh` against the existing namespace with that new identity. Running configure with the original saved configuration intentionally preserves its starter selection and does not offer a retrofit. Existing agents, reruns, upgrades and restores do not reconcile starter files; request later alignment in an agent session. See [QA scope and limitations](docs/MS4_QA.md).
 

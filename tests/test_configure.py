@@ -62,7 +62,7 @@ class Configure(unittest.TestCase):
             self.assertEqual(self.config.read_bytes(), before)
 
     def test_walkthrough_sections_and_concise_options(self):
-        p = self.run_configure('--from', self.source, data='\n' * 13 + 'yes\n')
+        p = self.run_configure('--from', self.source, data='\n' * 14 + 'yes\n')
         self.assertEqual(p.returncode, 0, p.stderr)
         sections = ['Context', 'Kubernetes', 'Application', 'Options', 'Authentication / SSO', 'Summary']
         positions = []
@@ -98,7 +98,7 @@ class Configure(unittest.TestCase):
     def test_failed_discovery_never_invents_proxy_example(self):
         answers = {k: v for k, v in BASE.items() if k != 'trusted_proxies'}
         self.source.write_text(json.dumps(answers))
-        p = self.run_configure('--from', self.source, data='\n' * 13 + 'yes\n')
+        p = self.run_configure('--from', self.source, data='\n' * 14 + 'yes\n')
         self.assertEqual(p.returncode, 0, p.stderr)
         self.assertIn('Discovery unavailable', p.stdout)
         self.assertIn('Docs: README.md#trusted-proxy-network', p.stdout)
@@ -339,7 +339,7 @@ class Configure(unittest.TestCase):
                 os.close(master)
 
         answers = ['local', 'lab', 'hermes-lab', 'local-path', 'traefik', BASE['public_url'],
-                   '', '192.0.2.10/32', '', 'enabled', 'no', 'username-password', 'owner', 'yes']
+                   '', '192.0.2.10/32', '2', '', 'enabled', 'no', 'username-password', 'owner', 'yes']
         rc, output = walk(answers)
         self.assertEqual(rc, 0, output)
         self.assertIn('Save desired configuration?', output)

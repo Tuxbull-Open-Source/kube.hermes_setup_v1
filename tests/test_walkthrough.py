@@ -48,7 +48,7 @@ class Walkthrough(unittest.TestCase):
 
     def test_discovered_values_are_confirmed_and_reads_are_projected_and_explicit(self):
         self.fake_tools()
-        p = self.run_walk('\n\nhermes-lab\n\n\nhttps://hermes.example.com\n' + '\n' * 5 +
+        p = self.run_walk('\n\nhermes-lab\n\n\nhttps://hermes.example.com\n' + '\n' * 6 +
                           'username-password\nowner\nyes\n')
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
         saved = json.loads(self.config.read_text())
@@ -77,7 +77,8 @@ class Walkthrough(unittest.TestCase):
                                      if k != 'username'}))
         for answer in ('', 'yes'):
             with self.subTest(answer=answer):
-                p = self.run_walk('\n' * 14 + answer + '\nyes\n', ('--from', str(source)))
+                prompts = 14 if self.config.exists() else 15  # only fresh instances choose a starter
+                p = self.run_walk('\n' * prompts + answer + '\nyes\n', ('--from', str(source)))
                 self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
                 self.assertIn('SSO provider URL (required, e.g. https://sso.example.com)', p.stdout)
                 self.assertIn('SSO application ID (required, e.g. hermes-test)', p.stdout)
@@ -105,7 +106,7 @@ class Walkthrough(unittest.TestCase):
     def test_multiple_classes_and_networks_never_get_arbitrary_defaults(self):
         self.fake_tools(storage='fast\tfalse\t<none>\nslow\tfalse\t<none>\n',
                         ingress='one\ttrue\ntwo\ttrue\n', nodes='10.1.0.0/24\n10.2.0.0/24\n')
-        p = self.run_walk('\n\nhermes-lab\nfast\none\nhttps://hermes.example.com\n' + '\n' * 5 +
+        p = self.run_walk('\n\nhermes-lab\nfast\none\nhttps://hermes.example.com\n' + '\n' * 6 +
                           'username-password\nowner\nyes\n')
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
         for prompt in ('Storage class for persistent data:', 'Ingress class for Webapp routing:'):
@@ -119,7 +120,7 @@ class Walkthrough(unittest.TestCase):
         source = self.root / 'answers.json'
         source.write_text(json.dumps({k: v for k, v in BASE.items() if k not in ('storage_class', 'ingress_class')}))
         self.env['HERMES_SETUP_INGRESS_CLASS'] = 'explicit'
-        p = self.run_walk('\n' * 13 + 'yes\n', ('--from', str(source)))
+        p = self.run_walk('\n' * 14 + 'yes\n', ('--from', str(source)))
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
         saved = json.loads(self.config.read_text())
         self.assertEqual(saved['context'], 'lab')
@@ -252,6 +253,7 @@ class Walkthrough(unittest.TestCase):
                  ('Webapp URL (required, e.g. https://hermes.example.com): ', 'https://hermes.example.com'),
                  ('Persistent data capacity including workspace (Mi/Gi) [10Gi]: ', ''),
                  ('Trusted proxy IPs/CIDRs, comma separated (absent means loopback only) [10.42.0.0/24]: ', ''),
+                 ('Starter choice [stock]: ', '2'),
                  ('Optional Ansible bootstrap: enabled/disabled [disabled]: ', ''),
                  ('Optional SSH key generation inside Hermes Agent: enabled/disabled [disabled]: ', ''),
                  ('Require approval for skill_manage writes: yes/no (default true) [yes]: ', ''),
@@ -259,7 +261,6 @@ class Walkthrough(unittest.TestCase):
                  ('SSO provider URL (required, e.g. https://sso.example.com): ', 'https://sso.example.com/realm/team'),
                  ('SSO application ID (required, e.g. hermes-test): ', 'hermes-test'),
                  ('Type yes to acknowledge this registration (Enter defers): ', ''),
-                 ('or enter a starter to review: ', ''),
                  ('Save desired configuration? Type yes: ', 'no')]
         try:
             for prompt, answer in steps:
@@ -274,6 +275,7 @@ class Walkthrough(unittest.TestCase):
             self.assertNotEqual(process.returncode, 0)
             self.assertFalse(self.config.exists())
             calls = [json.loads(line) for line in self.log.read_text().splitlines()]
+            self.assertIn('Suggested tools for Systems Architect', output.decode())
             self.assertEqual(len(calls), 4)
             for call in calls:
                 self.assertEqual(Path(call[0]).name, 'ssh')

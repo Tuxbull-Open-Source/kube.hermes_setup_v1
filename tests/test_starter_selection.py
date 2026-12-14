@@ -69,7 +69,7 @@ class Selection(unittest.TestCase):
             args = SimpleNamespace(config=dst, source=source, non_interactive=False)
             # Isolate the prompt/precedence contract; test_shipping_bundles checks the catalog.
             with (patch('walkthrough.discover', return_value=[]),
-                  patch('builtins.input', side_effect=[''] * 13 + ['architect', 'yes']),
+                  patch('builtins.input', side_effect=[''] * 8 + ['architect'] + [''] * 5 + ['yes']),
                   patch.object(starter, 'resolve', return_value={'SOUL.md': 'sample'}) as preflight):
                 installer.configure(args)
             preflight.assert_called_once_with(ROOT, ARCH)

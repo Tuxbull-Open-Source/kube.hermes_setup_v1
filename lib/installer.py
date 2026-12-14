@@ -283,6 +283,16 @@ def configure(a):
             if key in ('namespace', 'public_url', 'ansible_bootstrap'):
                 section({'namespace': 'Kubernetes', 'public_url': 'Application',
                          'ansible_bootstrap': 'Options'}[key])
+            if key == 'ansible_bootstrap' and not old:
+                from choice_menu import choose
+                from starter import ADMINISTRATOR, ARCHITECT
+                choices = [('none', 'stock', 'Stock Hermes'), (ARCHITECT, 'architect', 'Systems Architect'),
+                           (ADMINISTRATOR, 'administrator', 'Systems Administrator')]
+                c['starter_role'] = choose('Starter choice', choices, c['starter_role'])
+                name = next(name for role, _, name in choices if role == c['starter_role'])
+                print('Selected starter: ' + name)
+                if c['starter_role'] != 'none':
+                    print(f'Suggested tools for {name}: Ansible and SSH (optional; defaults unchanged).')
             ask(key, label)
             if key == 'context':
                 require(re.fullmatch(CONTEXT, c.get('context', ''), re.ASCII),
@@ -345,24 +355,10 @@ def configure(a):
     print(json.dumps({key: c[key] for key in OPERATOR_FIELDS if key in c}, indent=2))
     print("Saving does not deploy. Unsupported/destructive changes remain rejected; "
           "install.sh reviews supported authentication/exposure and optional-feature changes.")
-    confirmed = False
-    if not old and not a.non_interactive:
-        from starter import ADMINISTRATOR, ARCHITECT
-        print('\nFirst installation starter (does not enable tools or grant access):\n'
-              '  none — stock Hermes\n  architect — Systems Architect\n  administrator — Systems Administrator')
-        choice = input(f"Save desired configuration? Type yes to keep starter [{c['starter_role']}], "
-                       "or enter a starter to review: ").strip()
-        if choice == 'yes':
-            confirmed = True
-        elif choice:
-            selected = {'architect': ARCHITECT, 'administrator': ADMINISTRATOR}.get(choice, choice)
-            require(selected in ('none', ARCHITECT, ADMINISTRATOR), 'Save cancelled; invalid starter selection.')
-            c['starter_role'] = selected
-        print('Selected starter: ' + c['starter_role'])
     if not old:
         from starter_install import preflight
         preflight(sys.modules[__name__], c)  # Same offline validation as first install.
-    if not a.non_interactive and not confirmed:
+    if not a.non_interactive:
         require(input("\nSave desired configuration? Type yes: ").strip() == "yes",
                 "Save cancelled; configuration unchanged.")
     require(path.read_bytes() == before if before is not None else not path.exists(),
