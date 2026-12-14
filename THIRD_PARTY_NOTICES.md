@@ -6,7 +6,7 @@ Files originally copied from `examples/bootstrap-shared/workspace/ansible/` in
 [Tuxbull-Open-Source/kube.hermes_setup](https://github.com/Tuxbull-Open-Source/kube.hermes_setup/tree/019b9147e97c12631c25990930dc822abe2b56c7/examples/bootstrap-shared/workspace/ansible)
 at commit `019b9147e97c12631c25990930dc822abe2b56c7` are covered by the upstream
 MIT license below. Paths, interpreter settings and SSH behavior were adapted;
-see [template provenance](docs/ADDON_ANSIBLE.md).
+see [template provenance](docs/MANUAL_ANSIBLE.md).
 
 This notice preserves the upstream license for copied material; it does not
 assign a new license or copyright ownership to the rest of this repository.

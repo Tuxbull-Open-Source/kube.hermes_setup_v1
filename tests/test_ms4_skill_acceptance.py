@@ -18,7 +18,7 @@ import installer
 import starter
 import starter_copy
 
-DOC = ROOT / 'docs/MS4_SKILL_ACCEPTANCE.md'
+DOC = ROOT / 'steering/MS4_SKILL_ACCEPTANCE.md'
 
 
 class SkillExercises(unittest.TestCase):

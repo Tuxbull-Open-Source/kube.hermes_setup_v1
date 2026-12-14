@@ -49,7 +49,7 @@ Up/Down or number; Enter selects; Esc goes back.
 
 For example, press **5**, move down to **Client**, then press **Enter** to edit just that field. Use arrows for fixed choices and the `>` row for text. Esc backs out of the current edit. Switching to native login replaces the OIDC fields with **Username**. Acknowledging a client registration does not register it or test the login.
 
-On first setup, **Stock** adds no role files. **Architect** and **Administrator** suggest Ansible and SSH; either can be disabled. An explicit answer-file or environment setting takes precedence over that suggestion. See the [profile catalog](../examples/profiles/bootstrap-profiles.json) and [Ansible add-on](ADDON_ANSIBLE.md).
+On first setup, **Stock** adds no role files. **Architect** and **Administrator** suggest Ansible and SSH; either can be disabled. An explicit answer-file or environment setting takes precedence over that suggestion. See the [profile catalog](../examples/profiles/bootstrap-profiles.json) and [Ansible add-on](MANUAL_ANSIBLE.md).
 
 Choose **Review and save → Save configuration** to validate and write the file. The wizard prints the saved non-secret settings. Incomplete or inconsistent settings are not saved. Installation is a separate command.
 

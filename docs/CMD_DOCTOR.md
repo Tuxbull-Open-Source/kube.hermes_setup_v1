@@ -110,7 +110,7 @@ onboarding is informational and Webapp-managed, and does not affect the result.
 The implementation is covered by offline unit tests, a synthetic cluster matrix
 covering both authentication modes, optional-feature combinations, true/false
 approval and original/revised policies, and disposable filesystem metadata tests.
-See [maintenance validation](MAINTENANCE.md#validation-and-remaining-acceptance)
+See [maintenance validation](CMD_MAINTENANCE.md#validation-and-remaining-acceptance)
 for the verified single-PVC cold-restore doctor result. Doctor success is not
 browser/MFA, successful online recovery, cross-version upgrade or multi-architecture
-acceptance. Earlier deployments: see [guide](bevore_v0.3.0_deployment.md).
+acceptance. Earlier deployments: see [guide](../archive/bevore_v0.3.0_deployment.md).

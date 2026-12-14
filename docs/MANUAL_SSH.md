@@ -76,7 +76,7 @@ ownership, digest and approval checks; it does not rewrite existing comments.
 
 ## PATH and shell behavior
 
-See [Ansible runtime and shell guide](ADDON_ANSIBLE.md#native-terminal-path-and-shell-startup).
+See [Ansible runtime and shell guide](MANUAL_ANSIBLE.md#native-terminal-path-and-shell-startup).
 After seeding shell files, the Ansible bootstrap creates
 `/opt/data/.profile -> /opt/data/home/.profile` only when the source is a regular
 UID-10000-owned file and the destination is absent. It runs as UID/GID 10000,
@@ -108,7 +108,7 @@ no target authentication is attempted. Disposable homes are removed afterward.
 
 ## Validation boundary
 
-See [maintenance validation](MAINTENANCE.md#validation-and-remaining-acceptance)
+See [maintenance validation](CMD_MAINTENANCE.md#validation-and-remaining-acceptance)
 for current single-PVC recovery evidence, including preserved identities.
 End-user authenticated sessions and remote SSH access remain separate operator acceptance.
-Earlier deployments: see [guide](bevore_v0.3.0_deployment.md).
+Earlier deployments: see [guide](../archive/bevore_v0.3.0_deployment.md).

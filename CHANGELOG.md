@@ -6,12 +6,12 @@
 - Choose Stock, Systems Architect, or Systems Administrator on first install. Specialist profiles suggest tools; the saved choices determine what is installed. Updates do not reapply starter files.
 - Give a new backup a retention period (`--ttl 365d`) or a short note (`--note "pre-upgrade"`). Press Enter at the optional note prompt to leave the overview cell empty. Existing recovery points are unchanged.
 - Confirm backup creation with `--confirm-namespace NAME`. Delete several exact backup names in one command; `--force` skips the typing prompt, not the ownership and eligibility checks. Batch deletion is not atomic.
-- Qualification: see [MS4 QA](docs/MS4_QA.md) for what was tested and which live install, upgrade, and restore checks remain open.
+- Qualification: see [MS4 QA](steering/MS4_QA.md) for what was tested and which live install, upgrade, and restore checks remain open.
 
 ## v0.3.6 — MS3 PoC acceptance — 2026-12-14
 
 - Record operator confirmation of backup and restore and member sign-in after MFA. MS3 is accepted within the tested v0.3.5 PoC scope.
-- Add the [Authelia OIDC setup guide](docs/authelia_oicd.md) for directory groups, MFA and public PKCE clients.
+- Add the [Authelia OIDC setup guide](docs/starting_point_helper_authelia_oicd.md) for directory groups, MFA and public PKCE clients.
 - Documentation only: no runtime, image or configuration changes and no redeployment required. Native password rotation remains limited to v1.0.2; MS4 has not started.
 
 ## v0.3.5 — Maintenance recovery fixes and QA — 2026-12-13
@@ -35,7 +35,7 @@
   Temporary remote QA files/password removed. Browser/MFA and user-data acceptance
   remain operator checks. Native password rotation remains restricted to the tested
   v1.0.2 image; rotation on v1.0.3 is not enabled. Online capture remains best-effort.
-- Detailed command-by-command evidence and limitations: [Maintenance QA](docs/MAINTENANCE_QA.md).
+- Detailed command-by-command evidence and limitations: [Maintenance QA](steering/MAINTENANCE_QA.md).
 
 ## v0.3.4 — Best-effort online backup and post-setup guides — 2026-12-13
 
@@ -200,7 +200,7 @@ Historical milestone acceptance remains in [Project status](PROJECT_DESCRIPTION.
   No general reset/uninstall, provider setup or installer-managed backup system is added.
 - This is a deliberately bounded release, **not acceptance of every MS3 gate**.
   General profiles/seeding remain MS4. See [maintenance contracts and remaining
-  limits](docs/MAINTENANCE.md) and [the current roadmap](PROJECT_DESCRIPTION.md).
+  limits](docs/CMD_MAINTENANCE.md) and [the current roadmap](PROJECT_DESCRIPTION.md).
 
 ## Historical releases
 

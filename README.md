@@ -12,7 +12,7 @@ cd kube.hermes_setup_v1
 ./configure.sh
 ```
 
-Saving configuration does not deploy. The [MS4 QA report](docs/MS4_QA.md) distinguishes local recovery tests from the persistent install, live upgrade and Velero restore checks still required for stable promotion. For the previous stable release, see [v0.3.6](https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1/releases/tag/v0.3.6).
+Saving configuration does not deploy. The [MS4 QA report](steering/MS4_QA.md) distinguishes local recovery tests from the persistent install, live upgrade and Velero restore checks still required for stable promotion. For the previous stable release, see [v0.3.6](https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1/releases/tag/v0.3.6).
 
 ![Hermes Webapp desktop with chat navigation on the left, an active conversation in the center, and a terminal running an Ansible localhost check on the right.](docs/images/hermes-webapp-desktop.png)
 
@@ -23,22 +23,26 @@ Saving configuration does not deploy. The [MS4 QA report](docs/MS4_QA.md) distin
 - An existing **Ingress controller with a valid certificate** and DNS for the Webapp hostname. The installer creates only the route; TLS remains your responsibility.
 - **Velero backup**, configured by you to protect the deployment and its persistent data. The installer does not install or configure Velero.
 - **Automatic storage provisioning** through a working Kubernetes StorageClass.
-- For SSO: an existing **OIDC provider**, such as Authelia, with the Webapp client and access policy registered. See [Group-restricted login with Authelia (FreeIPA or AD)](docs/authelia_oicd.md).
+- For SSO: an existing **OIDC provider**, such as Authelia, with the Webapp client and access policy registered. See [Group-restricted login with Authelia (FreeIPA or AD)](docs/starting_point_helper_authelia_oicd.md).
 
 Missing local tools are reported with installation commands for you to run. The scripts never install local packages automatically. Username/password means the Webapp's native login form, not HTTP Basic Auth. This mode is intended for trusted LAN/VPN environments.
 
 ## Starter roles (MS4 test candidate)
 
-Start with Stock Hermes or choose Systems Architect or Systems Administrator for a new installation. Specialist profiles suggest tools; your saved choices win. See the [configure manual and example menu](docs/CONFIGURE.md) and the [Ansible add-on manual](docs/ADDON_ANSIBLE.md). Existing installations are not reseeded. See [QA scope and limitations](docs/MS4_QA.md).
+Start with Stock Hermes or choose Systems Architect or Systems Administrator for a new installation. Specialist profiles suggest tools; your saved choices win. See the [configure manual and example menu](docs/CMD_CONFIGURE.md) and the [Ansible add-on manual](docs/MANUAL_ANSIBLE.md). Existing installations are not reseeded. See [QA scope and limitations](steering/MS4_QA.md).
 
 ## Scripts
 
+The command manuals below describe the operator workflow. For individual features, see [Ansible](docs/MANUAL_ANSIBLE.md), [SSH](docs/MANUAL_SSH.md), and [skills](docs/MANUAL_SKILLS.md). For setup with an external identity provider, see the [Authelia starting point](docs/starting_point_helper_authelia_oicd.md).
+
+Acceptance evidence lives under `steering/`: [maintenance QA](steering/MAINTENANCE_QA.md), [MS4 installer QA](steering/MS4_QA.md), and [starter skill acceptance](steering/MS4_SKILL_ACCEPTANCE.md). The [pre-v0.3.0 deployment guide](archive/bevore_v0.3.0_deployment.md) is archived, not a current install procedure.
+
 | Script | Purpose |
 | --- | --- |
-| [`configure.sh`](docs/CONFIGURE.md) | Collect the cluster context, namespace, Ingress route, authentication settings, and storage selection. Save the settings in a protected, Git-ignored directory inside the checkout without changing the cluster. |
+| [`configure.sh`](docs/CMD_CONFIGURE.md) | Collect the cluster context, namespace, Ingress route, authentication settings, and storage selection. Save the settings in a protected, Git-ignored directory inside the checkout without changing the cluster. |
 | `install.sh` | Validate and apply the saved configuration, deploy Hermes with persistent storage, create the Ingress route, and check readiness. |
-| [`doctor.sh`](docs/DOCTOR.md) | Diagnose configuration, deployment, storage, routing, and authentication-gate problems without changing the installation. |
-| [`maintenance.sh`](docs/MAINTENANCE.md) | Inspect, restart, plan reviewed changes, integrate backup/clean restore with existing Velero, and handle native credentials within documented limits. |
+| [`doctor.sh`](docs/CMD_DOCTOR.md) | Diagnose configuration, deployment, storage, routing, and authentication-gate problems without changing the installation. |
+| [`maintenance.sh`](docs/CMD_MAINTENANCE.md) | Inspect, restart, plan reviewed changes, integrate backup/clean restore with existing Velero, and handle native credentials within documented limits. |
 
 ## Usage
 
@@ -119,22 +123,22 @@ mandatory checks return nonzero; independent checks continue. Diagnostics use sa
 settings and read-only bounded probes, including optional tooling as runtime UID
 10000. Pending model-provider onboarding is informational. Complete login and SSO
 checks in your browser. Effective agent PATH/aliases are explicitly unverified
-without running user startup scripts. See [Doctor checks and limits](docs/DOCTOR.md).
+without running user startup scripts. See [Doctor checks and limits](docs/CMD_DOCTOR.md).
 
 Repeat installation verifies existing owned resources without changing passwords, provider settings, user data or Pods. Foreign resources and drift are rejected; there is no automatic upgrade, reset or uninstall.
 
-Optional [Ansible bootstrap](docs/ADDON_ANSIBLE.md) is disabled by default. It uses a separate
+Optional [Ansible bootstrap](docs/MANUAL_ANSIBLE.md) is disabled by default. It uses a separate
 pinned addon environment on the home PVC, create-missing-only Ansible workspace
 templates, and the `tbo-ansible` skill for the default instance.
 Enable it through `configure.sh`; normal `install.sh` detects supported feature
 changes, displays the scoped diff and requests confirmation (one gateway restart).
-Optional [outgoing SSH keys](docs/SSH.md) are separate, disabled by default and
+Optional [outgoing SSH keys](docs/MANUAL_SSH.md) are separate, disabled by default and
 create-only on the persistent runtime home; existing identities are never replaced.
 
-**[Skill write approval](docs/SKILLS.md) defaults to true** in MS1; configure can explicitly disable it. The native skill_manage tool stages writes for review; generic file/terminal writes are outside that upstream gate.
+**[Skill write approval](docs/MANUAL_SKILLS.md) defaults to true** in MS1; configure can explicitly disable it. The native skill_manage tool stages writes for review; generic file/terminal writes are outside that upstream gate.
 
 The verified single-PVC cold restore preserved addon binaries, workspace data
 and identities; it is not permission to erase any existing installation. See
-[maintenance validation](docs/MAINTENANCE.md#validation-and-remaining-acceptance).
+[maintenance validation](docs/CMD_MAINTENANCE.md#validation-and-remaining-acceptance).
 
 See [OPERATIONS.md](OPERATIONS.md) for options, OIDC prerequisites and validation commands; [PROJECT_DESCRIPTION.md](PROJECT_DESCRIPTION.md) defines the milestones.

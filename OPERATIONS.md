@@ -3,8 +3,8 @@
 ## v0.3.0 storage boundary
 
 One home PVC mounts at `/opt/data`; `/opt/data/workspace` is an ordinary directory
-on that PVC. See [Maintenance](docs/MAINTENANCE.md).
-Earlier deployments: see [guide](docs/bevore_v0.3.0_deployment.md).
+on that PVC. See [Maintenance](docs/CMD_MAINTENANCE.md).
+Earlier deployments: see [guide](archive/bevore_v0.3.0_deployment.md).
 
 ## Entry points and state
 
@@ -133,8 +133,8 @@ This schema has no version field; unsupported inputs fail validation.
 | `ingress_class` | `HERMES_SETUP_INGRESS_CLASS` | Required existing class |
 | `storage_size` | `HERMES_SETUP_STORAGE_SIZE` | `10Gi`, positive Mi/Gi |
 | `ansible_bootstrap` | `HERMES_SETUP_ANSIBLE_BOOTSTRAP` | `disabled`; uses the single-home layout |
-| `ssh_keygen` | `HERMES_SETUP_SSH_KEYGEN` | `disabled`; optional create-only outgoing Ed25519 key, independent of Ansible; see [SSH.md](docs/SSH.md) |
-| `skills_write_approval` | `HERMES_SETUP_SKILLS_WRITE_APPROVAL` | **true**, also for legacy absence; JSON boolean, interactive yes/no, ENV exactly true/false. See [runtime enforcement and limits](docs/SKILLS.md). |
+| `ssh_keygen` | `HERMES_SETUP_SSH_KEYGEN` | `disabled`; optional create-only outgoing Ed25519 key, independent of Ansible; see [SSH.md](docs/MANUAL_SSH.md) |
+| `skills_write_approval` | `HERMES_SETUP_SKILLS_WRITE_APPROVAL` | **true**, also for legacy absence; JSON boolean, interactive yes/no, ENV exactly true/false. See [runtime enforcement and limits](docs/MANUAL_SKILLS.md). |
 | `trusted_proxies` | `HERMES_SETUP_TRUSTED_PROXIES` | Fresh interactive unique Pod-CIDR suggestion only (verify before accepting); absent in saved/unattended settings trusts only `127.0.0.1/32`. See [discovery and trust boundary](README.md#trusted-proxy-network). |
 | `mode` | `HERMES_SETUP_MODE` | Required `username-password` or `oidc` |
 | `username` | `HERMES_SETUP_USERNAME` | Required for native form login |
@@ -179,7 +179,7 @@ A successful save is **desired state only**, not a deployment. Normal
 verified v1.0.2 image digest; see [safe reconciliation](#safe-authentication-and-exposure-reconciliation).
 Storage, image, target and class changes remain unsupported. Restore the previous
 desired values to resume verification; keep a protected copy before editing.
-[Ansible](docs/ADDON_ANSIBLE.md) and [SSH](docs/SSH.md) feature changes remain separate approved
+[Ansible](docs/MANUAL_ANSIBLE.md) and [SSH](docs/MANUAL_SSH.md) feature changes remain separate approved
 plans; do not combine them with authentication/exposure edits. Old immutable
 policies are retained. No force flag or automatic password rotation is implied.
 Unchanged saves retain file bytes and modification time. Changed files are published
@@ -232,7 +232,7 @@ statuses and counts. Mandatory failures or blocked checks return nonzero; public
 HTTPS checks continue independently of Kubernetes failures. Optional probes follow
 the saved feature flags and run as runtime UID 10000. No repairs, key generation,
 credential-content reads, user startup scripts or model inference are performed.
-See [complete coverage, exit codes and limitations](docs/DOCTOR.md).
+See [complete coverage, exit codes and limitations](docs/CMD_DOCTOR.md).
 
 ## Safe authentication and exposure reconciliation
 
@@ -372,6 +372,6 @@ acceptance. No model call is required for MS1, and provider credentials are outs
 installer diagnostics.
 
 Model-provider setup remains operator-owned. v0.3.0 maintenance and its single-PVC
-cold-backup/clean-restore evidence are documented in [Maintenance](docs/MAINTENANCE.md);
+cold-backup/clean-restore evidence are documented in [Maintenance](docs/CMD_MAINTENANCE.md);
 successful online recovery and cross-version upgrades remain unverified. General
 profiles/seeding remain MS4.

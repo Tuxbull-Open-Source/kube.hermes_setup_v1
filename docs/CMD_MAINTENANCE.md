@@ -2,7 +2,7 @@
 
 v0.3.5 ships a bounded single-PVC maintenance workflow, not blanket acceptance of
 all MS3 scenarios. The v0.3.5 repairs have passed live cold/online clean restore
-and a v1.0.2-to-v1.0.3 upgrade. See [QA report](MAINTENANCE_QA.md) for the exact
+and a v1.0.2-to-v1.0.3 upgrade. See [QA report](../steering/MAINTENANCE_QA.md) for the exact
 source/test scope and remaining limits before changing an installation.
 
 ## Example: list recovery points (read-only)
@@ -28,7 +28,7 @@ The newest recovery point is first. `NOTE` is empty if no note was supplied; `--
 ## Supported storage
 
 One home PVC mounts at `/opt/data`; `/opt/data/workspace` is an ordinary directory.
-Earlier deployments: see [guide](bevore_v0.3.0_deployment.md).
+Earlier deployments: see [guide](../archive/bevore_v0.3.0_deployment.md).
 
 Fresh single-PVC setup and full cold archive restore passed destructive live tests.
 Archiving all source data before FSB avoids Kopia cache-marker omission without
