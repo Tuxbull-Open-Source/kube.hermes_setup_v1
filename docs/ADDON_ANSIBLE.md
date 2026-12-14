@@ -1,4 +1,4 @@
-# Optional Ansible bootstrap
+# Ansible add-on — enable and verify the optional controller
 
 Disabled by default, including legacy configurations. This addon uses the existing
 `prepare-volumes` init container, the same pinned image as Hermes, and the same

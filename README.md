@@ -27,18 +27,16 @@ Missing local tools are reported with installation commands for you to run. The 
 
 ## Starter roles (MS4 test candidate)
 
-With an interactive terminal, `configure.sh` keeps the overview, section editors and review inside one screen. Authentication and on/off choices use the same Up/Down + Enter list as the section menu. Free-text fields keep the cursor on the `>` input row. The overview shows one selectable row per field: choose a section for its walkthrough or select a field to edit it directly. Interactive confirmation uses **Not yet — I’ll register it before installing / Yes — continue with SSO setup** for OIDC and **Return to editing / Save configuration** for local saving. Neither is pre-approved. Each section shows its current values; `*` marks required fields and `<missing>` marks unset values. Context distinguishes where kubectl runs from which Kubernetes context it uses. Invalid or incomplete settings refuse save and return to the menu. Choose a section to edit it, use Esc or `:back` at a field prompt to discard that section, or revisit earlier sections before **Review and save**. The first menu choice on a fresh setup is Starter. After saving, the wizard prints the effective non-secret operator fields read back from disk. Plain terminals retain the sequential walkthrough; unattended configuration uses the same validation without any menu. The [JSON catalog](examples/profiles/bootstrap-profiles.json) supplies the labels, selected skills, workspace files (relative to `examples/workspace/`), and suggested tool defaults. For example, Architect selects `AGENTS.md`; `workspace/ansible/` and `tbo-ansible` are delivered only if the final saved Ansible switch is enabled, even with Stock. Do not list Ansible-owned paths in a profile. Use Up/Down and Enter on a capable terminal, or a number/name at the plain prompt. Choose stock Hermes (the default), Systems Architect, or Systems Administrator. The choice seeds a `SOUL.md`, selected `tbo-` skills and a workspace note for specialized roles before first startup. In a fresh interactive setup, Architect and Administrator preselect Ansible and SSH key generation unless the answer file or environment already specifies a value. Enter accepts each displayed value; type `disabled` to opt out. Stock and noninteractive installs default to disabled. The role itself does not seed memory, install dependencies or authorize remote access. The Ansible option alone owns `tbo-ansible`.
-
-To inspect the candidate wizard on a machine that already has an installation **without changing the existing saved settings**, run `./configure.sh --config /path/to/a/new-config.json` with an unused path; decline the final save if only exploring. Do not run `install.sh` against the existing namespace with that new identity. Running configure with the original saved configuration intentionally preserves its starter selection and does not offer a retrofit. Existing agents, reruns, upgrades and restores do not reconcile starter files; request later alignment in an agent session. See [QA scope and limitations](docs/MS4_QA.md).
+Start with Stock Hermes or choose Systems Architect or Systems Administrator for a new installation. Specialist profiles suggest tools; your saved choices win. See the [configure manual and example menu](docs/CONFIGURE.md) and the [Ansible add-on manual](docs/ADDON_ANSIBLE.md). Existing installations are not reseeded. See [QA scope and limitations](docs/MS4_QA.md).
 
 ## Scripts
 
 | Script | Purpose |
 | --- | --- |
-| `configure.sh` | Collect the cluster context, namespace, Ingress route, authentication settings, and storage selection. Save the settings in a protected, Git-ignored directory inside the checkout without changing the cluster. |
+| [`configure.sh`](docs/CONFIGURE.md) | Collect the cluster context, namespace, Ingress route, authentication settings, and storage selection. Save the settings in a protected, Git-ignored directory inside the checkout without changing the cluster. |
 | `install.sh` | Validate and apply the saved configuration, deploy Hermes with persistent storage, create the Ingress route, and check readiness. |
-| `doctor.sh` | Diagnose configuration, deployment, storage, routing, and authentication-gate problems without changing the installation. |
-| `maintenance.sh` | Inspect, restart, plan reviewed changes, integrate backup/clean restore with existing Velero, and handle native credentials within documented limits. |
+| [`doctor.sh`](docs/DOCTOR.md) | Diagnose configuration, deployment, storage, routing, and authentication-gate problems without changing the installation. |
+| [`maintenance.sh`](docs/MAINTENANCE.md) | Inspect, restart, plan reviewed changes, integrate backup/clean restore with existing Velero, and handle native credentials within documented limits. |
 
 ## Usage
 
@@ -58,7 +56,7 @@ Ingress proxy IPs/CIDRs for Secure cookies. Settings are retained in
 For automation use `./configure.sh --non-interactive --from FILE`. Both modes resolve
 supported ENV over partial JSON over saved settings over safe defaults; missing
 required target/auth facts fail without saving. **Noninteractive configuration is offline.**
-The interactive walkthrough first asks `Where should kubectl run (local/user@host) ? [local]:`.
+In the Context section, choose where kubectl runs: local or a remote SSH target.
 Enter uses local execution unless an explicit remote target is already configured.
 It then offers bounded read-only context/class/Pod-CIDR discovery through that transport;
 cluster reads always use your confirmed context. Suggestions never deploy anything.
@@ -123,7 +121,7 @@ without running user startup scripts. See [Doctor checks and limits](docs/DOCTOR
 
 Repeat installation verifies existing owned resources without changing passwords, provider settings, user data or Pods. Foreign resources and drift are rejected; there is no automatic upgrade, reset or uninstall.
 
-Optional [Ansible bootstrap](docs/ANSIBLE.md) is disabled by default. It uses a separate
+Optional [Ansible bootstrap](docs/ADDON_ANSIBLE.md) is disabled by default. It uses a separate
 pinned addon environment on the home PVC, create-missing-only Ansible workspace
 templates, and the `tbo-ansible` skill for the default instance.
 Enable it through `configure.sh`; normal `install.sh` detects supported feature

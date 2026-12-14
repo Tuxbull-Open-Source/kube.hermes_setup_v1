@@ -80,7 +80,7 @@ Disabled by default; selectable through the same walkthrough, JSON and ENV.
 - Conditional create-missing seeding of `tbo-ansible`, workspace README and `AGENTS.md`. The skill explains approved Python dependency installation into the addon environment and controller-versus-target requirements.
 - No automatic Galaxy dependencies, ansible-lint, remote-host execution or overwriting of user files. Matching environments are reused; incompatible/incomplete environments stop with an actionable error, not silent replacement.
 
-This Ansible-specific seeding is included in MS1; the general profile-seeding system belongs to MS4. See [Ansible](docs/ANSIBLE.md).
+This Ansible-specific seeding is included in MS1; the general profile-seeding system belongs to MS4. See [Ansible](docs/ADDON_ANSIBLE.md).
 
 ### SSH, PATH and shell usability
 
@@ -100,7 +100,7 @@ alias cda="cd /opt/data/workspace/ansible"
 - Create `/opt/data/.profile -> /opt/data/home/.profile` only when the regular runtime-owned source exists and the destination is absent. Existing destinations, including symlinks, remain untouched.
 - Existing terminal sessions may retain an older environment; open a new session after changes. An arbitrary non-login `bash -c` does not automatically load profile files.
 
-See [SSH](docs/SSH.md) and [Ansible shell behavior](docs/ANSIBLE.md).
+See [SSH](docs/SSH.md) and [Ansible shell behavior](docs/ADDON_ANSIBLE.md).
 
 ### Skill-change approval
 

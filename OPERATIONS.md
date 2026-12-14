@@ -179,7 +179,7 @@ A successful save is **desired state only**, not a deployment. Normal
 verified v1.0.2 image digest; see [safe reconciliation](#safe-authentication-and-exposure-reconciliation).
 Storage, image, target and class changes remain unsupported. Restore the previous
 desired values to resume verification; keep a protected copy before editing.
-[Ansible](docs/ANSIBLE.md) and [SSH](docs/SSH.md) feature changes remain separate approved
+[Ansible](docs/ADDON_ANSIBLE.md) and [SSH](docs/SSH.md) feature changes remain separate approved
 plans; do not combine them with authentication/exposure edits. Old immutable
 policies are retained. No force flag or automatic password rotation is implied.
 Unchanged saves retain file bytes and modification time. Changed files are published

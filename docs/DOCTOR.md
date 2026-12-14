@@ -4,6 +4,15 @@ Run `./doctor.sh` after installation, or `./doctor.sh --config /absolute/path/in
 The configuration must already exist and be private. Doctor uses saved values only;
 configure-input ENV overrides do not change its target. It never saves configuration.
 
+## Example: diagnose without changing the installation
+
+```sh
+./doctor.sh --help                      # Offline: show options
+NO_COLOR=1 ./doctor.sh                  # Read-only checks against the saved target
+```
+
+Start with **Target** to confirm the context and namespace. If a mandatory check fails, read its explanation first; a dependent `SKIP` is not a second failure. A successful run is not proof of a working browser login.
+
 ## Report and exit status
 
 The report is ordered **Target → Deployment and storage → Routing and authentication

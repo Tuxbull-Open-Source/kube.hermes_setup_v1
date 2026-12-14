@@ -76,7 +76,7 @@ ownership, digest and approval checks; it does not rewrite existing comments.
 
 ## PATH and shell behavior
 
-See [Ansible runtime and shell guide](ANSIBLE.md#native-terminal-path-and-shell-startup).
+See [Ansible runtime and shell guide](ADDON_ANSIBLE.md#native-terminal-path-and-shell-startup).
 After seeding shell files, the Ansible bootstrap creates
 `/opt/data/.profile -> /opt/data/home/.profile` only when the source is a regular
 UID-10000-owned file and the destination is absent. It runs as UID/GID 10000,
