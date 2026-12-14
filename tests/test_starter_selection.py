@@ -19,7 +19,7 @@ COMMON = {'tbo-workspace-manager', 'tbo-workspace-git', 'tbo-ansible-role-templa
 class Selection(unittest.TestCase):
     def test_shipping_bundles(self):
         import starter
-        self.assertEqual(starter.resolve(Path('/nonexistent'), 'none'), {})
+        self.assertEqual(starter.resolve(ROOT, 'none'), {})
         for role, extra in [(ARCH, {'tbo-architecture-decision'}),
                             (ADMIN, {'tbo-linux-triage', 'tbo-linux-change-safety'})]:
             plan = starter.resolve(ROOT, role)
@@ -29,16 +29,84 @@ class Selection(unittest.TestCase):
             self.assertTrue(all(isinstance(value, str) for value in plan.values()))
         self.assertNotEqual(starter.resolve(ROOT, ARCH)['SOUL.md'], starter.resolve(ROOT, ADMIN)['SOUL.md'])
 
+    def test_catalog_workspace_and_feature_ownership(self):
+        import installer
+        import starter
+        import starter_copy
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            shutil.copytree(ROOT / 'examples', root / 'examples')
+            base = root / 'examples'
+            path = base / 'profiles/bootstrap-profiles.json'
+            catalog = json.loads(path.read_text())
+            entry = catalog['profiles'][ARCH]
+            entry['suggested_defaults'] = {'ansible_bootstrap': 'disabled'}
+            (base / 'workspace/decisions').mkdir()
+            (base / 'workspace/decisions/README.md').write_text('Decision notes')
+            entry['workspace'] = ['decisions/README.md']
+            path.write_text(json.dumps(catalog))
+            self.assertEqual(starter.catalog(root)[ARCH]['suggested_defaults'], {'ansible_bootstrap': 'disabled'})
+            files = starter.resolve(root, ARCH)
+            starter_copy.validate_files(files)
+            self.assertEqual(files['workspace/decisions/README.md'], 'Decision notes')
+            self.assertNotIn('workspace/AGENTS.md', files)
+            for invalid in ('ansible/README.md', '../outside', '/absolute', 'decisions//README.md'):
+                entry['workspace'] = [invalid]
+                path.write_text(json.dumps(catalog))
+                with self.assertRaises(ValueError):
+                    starter.resolve(root, ARCH)
+                with self.assertRaises(ValueError):
+                    starter_copy.validate_files({'workspace/' + invalid: 'bad'})
+            for role in (ARCH, 'none'):
+                for switch in ('enabled', 'disabled'):
+                    objects = installer.render({**BASE, 'installation_id': 'a' * 32, 'starter_role': role,
+                                                'ansible_bootstrap': switch})
+                    addons = [x for x in objects if x['kind'] == 'ConfigMap' and 'templates.json' in x.get('data', {})]
+                    self.assertEqual(len(addons), int(switch == 'enabled'))
+                    if addons:
+                        templates = json.loads(addons[0]['data']['templates.json'])
+                        self.assertIn('workspace/ansible/README.md', templates)
+                        self.assertIn('skills/tbo-ansible/SKILL.md', templates)
+
+    def test_menu_revisit_back_and_saved_summary(self):
+        import contextlib
+        import io
+        from types import SimpleNamespace
+
+        import installer
+        with tempfile.TemporaryDirectory() as d, patch.dict('os.environ', {'TERM':'xterm'}, clear=True):
+            base = Path(d)
+            source = base / 'answers.json'
+            source.write_text(json.dumps({k:v for k,v in BASE.items() if k not in ('ansible_bootstrap','ssh_keygen')}))
+            dst = base / 'private/config.json'
+            selected = iter(['Starter', ARCH, 'Options', 'Options', 'Review and save', 'Review and save'])
+            out = io.StringIO()
+            with (contextlib.redirect_stdout(out), patch.object(out, 'isatty', return_value=True),
+                  patch.object(sys.stdin, 'isatty', return_value=True), patch('walkthrough.discover', return_value=[]),
+                  patch('choice_menu.choose', side_effect=lambda *a: next(selected)),
+                  patch('builtins.input', side_effect=['disabled', ':back', '', 'disabled', '', '', 'yes'])):
+                installer.configure(SimpleNamespace(config=dst, source=source, non_interactive=False))
+            saved = json.loads(dst.read_text())
+            self.assertEqual((saved['starter_role'], saved['ansible_bootstrap'], saved['ssh_keygen']),
+                             (ARCH, 'enabled', 'disabled'))
+            fields = json.JSONDecoder().raw_decode(out.getvalue().split('Saved configuration\n')[-1].split('fields):\n')[1])[0]
+            self.assertEqual(fields, {k:v for k,v in saved.items() if k in installer.OPERATOR_FIELDS})
+
     def test_selected_only_and_unsafe_sources(self):
         import starter
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
             shutil.copytree(ROOT / 'examples', root / 'examples')
-            profile = root / 'examples/bootstrap-profiles' / ARCH
-            selection = profile / 'skills.json'
+            profile = root / 'examples/profiles' / ARCH
+            selection = profile.parent / 'bootstrap-profiles.json'
+            catalog = json.loads(selection.read_text())
+
+            def set_names(names):
+                catalog['profiles'][ARCH]['skills'] = names
+                selection.write_text(json.dumps(catalog))
             name = 'tbo-workspace-manager'
-            selection.write_text(json.dumps([name]))
-            shared = root / 'examples/bootstrap-shared/skills' / name
+            set_names([name])
+            shared = root / 'examples/skills' / name
             other = profile / 'skills' / name
             shutil.copytree(shared, other)
             with self.assertRaises(ValueError) as err:
@@ -47,11 +115,11 @@ class Selection(unittest.TestCase):
                 self.assertIn(source, str(err.exception))
             shutil.rmtree(other)
             for invalid, reason in (([name, name], 'duplicate'), (['../outside'], 'invalid skill name'),
-                                    (['tbo-ansible'], 'exclusively'), (['tbo-not-present'], 'missing from both')):
-                selection.write_text(json.dumps(invalid))
+                                    (['tbo-ansible'], 'exclusively'), (['tbo-not-present'], 'missing')):
+                set_names(invalid)
                 with self.assertRaisesRegex(ValueError, reason):
                     starter.resolve(root, ARCH)
-            selection.write_text(json.dumps([name]))
+            set_names([name])
             (shared / 'link').symlink_to('/dev/null')
             with self.assertRaisesRegex(ValueError, 'symlinks are not allowed'):
                 starter.resolve(root, ARCH)
@@ -69,7 +137,7 @@ class Selection(unittest.TestCase):
             args = SimpleNamespace(config=dst, source=source, non_interactive=False)
             # Isolate the prompt/precedence contract; test_shipping_bundles checks the catalog.
             with (patch('walkthrough.discover', return_value=[]),
-                  patch('builtins.input', side_effect=[''] * 8 + ['architect'] + [''] * 5 + ['yes']),
+                  patch('builtins.input', side_effect=['architect'] + [''] * 13 + ['yes']),
                   patch.object(starter, 'resolve', return_value={'SOUL.md': 'sample'}) as preflight):
                 installer.configure(args)
             preflight.assert_called_once_with(ROOT, ARCH)

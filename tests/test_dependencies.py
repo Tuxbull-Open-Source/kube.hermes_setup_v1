@@ -32,7 +32,7 @@ class Dependencies(unittest.TestCase):
 
     def test_missing_module_guide_has_separate_approval_boundaries(self):
         root = Path(app.__file__).resolve().parents[1]
-        text = (root / 'examples/bootstrap-shared/skills/tbo-ansible/SKILL.md').read_text()
+        text = (root / 'examples/skills/tbo-ansible/SKILL.md').read_text()
         for phrase in ("couldn't resolve module/action", 'FQCN', 'ansible-doc -t module',
                        'ansible-galaxy collection list', 'requires_ansible', 'official',
                        'controller', 'managed target', 'delegate_to', 'ansible_python_interpreter',

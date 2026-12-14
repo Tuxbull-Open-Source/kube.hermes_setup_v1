@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-SKILLS = Path(__file__).resolve().parents[1] / 'examples/bootstrap-shared/skills'
+SKILLS = Path(__file__).resolve().parents[1] / 'examples/skills'
 NAMES = ('workspace-manager', 'workspace-git', 'architecture-decision',
          'linux-change-safety', 'ansible-role-template', 'hetzner-ansible-lab')
 
@@ -44,7 +44,7 @@ class Catalog(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which('git'), 'Git not available')
     def test_worktree_inspection_example(self):
-        source = SKILLS.parents[2]
+        source = SKILLS.parents[1]
         if not (source / '.git').exists():
             self.skipTest('source archive has no history for a local fixture')
         with tempfile.TemporaryDirectory() as tmp:

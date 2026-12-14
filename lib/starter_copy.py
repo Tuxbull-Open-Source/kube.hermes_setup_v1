@@ -26,7 +26,9 @@ def decode(payload):
 def validate_files(files):
     for name, text in files.items():
         parts = name.split('/')
-        if (not isinstance(text, str) or not (name in ('SOUL.md', 'workspace/AGENTS.md') or
+        if (not isinstance(text, str) or not (name == 'SOUL.md' or
+                (len(parts) >= 2 and parts[0] == 'workspace' and parts[1] != 'ansible' and
+                 all(re.fullmatch(r'[A-Za-z0-9_][A-Za-z0-9._-]*', p) for p in parts[1:])) or
                 (len(parts) >= 3 and parts[0] == 'skills' and parts[1].startswith('tbo-') and
                  parts[1] != 'tbo-ansible' and all(re.fullmatch(r'[A-Za-z0-9_][A-Za-z0-9._-]*', p) for p in parts)))):
             raise ValueError('Unsafe or unowned starter destination: ' + name)

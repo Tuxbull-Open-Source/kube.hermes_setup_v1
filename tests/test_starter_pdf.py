@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-RENDER = (Path(__file__).resolve().parents[1] / 'examples/bootstrap-shared/skills'
+RENDER = (Path(__file__).resolve().parents[1] / 'examples/skills'
           / 'tbo-markdown-pdf/scripts/render.py')
 REPORT = ('# Queue decision\n\n'
           + ('## Alternative\n\nKeep synchronous delivery for the first release.\n\n'

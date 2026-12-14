@@ -43,6 +43,52 @@ class ChoiceMenu(unittest.TestCase):
             os.close(master)
             os.close(slave)
 
+    def test_real_section_menu_back_review_and_save(self):
+        import fcntl
+        import json
+        import tempfile
+
+        from test_cli import BASE
+        with tempfile.TemporaryDirectory() as d:
+            source = Path(d) / 'answers.json'
+            source.write_text(json.dumps({k:v for k,v in BASE.items() if k not in ('ansible_bootstrap','ssh_keygen')}))
+            dst = Path(d) / 'private/config.json'
+            master, slave = pty.openpty()
+            try:
+                fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack('HHHH', 24, 100, 0, 0))
+                env = {'TERM': 'xterm', 'PATH': os.environ['PATH'], 'HOME': d}
+                with subprocess.Popen([sys.executable, '-I', '-B', str(ROOT/'lib/installer.py'), 'configure',
+                                       '--config', str(dst), '--from', str(source)], stdin=slave, stdout=slave,
+                                      stderr=slave, env=env) as proc:
+                    try:
+                        buf = b''
+                        steps = [(b'Enter selects', b'1\r'), (b'Enter selects', b'2\r'),
+                                 (b'Enter selects', b'5\r'), (b'bootstrap: enabled/disabled [enabled]:', b':back\n'),
+                                 (b'Enter selects', b'5\r'), (b'bootstrap: enabled/disabled [enabled]:', b'disabled\n'),
+                                 (b'Agent: enabled/disabled [enabled]:', b'\n'), (b'default true) [yes]:', b'\n'),
+                                 (b'Enter selects', b'7\r'), (b'Enter to return to setup:', b'\n'),
+                                 (b'Enter selects', b'7\r'), (b'Enter to return to setup:', b'yes\n'),
+                                 (b'Saved configuration', None)]
+                        for needle, keys in steps:
+                            end = time.monotonic() + 8
+                            while needle not in buf:
+                                self.assertLess(time.monotonic(), end, buf)
+                                if select.select([master], [], [], 0.1)[0]:
+                                    buf += os.read(master, 8192)
+                            buf = buf.split(needle, 1)[1]
+                            if keys:
+                                os.write(master, keys)
+                        self.assertEqual(proc.wait(timeout=5), 0)
+                    finally:
+                        if proc.poll() is None:
+                            proc.kill()
+            finally:
+                os.close(master)
+                os.close(slave)
+            saved = json.loads(dst.read_text())
+            self.assertEqual((saved['starter_role'], saved['ansible_bootstrap'], saved['ssh_keygen']),
+                             ('universal-system-architect', 'disabled', 'enabled'))
+
     def test_line_mode_retries_and_preserves_default(self):
         for data, want in [('bad\n2\n', 'a'), ('\n', 'none'), ('admin\n', 's')]:
             p = subprocess.run([sys.executable, '-c', DEMO], cwd=ROOT / 'lib', input=data,

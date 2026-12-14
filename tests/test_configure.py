@@ -93,7 +93,8 @@ class Configure(unittest.TestCase):
         self.assertEqual(saved['storage_size'], '20Gi')
         self.assertEqual(saved['public_url'], BASE['public_url'])
         self.assertEqual(saved['installation_id'], original['installation_id'])
-        self.assertNotIn('Save', p.stdout)
+        self.assertNotIn('Save desired configuration?', p.stdout)
+        self.assertIn('Saved configuration', p.stdout)
 
     def test_failed_discovery_never_invents_proxy_example(self):
         answers = {k: v for k, v in BASE.items() if k != 'trusted_proxies'}
@@ -338,8 +339,8 @@ class Configure(unittest.TestCase):
                     process.wait()
                 os.close(master)
 
-        answers = ['local', 'lab', 'hermes-lab', 'local-path', 'traefik', BASE['public_url'],
-                   '', '192.0.2.10/32', '2', '', 'enabled', 'no', 'username-password', 'owner', 'yes']
+        answers = ['2', 'local', 'lab', 'hermes-lab', 'local-path', 'traefik', BASE['public_url'],
+                   '', '192.0.2.10/32', '', 'enabled', 'no', 'username-password', 'owner', 'yes']
         rc, output = walk(answers)
         self.assertEqual(rc, 0, output)
         self.assertIn('Save desired configuration?', output)

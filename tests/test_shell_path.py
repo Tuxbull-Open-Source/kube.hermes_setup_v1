@@ -18,7 +18,7 @@ class ShellPathTests(unittest.TestCase):
                 (root / directory).mkdir(parents=True)
             expected = [str(root / d) for d in dirs]
             for name in ('.profile', '.bash_profile', '.bashrc'):
-                text = (ROOT / 'examples/bootstrap-shared/home' / name).read_text()
+                text = (ROOT / 'examples/home' / name).read_text()
                 text = text.replace('/opt/', str(root / 'opt') + '/')
                 script = root / name
                 script.write_text(text)

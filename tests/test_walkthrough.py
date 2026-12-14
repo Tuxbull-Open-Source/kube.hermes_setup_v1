@@ -48,7 +48,7 @@ class Walkthrough(unittest.TestCase):
 
     def test_discovered_values_are_confirmed_and_reads_are_projected_and_explicit(self):
         self.fake_tools()
-        p = self.run_walk('\n\nhermes-lab\n\n\nhttps://hermes.example.com\n' + '\n' * 6 +
+        p = self.run_walk('\n\n\nhermes-lab\n\n\nhttps://hermes.example.com\n' + '\n' * 5 +
                           'username-password\nowner\nyes\n')
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
         saved = json.loads(self.config.read_text())
@@ -96,7 +96,7 @@ class Walkthrough(unittest.TestCase):
 
     def test_ambiguous_context_requires_selection_before_cluster_reads(self):
         self.fake_tools(contexts='one\ntwo\n')
-        p = self.run_walk('\n\n')
+        p = self.run_walk('\n\n\n')
         self.assertNotEqual(p.returncode, 0)
         self.assertIn('Kubernetes context (required):', p.stdout)
         calls = self.log.read_text().splitlines()
@@ -106,7 +106,7 @@ class Walkthrough(unittest.TestCase):
     def test_multiple_classes_and_networks_never_get_arbitrary_defaults(self):
         self.fake_tools(storage='fast\tfalse\t<none>\nslow\tfalse\t<none>\n',
                         ingress='one\ttrue\ntwo\ttrue\n', nodes='10.1.0.0/24\n10.2.0.0/24\n')
-        p = self.run_walk('\n\nhermes-lab\nfast\none\nhttps://hermes.example.com\n' + '\n' * 6 +
+        p = self.run_walk('\n\n\nhermes-lab\nfast\none\nhttps://hermes.example.com\n' + '\n' * 5 +
                           'username-password\nowner\nyes\n')
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
         for prompt in ('Storage class for persistent data:', 'Ingress class for Webapp routing:'):
@@ -179,7 +179,7 @@ class Walkthrough(unittest.TestCase):
             self.assertIn('Hint: ls -la ~/.ssh/', output.getvalue())
 
     def test_remote_without_key_requires_absolute_existing_path(self):
-        p = self.run_walk('admin@host.example.com\nrelative\n\n')
+        p = self.run_walk('\nadmin@host.example.com\nrelative\n\n')
         self.assertNotEqual(p.returncode, 0)
         self.assertIn('SSH private key file for admin@host.example.com (absolute path):', p.stdout)
         self.assertIn('Use an existing readable absolute', p.stdout)
@@ -243,7 +243,8 @@ class Walkthrough(unittest.TestCase):
         os.close(slave)
         output = b''
         position = 0
-        steps = [('Where should kubectl run (local/user@host) ? [local]: ', 'bad target'),
+        steps = [('Starter choice [stock]: ', '2'),
+                 ('Where should kubectl run (local/user@host) ? [local]: ', 'bad target'),
                  ('Where should kubectl run (local/user@host) ? [local]: ', 'admin@host.example.com'),
                  ('SSH private key file for admin@host.example.com (absolute path) [' + str(key) + ']: ', ''),
                  ('Kubernetes context (required) [lab]: ', ''),
@@ -253,7 +254,6 @@ class Walkthrough(unittest.TestCase):
                  ('Webapp URL (required, e.g. https://hermes.example.com): ', 'https://hermes.example.com'),
                  ('Persistent data capacity including workspace (Mi/Gi) [10Gi]: ', ''),
                  ('Trusted proxy IPs/CIDRs, comma separated (absent means loopback only) [10.42.0.0/24]: ', ''),
-                 ('Starter choice [stock]: ', '2'),
                  ('Optional Ansible bootstrap: enabled/disabled [enabled]: ', ''),
                  ('Optional SSH key generation inside Hermes Agent: enabled/disabled [enabled]: ', ''),
                  ('Require approval for skill_manage writes: yes/no (default true) [yes]: ', ''),
@@ -300,7 +300,7 @@ class Walkthrough(unittest.TestCase):
         self.assertFalse(self.log.exists())
 
     def test_transport_first_and_invalid_target_retries_before_key_or_discovery(self):
-        p = self.run_walk('not-a-target\nlocal\n')
+        p = self.run_walk('\nnot-a-target\nlocal\n')
         self.assertIn('Where should kubectl run (local/user@host) ? [local]:', p.stdout)
         self.assertIn('Invalid SSH target', p.stdout)
         self.assertLess(p.stdout.index('Where should kubectl'), p.stdout.index('Kubernetes context'))

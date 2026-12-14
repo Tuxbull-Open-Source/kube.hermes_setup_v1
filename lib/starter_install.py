@@ -35,7 +35,7 @@ def plan(app, c, objects, exists, gateway):
                         'Completed first-install home PVC is absent; restore the backup, not an empty claim.')
         if not value or value.startswith('complete:'):
             return None  # incomplete legacy or already sealed, never mint a fresh token
-        match = re.fullmatch(r'pending:([a-f0-9]{32}):([a-z-]+):([a-f0-9]{64})', value)
+        match = re.fullmatch(r'pending:([a-f0-9]{32}):([a-z][a-z0-9]*(?:-[a-z0-9]+)*):([a-f0-9]{64})', value)
         app.require(match and match[2] == c.get('starter_role', 'none'),
                     'Pending first-install role differs; restore the original selection before resuming.')
         token, _, digest = match.groups()

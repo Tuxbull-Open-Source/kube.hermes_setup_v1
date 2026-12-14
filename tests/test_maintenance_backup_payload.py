@@ -103,9 +103,10 @@ class PayloadTests(unittest.TestCase):
                     original_add(archive, info, stream)
                     if info.name == 'file':
                         if change == 'socket':
-                            (root/'runtime').unlink()
+                            # Bind while the original still exists to guarantee distinct inodes.
                             with socket.socket(socket.AF_UNIX) as sock:
-                                sock.bind(str(root/'runtime'))
+                                sock.bind(str(root/'replacement'))
+                            (root/'replacement').replace(root/'runtime')
                         else:
                             (root/'file').write_bytes(b'modified')
                 with patch.object(p.tarfile.TarFile, 'addfile', change_after_read), self.assertRaisesRegex(ValueError, 'changed'):
