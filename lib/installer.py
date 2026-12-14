@@ -286,8 +286,14 @@ def configure(a):
         class Back(Exception):
             pass
 
+        screen = None
+        labels = {'none': 'Stock Hermes'}
+
+        def read_answer(label):
+            return screen.input(label) if screen else input(label)
+
         def prompt(label):
-            value = input(label)
+            value = read_answer(label)
             if menu and value.strip() == ':back':
                 raise Back
             return value
@@ -300,7 +306,8 @@ def configure(a):
             entries = catalog(Path(__file__).resolve().parents[1])
             choices = [(key, entry['alias'], entry['label']) for key, entry in entries.items()]
             section('Starter')
-            c['starter_role'] = choose('Starter choice', choices, c['starter_role'])
+            pick = screen.choose if screen else choose
+            c['starter_role'] = pick('Starter choice', choices, c['starter_role'])
             entry = entries[c['starter_role']]
             name = entry['label']
             print('Selected starter: ' + name)
@@ -326,6 +333,8 @@ def configure(a):
             if key in ("public_url", "issuer") and any(ch in default for ch in "@?#"):
                 display = "<invalid URL hidden; replace with a non-secret HTTPS URL>"
             suffix = f" [{display}]" if display else ''
+            if screen and key in FIELDS + EXTRA.get(c.get("mode"), []):
+                label = "* " + label
             answer = prompt(f"{label}{suffix}: ").strip()
             if not answer and key not in c and proposed:
                 answer = proposed
@@ -405,38 +414,49 @@ def configure(a):
 
         sections = ([] if old else ['Starter']) + ['Context', 'Kubernetes', 'Application', 'Options', 'Authentication / SSO']
         if menu:
-            actions = sections + ['Review and save', 'Cancel']
-            current = actions[0]
-            while True:
-                selected = choose('Setup menu', [(x, x.lower(), x) for x in actions], current)
-                require(selected != 'Cancel', 'Save cancelled; configuration unchanged.')
-                if selected == 'Review and save':
-                    try:
-                        ready = prepare(dict(c))
-                    except ValueError as exc:
-                        print('Cannot save:', exc)
-                        input('Enter to return to setup: ')
+            from setup_screen import overview, session
+            if not old:
+                from starter import catalog
+                labels.update({k:v['label'] for k,v in catalog(Path(__file__).resolve().parents[1]).items()})
+            with session() as screen:
+                actions = sections + ['Review and save', 'Cancel']
+                current = actions[0]
+                while True:
+                    options = [(x, x.lower(), x) for x in actions]
+                    if screen:
+                        screen.clear_notes()
+                        selected = screen.choose('Setup menu', options, current, overview(c, labels, FIELDS + EXTRA.get(c.get('mode'), [])))
+                        screen.section = selected
+                    else:
+                        selected = choose('Setup menu', options, current)
+                    require(selected != 'Cancel', 'Save cancelled; configuration unchanged.')
+                    if selected == 'Review and save':
+                        try:
+                            ready = prepare(dict(c))
+                        except ValueError as exc:
+                            print('Cannot save:', exc)
+                            read_answer('Enter to return to setup: ')
+                            continue
+                        summary(ready, 'Summary')
+                        if read_answer('Type yes to save, or Enter to return to setup: ').strip() == 'yes':
+                            c = ready
+                            break
                         continue
-                    summary(ready, 'Summary')
-                    if input('Type yes to save, or Enter to return to setup: ').strip() == 'yes':
-                        c = ready
-                        break
-                    continue
-                snapshot, prior_tools = dict(c), set(explicit_tools)
-                print('Enter keeps the displayed value. Type :back to discard this section and return.')
-                try:
-                    edit_section(selected)
-                except (Back, ValueError) as exc:
-                    c.clear()
-                    c.update(snapshot)
-                    explicit_tools.clear()
-                    explicit_tools.update(prior_tools)
-                    if isinstance(exc, ValueError):
-                        print('Section not applied:', exc)
-                        input('Enter to return to setup: ')
-                    current = selected
-                    continue
-                current = actions[actions.index(selected) + 1]
+                    snapshot, prior_tools = dict(c), set(explicit_tools)
+                    print('Enter keeps the displayed value. Type :back to discard this section and return.')
+                    try:
+                        edit_section(selected)
+                    except (Back, ValueError) as exc:
+                        c.clear()
+                        c.update(snapshot)
+                        explicit_tools.clear()
+                        explicit_tools.update(prior_tools)
+                        if isinstance(exc, ValueError):
+                            print('Section not applied:', exc)
+                            read_answer('Enter to return to setup: ')
+                        current = selected
+                        continue
+                    current = actions[actions.index(selected) + 1]
         else:
             for title in sections:
                 edit_section(title)

@@ -1,0 +1,141 @@
+"""One terminal session for overview, edits and review; no configuration writes."""
+import io
+import textwrap
+from contextlib import contextmanager, redirect_stdout
+
+
+def overview(c, labels, required):
+    groups = {
+        'Starter': [('Profile', 'starter_role')],
+        'Context': [('Execution', 'ssh_target'), ('Context', 'context')],
+        'Kubernetes': [('Namespace', 'namespace'), ('Storage', 'storage_class'), ('Ingress', 'ingress_class')],
+        'Application': [('URL', 'public_url'), ('Capacity', 'storage_size'), ('Trusted proxies', 'trusted_proxies')],
+        'Options': [('Ansible', 'ansible_bootstrap'), ('SSH keys', 'ssh_keygen'), ('Skill approval', 'skills_write_approval')],
+        'Authentication / SSO': [('Mode', 'mode')],
+    }
+    if c.get('ssh_target'):
+        groups['Context'].append(('Key path', 'ssh_identity'))
+    if c.get('mode') == 'oidc':
+        groups['Authentication / SSO'] += [('Issuer', 'issuer'), ('Client', 'client_id')]
+    elif c.get('mode') == 'username-password':
+        groups['Authentication / SSO'].append(('Username', 'username'))
+    defaults = {'ssh_target': 'local', 'trusted_proxies': 'loopback only', 'starter_role': 'none'}
+    result = {}
+    for group, fields in groups.items():
+        parts = []
+        for title, key in fields:
+            value = c.get(key, defaults.get(key, ''))
+            if key == 'starter_role':
+                value = labels.get(value, value)
+            if key in ('public_url', 'issuer') and any(char in str(value) for char in '@?#'):
+                value = '<invalid URL hidden>'
+            mandatory = key in required or key == 'ssh_identity'
+            parts.append(('*' if mandatory else '') + title + ': ' + (str(value) if value != '' else '<missing>'))
+        result[group] = ' | '.join(parts)
+    return result
+
+
+class Screen:
+    def __init__(self, window, curses):
+        self.win, self.c = window, curses
+        self.notes = io.StringIO()
+        self.section = 'Setup'
+
+    def clear_notes(self):
+        self.notes.seek(0)
+        self.notes.truncate()
+
+    def draw(self, rows, width):
+        self.win.erase()
+        for i, (text, style) in enumerate(rows):
+            self.win.addnstr(i, 0, text, width - 1, style)
+        self.win.refresh()
+
+    def choose(self, title, choices, current, details=None):
+        pos = [k for k, _, _ in choices].index(current)
+        self.win.clear()
+        while True:
+            h, w = self.win.getmaxyx()
+            if h < 6 or w < 24:
+                raise ValueError('Terminal is too small; enlarge it or use TERM=dumb.')
+            blocks, selected = [], 0
+            for i, (key, _, name) in enumerate(choices):
+                if i == pos:
+                    selected = len(blocks)
+                blocks.append((f'{i+1}. {name}', self.c.A_REVERSE if i == pos else 0))
+                if details and key in details:
+                    for line in textwrap.wrap(details[key], max(12, w-5)):
+                        blocks.append(('   '+line, self.c.A_BOLD if '*' in line else self.c.A_DIM))
+            room = h - 4
+            start = min(max(0, len(blocks)-room), max(0, selected-1))
+            self.draw([(title, self.c.A_BOLD), ('* required   <missing> = not set' if details else '', 0)] +
+                      blocks[start:start+room] + [('',0), ('Up/Down or number; Enter selects; Esc goes back.',0)], w)
+            ch = self.win.getch()
+            if ch in (self.c.KEY_UP, ord('k')):
+                pos = (pos-1) % len(choices)
+            elif ch in (self.c.KEY_DOWN, ord('j')):
+                pos = (pos+1) % len(choices)
+            elif ord('1') <= ch < ord('1') + min(len(choices),9):
+                pos = ch-ord('1')
+            elif ch in (10,13,self.c.KEY_ENTER):
+                return choices[pos][0]
+            elif ch in (27,ord('q')):
+                return 'Cancel' if details else current
+
+    def input(self, label):
+        notes = self.notes.getvalue().strip()
+        self.clear_notes()
+        self.win.clear()
+        value = ''
+        scroll = None
+        while True:
+            h, w = self.win.getmaxyx()
+            if h < 7 or w < 24:
+                raise ValueError('Terminal is too small; enlarge it or use TERM=dumb.')
+            width = w-2
+            lines = [row for line in notes.splitlines() for row in textwrap.wrap(line,width) or ['']]
+            labels = textwrap.wrap(label.strip(), width) or ['']
+            labels = labels[-max(1,h-6):]
+            room = h-5-len(labels)
+            last = max(0,len(lines)-room)
+            cursor = min(last, last if scroll is None else scroll)
+            self.draw([(self.section,self.c.A_BOLD),('',0)] + [(x,0) for x in lines[cursor:cursor+room]] +
+                      [(x,self.c.A_BOLD) for x in labels] + [('> '+value[-(width-3):]+'_',0),('',0),
+                      ('Enter accepts | Esc back | PgUp/PgDn details',0)],w)
+            ch = self.win.get_wch()
+            if ch in ('\r','\n',self.c.KEY_ENTER):
+                return value
+            if ch == '\x1b':
+                return ':back'
+            if ch in (self.c.KEY_BACKSPACE, '\x7f','\b'):
+                value=value[:-1]
+            elif ch in (self.c.KEY_PPAGE,self.c.KEY_NPAGE):
+                scroll=max(0,min(last,cursor+(room if ch == self.c.KEY_NPAGE else -room)))
+            elif isinstance(ch,str) and ch.isprintable():
+                value += ch
+
+
+@contextmanager
+def session():
+    try:
+        import curses
+    except ImportError:
+        yield None
+        return
+    try:
+        win = curses.initscr()
+    except (curses.error, OSError):
+        yield None
+        return
+    try:
+        curses.noecho()
+        curses.cbreak()
+        win.keypad(True)
+        screen = Screen(win,curses)
+        with redirect_stdout(screen.notes):
+            yield screen
+    finally:
+        win.keypad(False)
+        curses.nocbreak()
+        curses.echo()
+        curses.endwin()

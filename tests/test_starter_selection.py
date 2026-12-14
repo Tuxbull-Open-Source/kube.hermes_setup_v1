@@ -81,7 +81,8 @@ class Selection(unittest.TestCase):
             dst = base / 'private/config.json'
             selected = iter(['Starter', ARCH, 'Options', 'Options', 'Review and save', 'Review and save'])
             out = io.StringIO()
-            with (contextlib.redirect_stdout(out), patch.object(out, 'isatty', return_value=True),
+            with (patch('setup_screen.session', return_value=contextlib.nullcontext(None)),
+                  contextlib.redirect_stdout(out), patch.object(out, 'isatty', return_value=True),
                   patch.object(sys.stdin, 'isatty', return_value=True), patch('walkthrough.discover', return_value=[]),
                   patch('choice_menu.choose', side_effect=lambda *a: next(selected)),
                   patch('builtins.input', side_effect=['disabled', ':back', '', 'disabled', '', '', 'yes'])):
@@ -91,6 +92,30 @@ class Selection(unittest.TestCase):
                              (ARCH, 'enabled', 'disabled'))
             fields = json.JSONDecoder().raw_decode(out.getvalue().split('Saved configuration\n')[-1].split('fields):\n')[1])[0]
             self.assertEqual(fields, {k:v for k,v in saved.items() if k in installer.OPERATOR_FIELDS})
+
+    def test_overview_redaction_and_incomplete_save_refusal(self):
+        import contextlib
+        import io
+        from types import SimpleNamespace
+
+        import installer
+        from setup_screen import overview
+        rows = overview({'public_url':'https://user:DO-NOT-PRINT@example.invalid', 'mode':'oidc'},
+                        {'none':'Stock Hermes'}, installer.FIELDS + installer.EXTRA['oidc'])
+        self.assertNotIn('DO-NOT-PRINT', str(rows))
+        self.assertIn('*Issuer: <missing>', rows['Authentication / SSO'])
+        self.assertIn('Execution: local', rows['Context'])
+        with tempfile.TemporaryDirectory() as d, patch.dict('os.environ', {'TERM':'xterm'}, clear=True):
+            dst = Path(d) / 'private/config.json'
+            out = io.StringIO()
+            with (patch('setup_screen.session', return_value=contextlib.nullcontext(None)),
+                  contextlib.redirect_stdout(out), patch.object(out,'isatty', return_value=True),
+                  patch.object(sys.stdin,'isatty', return_value=True),
+                  patch('choice_menu.choose', side_effect=['Review and save','Cancel']),
+                  patch('builtins.input', return_value=''), self.assertRaisesRegex(ValueError, 'cancelled')):
+                installer.configure(SimpleNamespace(config=dst, source=None, non_interactive=False))
+            self.assertIn('Cannot save: Missing required configuration:', out.getvalue())
+            self.assertFalse(dst.exists())
 
     def test_selected_only_and_unsafe_sources(self):
         import starter

@@ -62,7 +62,10 @@ class ChoiceMenu(unittest.TestCase):
                                       stderr=slave, env=env) as proc:
                     try:
                         buf = b''
-                        steps = [(b'Enter selects', b'1\r'), (b'Enter selects', b'2\r'),
+                        transcript = bytearray()
+                        steps = [(b'Profile: Stock Hermes', None), (b'Enter selects', b'1\r'), (b'Enter selects', b'2\r'),
+                                 (b'Profile: Systems Architect', None), (b'Enter selects', b'2\r'),
+                                 (b'kubectl run', b'\x1b'),
                                  (b'Enter selects', b'5\r'), (b'bootstrap: enabled/disabled [enabled]:', b':back\n'),
                                  (b'Enter selects', b'5\r'), (b'bootstrap: enabled/disabled [enabled]:', b'disabled\n'),
                                  (b'Agent: enabled/disabled [enabled]:', b'\n'), (b'default true) [yes]:', b'\n'),
@@ -74,11 +77,15 @@ class ChoiceMenu(unittest.TestCase):
                             while needle not in buf:
                                 self.assertLess(time.monotonic(), end, buf)
                                 if select.select([master], [], [], 0.1)[0]:
-                                    buf += os.read(master, 8192)
+                                    chunk = os.read(master, 8192)
+                                    transcript.extend(chunk)
+                                    buf += chunk
                             buf = buf.split(needle, 1)[1]
                             if keys:
                                 os.write(master, keys)
                         self.assertEqual(proc.wait(timeout=5), 0)
+                        self.assertEqual(transcript.count(b'\x1b[?1049h'), 1)
+                        self.assertEqual(transcript.count(b'\x1b[?1049l'), 1)
                     finally:
                         if proc.poll() is None:
                             proc.kill()
