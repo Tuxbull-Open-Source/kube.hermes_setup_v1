@@ -108,7 +108,7 @@
 
 This replacement release consolidates the still-applicable installation, configuration,
 diagnostics and optional-tooling changes from v0.1.x and v0.2.0 with maintenance.
-Historical milestone acceptance remains in [Project status](PROJECT_DESCRIPTION.md).
+Historical milestone acceptance remains in [Project status](steering/PROJECT_DESCRIPTION.md).
 
 ### Breaking release scope
 
@@ -200,7 +200,7 @@ Historical milestone acceptance remains in [Project status](PROJECT_DESCRIPTION.
   No general reset/uninstall, provider setup or installer-managed backup system is added.
 - This is a deliberately bounded release, **not acceptance of every MS3 gate**.
   General profiles/seeding remain MS4. See [maintenance contracts and remaining
-  limits](docs/CMD_MAINTENANCE.md) and [the current roadmap](PROJECT_DESCRIPTION.md).
+  limits](docs/CMD_MAINTENANCE.md) and [the current roadmap](steering/PROJECT_DESCRIPTION.md).
 
 ## Historical releases
 
@@ -244,7 +244,7 @@ walkthrough, application behavior and final doctor report.
 - MS3 defines future maintenance commands, including full Velero backup and clean
   restore; MS4 covers profiles/general seeding. Neither is shipped in v0.2.0.
 - The v0.1.0 milestone allocation below is historical; the current roadmap is in
-  [PROJECT_DESCRIPTION.md](PROJECT_DESCRIPTION.md).
+  [PROJECT_DESCRIPTION.md](steering/PROJECT_DESCRIPTION.md).
 
 ## v0.1.0 (removed) — MS1 reached — 2026-12-12
 
@@ -271,4 +271,4 @@ based on recorded k3s checks and operator feedback, including end-user SSO.
 - Velero coverage/recovery acceptance and general profile seeding remain MS2.
 - Local unit/PTY and isolated checks are distinct from operator acceptance. Isolated
   API readiness is simulated; no claim of CI execution or new live cluster testing
-  is made by this release. See [project status](PROJECT_DESCRIPTION.md#ms1-acceptance-status).
+  is made by this release. See [project status](steering/PROJECT_DESCRIPTION.md#ms1-acceptance-status).

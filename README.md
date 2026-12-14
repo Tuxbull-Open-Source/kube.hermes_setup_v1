@@ -141,4 +141,4 @@ The verified single-PVC cold restore preserved addon binaries, workspace data
 and identities; it is not permission to erase any existing installation. See
 [maintenance validation](docs/CMD_MAINTENANCE.md#validation-and-remaining-acceptance).
 
-See [OPERATIONS.md](OPERATIONS.md) for options, OIDC prerequisites and validation commands; [PROJECT_DESCRIPTION.md](PROJECT_DESCRIPTION.md) defines the milestones.
+See [OPERATIONS.md](OPERATIONS.md) for options, OIDC prerequisites and validation commands; [PROJECT_DESCRIPTION.md](steering/PROJECT_DESCRIPTION.md) defines the milestones.
