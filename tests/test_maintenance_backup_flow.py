@@ -115,6 +115,22 @@ class FlowTests(unittest.TestCase):
         mocked.start()
         self.addCleanup(mocked.stop)
 
+    def test_create_ttl_through_cli(self):
+        import maintenance
+        parser, _ = maintenance.parser()
+        for mode in ('online', 'offline'):
+            for opts, expected in (([], '720h0m0s'), (['--ttl', '365d'], '8760h0m0s')):
+                args = parser.parse_args(['backup','create','--'+mode,'--confirm-namespace','test',*opts])
+                api = API()
+                output = io.StringIO()
+                with patch.object(b,'discover',return_value=(b.Client(api,api.c,'velero'),'rustfs')), redirect_stdout(output):
+                    self.assertEqual(b.run(api,api.c,args), 0)
+                self.assertEqual(api.backup['spec']['ttl'], expected)
+                self.assertIn('Retention: '+expected, output.getvalue().split('WARNING:')[0])
+        for bad in ('0d','-1h','1.5d','1year','999999999d','1d2h'):
+            with self.subTest(bad=bad), redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                parser.parse_args(['backup','create','--online','--ttl',bad])
+
     def test_explicit_namespace_confirmation(self):
         api = API()
         client = b.Client(api, api.c, 'velero')

@@ -24,6 +24,18 @@ WAIT_SECONDS = 14400
 POLL_SECONDS = 5
 
 
+DEFAULT_TTL = '720h0m0s'
+
+
+def retention(value):
+    match = re.fullmatch(r'([1-9][0-9]{0,6})([dh])', value)
+    if match:
+        hours = int(match[1]) * (24 if match[2] == 'd' else 1)
+        if hours <= (2**63 - 1) // 3_600_000_000_000:  # Velero uses Go time.Duration.
+            return f'{hours}h0m0s'
+    raise argparse.ArgumentTypeError('Expected positive whole days or hours within the Velero duration range, e.g. 365d or 48h.')
+
+
 def exact_name(value):
     if len(value) > 253 or not re.fullmatch(r'[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?', value):
         raise argparse.ArgumentTypeError('Expected one exact Kubernetes backup name; no wildcards.')
@@ -67,7 +79,7 @@ def volume_evidence(backup, pvbs):
     return success, len(keys), size, errors
 
 
-def backup_manifest(c, namespace, storage, name, mode, volumes, replicas, inventory):
+def backup_manifest(c, namespace, storage, name, mode, volumes, replicas, inventory, ttl=DEFAULT_TTL):
     return {'apiVersion': 'velero.io/v1', 'kind': 'Backup',
             'metadata': {'name': name, 'namespace': namespace, 'labels': {OWNER: c['installation_id']},
                          'annotations': {PREFIX+'mode': mode, PREFIX+'namespace': c['namespace'],
@@ -80,7 +92,7 @@ def backup_manifest(c, namespace, storage, name, mode, volumes, replicas, invent
                                            **({'matchExpressions': [{'key': 'pod-template-hash', 'operator': 'DoesNotExist'}]} if mode == 'online' else {})),
                      'includeClusterResources': False, 'snapshotVolumes': False,
                      'defaultVolumesToFsBackup': False, 'storageLocation': storage,
-                     'ttl': '720h0m0s', 'csiSnapshotTimeout': '10m0s',
+                     'ttl': ttl, 'csiSnapshotTimeout': '10m0s',
                      'itemOperationTimeout': '4h0m0s'}}
 
 
@@ -619,7 +631,7 @@ def capture_configuration(app, c):
     return old
 
 
-def create_backup(velero, c, storage, offline, *, confirm_namespace=None):
+def create_backup(velero, c, storage, offline, *, confirm_namespace=None, ttl=DEFAULT_TTL):
     if confirm_namespace is not None and confirm_namespace != c['namespace']:
         raise velero.app.InputError('--confirm-namespace does not match the saved target; nothing changed.')
     saved = capture_configuration(velero.app, c)
@@ -627,6 +639,7 @@ def create_backup(velero, c, storage, offline, *, confirm_namespace=None):
     replicas = deployment['spec']['replicas']
     mode = 'offline' if offline else 'online'
     print(('Offline' if offline else 'Online')+' backup', flush=True)
+    print('  Retention: '+ttl, flush=True)
     print(f'  Target: namespace {c["namespace"]}; home PVC and owned resources', flush=True)
     print(f'  Context: {c["context"]}', flush=True)
     print('  Application: '+('stopped during capture' if offline else 'stays running'), flush=True)
@@ -686,7 +699,7 @@ def create_backup(velero, c, storage, offline, *, confirm_namespace=None):
                             {helper['metadata']['uid']} | {v['pod_uid'] for v in latest_volumes}
                             or any(r['resource'] == 'replicasets.apps' for r in resources)):
             raise velero.app.InputError('Online inventory must contain exactly the original gateway Pod and neutral carrier; no ReplicaSets.')
-        body = backup_manifest(c, velero.c['namespace'], storage, name, mode, volumes, replicas, resources)
+        body = backup_manifest(c, velero.c['namespace'], storage, name, mode, volumes, replicas, resources, ttl)
         if not offline:
             body['metadata']['annotations'][PREFIX+'inventory-policy'] = 'online-additional-pods-v1'
         body['metadata']['annotations'].update({PREFIX+'config': json.dumps(saved, sort_keys=True), PREFIX+'format': payload.FORMAT, PREFIX+'payload': json.dumps(evidence, sort_keys=True)})
@@ -791,7 +804,7 @@ def run(app, c, args):
     if args.backup_command == 'delete':
         return delete_many(velero, c, args.backup, force=args.force)
     if args.backup_command == 'create':
-        return create_backup(velero, c, storage, args.offline, confirm_namespace=args.confirm_namespace)
+        return create_backup(velero, c, storage, args.offline, confirm_namespace=args.confirm_namespace, ttl=args.ttl or DEFAULT_TTL)
     raise app.InputError('Unknown backup command.')
 
 
@@ -802,6 +815,8 @@ def configure_parser(subparsers):
     mode = create.add_mutually_exclusive_group(required=True)
     mode.add_argument('--online', action='store_true', help='Keep app running; best-effort archive with recorded omissions/changes; dirty/unverified, not a database/point-in-time snapshot')
     mode.add_argument('--offline', action='store_true', help='Stop writers; capture through a neutral helper Pod')
+    create.add_argument('--ttl', type=retention, default=None, metavar='DURATION',
+                        help='Retention for this backup only, in whole days or hours (e.g. 365d or 48h; default 30d)')
     create.add_argument('--confirm-namespace', metavar='NAMESPACE', help='Confirm the exact saved namespace instead of typing it interactively; all checks still apply')
     actions.add_parser('list', help='List this installation; size is reported volume-data bytes processed, not PVC capacity or physical/deduplicated storage')
     delete = actions.add_parser('delete', help='Delete exact recovery points after preflighting all names; stop on first failure')
