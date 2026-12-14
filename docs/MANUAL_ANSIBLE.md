@@ -72,7 +72,7 @@ Unchanged repeat install verifies without writes or a restart.
 
 Template provenance: the original `examples/bootstrap-shared/workspace/ansible/` files were copied
 from `kube.hermes_setup` commit `019b9147e97c12631c25990930dc822abe2b56c7`.
-The upstream MIT notice is preserved in [Third-party notices](../THIRD_PARTY_NOTICES.md).
+The upstream MIT notice is preserved in [Third-party notices](THIRD_PARTY_NOTICES.md).
 Absolute workspace paths and requirements examples were adapted, forced `ssh -F`
 removed, and the new template pins the interpreter to the addon Python. The
 reference install/configure scripts were not copied or executed. The README and
