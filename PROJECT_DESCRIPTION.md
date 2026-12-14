@@ -348,12 +348,12 @@ Checked design items record decisions, not shipped behavior. Check delivery and 
 
 - [x] `tbo-workspace-manager`: close out a sample task without deleting unknown files or losing its deliverable.
 - [x] `tbo-workspace-git`: distinguish disposable fixtures from dirty worktrees, unpublished commits and open reviews.
-- [ ] `tbo-architecture-decision`: produce a decision record with alternatives, a recommendation and a test that could disprove it.
-- [ ] `tbo-linux-triage`: exercise the local draft on a sample incident; distinguish evidence from inference and stop before repair.
-- [ ] `tbo-linux-change-safety`: exercise manual and fleet approval examples, including uncertain dispatch without duplicate launch.
-- [ ] `tbo-ansible`: verify the existing option-owned skill and local workspace additions with both starters; no duplicate seed.
+- [x] `tbo-architecture-decision`: produce a decision record with alternatives, a recommendation and a test that could disprove it.
+- [x] `tbo-linux-triage`: exercise the local draft on a sample incident; distinguish evidence from inference and stop before repair.
+- [x] `tbo-linux-change-safety`: exercise manual and fleet approval examples, including uncertain dispatch without duplicate launch.
+- [x] `tbo-ansible`: verify the existing option-owned skill and local workspace additions with both starters; no duplicate seed.
 - [x] `tbo-ansible-role-template`: demonstrate fact-based dispatch, shared fallback and idempotency on a representative role.
-- [ ] `tbo-hetzner-ansible-lab`: qualify the approval, provisioning, evidence and teardown procedure; distinguish dry-run from authorized live proof.
+- [x] `tbo-hetzner-ansible-lab`: exercised the approval, provisioning uncertainty, evidence and teardown checks offline. No real cloud provisioning or teardown is claimed. See [executable acceptance worksheets](docs/MS4_SKILL_ACCEPTANCE.md).
 - [x] `tbo-markdown-pdf`: `tests/test_starter_pdf.py` exercised a three-page text-first report (selectable text, table, code, HTTP link, metadata, refusal to overwrite or fetch an image). Visual inspection of all three synthetic pages found no overlap, clipping or blank pages. Code or links may flow onto the next page. Rich diagram rendering is not qualified.
 
 **Installer, acceptance and release**

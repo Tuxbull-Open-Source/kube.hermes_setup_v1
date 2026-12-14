@@ -2,6 +2,8 @@
 
 Status: development evidence, not release or production acceptance.
 
+The native launcher now has repeatable tests for Stock, Architect and Administrator, explicit overrides and unattended precedence. Both specialist profiles preserved edited files, an intentionally deleted skill, and operator memory on repeat delivery and in a cold archive restored to a fresh local directory. `tests/test_ms4_native_lifecycle.py` exercises these paths on disk, not through a running gateway or Velero. The [starter-skill worksheets](MS4_SKILL_ACCEPTANCE.md) distinguish local exercises from real host or cloud changes. The backup CLI tests exercise both default and explicit TTL through online and offline creation fixtures. The remaining live acceptance is a persistent fresh install, actual upgrade and Velero restore; release publication is separate.
+
 - The integrated local tree passed `python3 -m unittest discover -s tests -q` (344 tests), Ruff for Python 3.10, shell syntax for the four entry points and shared shell launcher, and `git diff --check`.
 - Both real bundles passed Kubernetes server-side dry-run admission for the temporary copy Pod in an existing QA namespace.
 - Two authorized ephemeral Pods used the QA gateway's digest-pinned image with a private emptyDir replacing the normal home mount. The installer-generated copy container ran as init; a non-root verification container recomputed the digest of every text file in the receipt, checked the expected role, and verified no memory or Ansible-option-owned skill was seeded. Architect: 20 files; Administrator: 22 files. Both succeeded. UID-scoped removal and absence were verified. Namespace UID, gateway deployment UID/generation/readiness, home PVC UID/phase and gateway image were unchanged.
