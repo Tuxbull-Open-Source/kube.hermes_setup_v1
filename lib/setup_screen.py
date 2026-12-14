@@ -1,6 +1,7 @@
 """One terminal session for overview, edits and review; no configuration writes."""
 import io
 import textwrap
+import unicodedata
 from contextlib import contextmanager, redirect_stdout
 
 
@@ -45,10 +46,14 @@ class Screen:
         self.notes.seek(0)
         self.notes.truncate()
 
-    def draw(self, rows, width):
+    def draw(self, rows, width, *, input_row=None):
         self.win.erase()
         for i, (text, style) in enumerate(rows):
             self.win.addnstr(i, 0, text, width - 1, style)
+            if i == input_row:
+                insertion = self.win.getyx()  # terminal columns, not Python string length
+        if input_row is not None:
+            self.win.move(*insertion)
         self.win.refresh()
 
     def choose(self, title, choices, current, details=None):
@@ -99,9 +104,20 @@ class Screen:
             room = h-5-len(labels)
             last = max(0,len(lines)-room)
             cursor = min(last, last if scroll is None else scroll)
-            self.draw([(self.section,self.c.A_BOLD),('',0)] + [(x,0) for x in lines[cursor:cursor+room]] +
-                      [(x,self.c.A_BOLD) for x in labels] + [('> '+value[-(width-3):]+'_',0),('',0),
-                      ('Enter accepts | Esc back | PgUp/PgDn details',0)],w)
+            rows = [(self.section,self.c.A_BOLD),('',0)] + [(x,0) for x in lines[cursor:cursor+room]]
+            rows.extend((x,self.c.A_BOLD) for x in labels[:-1])
+            # Scroll the field horizontally when its insertion point would wrap.
+            suffix = []
+            cells = 0
+            for char in reversed(labels[-1] + ' ' + value):
+                cells += 0 if unicodedata.combining(char) else 2 if unicodedata.east_asian_width(char) in 'WF' else 1
+                if cells > width or len(suffix) >= width:
+                    break
+                suffix.append(char)
+            input_row = len(rows)
+            rows.extend([(''.join(reversed(suffix)), self.c.A_BOLD), ('',0),
+                         ('Enter accepts | Esc back | PgUp/PgDn details',0)])
+            self.draw(rows,w,input_row=input_row)
             ch = self.win.get_wch()
             if ch in ('\r','\n',self.c.KEY_ENTER):
                 return value
