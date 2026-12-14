@@ -4,10 +4,10 @@ A lightweight Kubernetes installer for the official Hermes Agent 1.x image and i
 
 **Lab use only. Never use this proof-of-concept installer in production.** Upgrading a customized installation requires familiarity with Kubernetes, Hermes and the recovery procedure.
 
-**[v0.4.0-rc.2 — Operator documentation](CHANGELOG.md#v040-rc2--operator-documentation)** reorganizes the manuals for the MS4 installer. The starter profiles, setup menu and backup features are unchanged from RC1. Try the candidate from a separate checkout:
+**[v0.4.0-rc.3 — Feature overview and release management](CHANGELOG.md#v040-rc3--feature-overview-and-release-management)** adds the feature overview below and RC-aware installer release discovery/switching. This remains a lab prerelease, not stable MS4 promotion. Try the candidate from a separate checkout:
 
 ```sh
-git clone --branch v0.4.0-rc.2 --depth 1 https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1.git
+git clone --branch v0.4.0-rc.3 --depth 1 https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1.git
 cd kube.hermes_setup_v1
 ./configure.sh
 ```
@@ -15,6 +15,49 @@ cd kube.hermes_setup_v1
 Saving configuration does not deploy. The [MS4 QA report](steering/MS4_QA.md) distinguishes local recovery tests from the persistent install, live upgrade and Velero restore checks still required for stable promotion. For the previous stable release, see [v0.3.6](https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1/releases/tag/v0.3.6).
 
 ![Hermes Webapp desktop with chat navigation on the left, an active conversation in the center, and a terminal running an Ansible localhost check on the right.](docs/images/hermes-webapp-desktop.png)
+
+## Features
+
+### Configuration and agent environment
+
+| Feature | What it provides |
+| --- | --- |
+| **Interactive instance configuration** | Guided `configure.sh` setup with field editing, validation and review; JSON and environment inputs for unattended configuration. |
+| **Built-in starter profiles** | Stock Hermes, Systems Architect or Systems Administrator, selected for a fresh installation. |
+| **Built-in skill seeding** | Deliver the selected starter skills once; preserve later operator edits, memory and intentionally deleted skills. |
+| **Optional Ansible development environment** | A dedicated pinned Python/Ansible environment, prepared workspace, templates and `tbo-ansible` guidance for agents; separate from Hermes' own Python environment. |
+| **[Local Chromium](https://github.com/NousResearch/hermes-agent/blob/v1.0.3/Dockerfile)** | The official Hermes runtime image supplies local Chromium for browser automation; no separate browser container is required. Browser availability is an upstream image capability, not starter seeding. |
+| **Native login or OIDC SSO** | Native username/password authentication or integration with an existing identity provider; TLS and provider configuration remain operator-owned. |
+| **Persistent agent data and workspace** | One home PVC contains configuration, skills, agent data and the ordinary workspace directory. |
+| **Optional outgoing SSH identity** | Create-only persistent SSH keys; existing identities are preserved. |
+| **Local or SSH-based management** | Run kubectl locally or on a selected SSH administration host, without installer-side sudo. |
+
+### Health checks, maintenance and recovery
+
+| Command | What it provides |
+| --- | --- |
+| **`doctor.sh`** | Configuration-aware health checks for deployment, storage, routing, authentication and optional tooling, with OK/WARN/FAIL/SKIP results. |
+| **`maintenance.sh status`** | Readiness, running image, home PVC and managed running-versus-saved settings. |
+| **`maintenance.sh restart`** | A confirmed gateway restart without applying pending configuration or upgrading the application. |
+| **`maintenance.sh plan`** | Review an application upgrade against the installer-tested baseline, `--latest-stable`, or an explicit `--version`; save a protected plan. |
+| **`maintenance.sh upgrade PLAN`** | Apply the reviewed plan with stale-state guards, rollout verification and authentication checks. |
+| **`maintenance.sh check-release`** | Discover published installer releases, including release candidates, with changelogs and alignment hints. |
+| **`maintenance.sh switch-release`** | Select a published installer tag or use `--release TAG`; switch only a clean checkout, without changing the running application. |
+| **`maintenance.sh backup create`** | Online best-effort or offline cold capture through existing Velero, with per-backup retention and optional operator notes. |
+| **`maintenance.sh backup list` / `delete`** | Aligned recovery-point listings and guarded deletion of explicitly selected backups. |
+| **`maintenance.sh restore`** | Clean replacement on fresh storage, with archive and captured-content verification rather than merging with existing data. |
+| **`maintenance.sh show-passwords` / `rotate-passwords`** | Explain hash-only native credentials or OIDC setup; rotate native passwords by private prompt, generation or environment input within supported runtime limits. |
+
+**Two distinct lifecycles:** `check-release` and `switch-release` manage this
+installer's source checkout. `plan` and `upgrade` manage the deployed Hermes image
+and reviewed settings. Neither release discovery nor source switching upgrades an
+application automatically.
+
+**Scope:** starter delivery is first-install-only; existing installations are not
+reseeded. Ansible and SSH are optional and explicit selections win. Online backups
+are not application-consistent snapshots; restore is destructive and confirmed.
+Velero, TLS and identity providers remain operator-managed. See the [command manuals](#scripts)
+and [MS4 acceptance scope](steering/MS4_QA.md), including the outstanding live gates.
 
 ## Prerequisites
 

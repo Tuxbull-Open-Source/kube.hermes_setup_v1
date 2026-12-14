@@ -1,5 +1,24 @@
 # Changelog
 
+## v0.4.0-rc.3 — Feature overview and release management
+
+- Add a README feature overview covering interactive/unattended configuration,
+  one-time starter profile and skill delivery, optional Ansible/SSH tooling,
+  runtime-provided local Chromium, authentication and persistent storage.
+- Describe doctor, status/restart, application plan/upgrade, backup retention/notes,
+  clean restore and credential maintenance explicitly. Distinguish application
+  upgrades from installer source-release switching.
+- Include post-RC2 release management: show published stable and RC releases and
+  switch clean installer checkouts with `switch-release` / `--release TAG`, without
+  deploying or changing the running application.
+- Record the operator's complete RC2 installation and positive running-application
+  feedback; do not infer all-starter upgrade/restore acceptance from that feedback.
+- Validation: 366 tests executed successfully with one skipped optional PDF-toolchain
+  test; Ruff, shell syntax and whitespace checks passed.
+- Lab prerelease only. Existing candidate tags and the stable release are retained;
+  the remaining MS4 live acceptance gates remain documented under `steering/`.
+
+
 ## v0.4.0-rc.2 — Operator documentation
 
 - Start from the illustrated README and follow the command manuals for [configure](docs/CMD_CONFIGURE.md), [install](docs/CMD_INSTALL.md), [doctor](docs/CMD_DOCTOR.md) and [maintenance](docs/CMD_MAINTENANCE.md).

@@ -358,6 +358,10 @@ Checked design items record decisions, not shipped behavior. Check delivery and 
 
 **Installer, acceptance and release**
 
+- [x] Operator confirms complete RC2 installation and a running application with
+  excellent functional feedback; ongoing operator testing continues. Selected
+  starter not specified. This is not merely wizard acceptance.
+
 - [x] Implement wizard selection and shared preflight. Reject missing skills and duplicate destinations before the first cluster or PVC write, naming both sources for a collision.
 - [x] Implement one-time installation, a persistent seed receipt, and safe resumption of an interrupted first install. Never infer freshness from an absent receipt.
 - [ ] Verify fresh installs for all three choices, including `None`; preserve explicit tool choices and confirm role selection does not grant access or install dependencies.
