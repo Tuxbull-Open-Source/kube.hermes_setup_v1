@@ -64,7 +64,7 @@ class Selection(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d, patch.dict('os.environ', {}, clear=True):
             base = Path(d)
             source = base / 'answers.json'
-            source.write_text(json.dumps({**BASE, 'ssh_keygen': 'enabled', 'starter_role': ADMIN}))
+            source.write_text(json.dumps({**BASE, 'ansible_bootstrap': 'disabled', 'ssh_keygen': 'enabled', 'starter_role': ADMIN}))
             dst = base / 'private/config.json'
             args = SimpleNamespace(config=dst, source=source, non_interactive=False)
             # Isolate the prompt/precedence contract; test_shipping_bundles checks the catalog.

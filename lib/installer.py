@@ -204,6 +204,7 @@ def configure(a):
         old = validate(load(path))
     c = dict(old) if old else {"storage_size": "10Gi",
                                "ansible_bootstrap": "disabled", "ssh_keygen": "disabled"}
+    explicit_tools = set()
     c.setdefault('skills_write_approval', True)
     if not old:
         c['starter_role'] = 'none'
@@ -223,6 +224,7 @@ def configure(a):
             print("Legacy installation_id ignored as input; identity is managed internally.")
         require(all(v.strip() for v in source.values() if isinstance(v, str)),
                 "Blank input values are invalid; omit fields to retain saved settings.")
+        explicit_tools.update(source.keys() & {"ansible_bootstrap", "ssh_keygen"})
         c.update(source)
     # Never inspect arbitrary environment values, and never apply ENV in install/doctor.
     for key, name in CONFIG_ENV.items():
@@ -230,6 +232,8 @@ def configure(a):
         if value:
             require(value.strip() and all(ch.isprintable() for ch in value),
                     "Invalid configuration ENV value; use nonblank printable text.")
+            if key in ('ansible_bootstrap', 'ssh_keygen'):
+                explicit_tools.add(key)
             if key == 'skills_write_approval':
                 require(value in ('true', 'false'), name + ' must be exactly true or false.')
                 c[key] = value == 'true'
@@ -292,7 +296,11 @@ def configure(a):
                 name = next(name for role, _, name in choices if role == c['starter_role'])
                 print('Selected starter: ' + name)
                 if c['starter_role'] != 'none':
-                    print(f'Suggested tools for {name}: Ansible and SSH (optional; defaults unchanged).')
+                    for tool in ('ansible_bootstrap', 'ssh_keygen'):
+                        if tool not in explicit_tools:
+                            c[tool] = 'enabled'
+                    print(f'Suggested tools for {name}: Ansible and SSH. Enter accepts the shown defaults; '
+                          'type disabled to opt out. Explicit settings are preserved.')
             ask(key, label)
             if key == 'context':
                 require(re.fullmatch(CONTEXT, c.get('context', ''), re.ASCII),

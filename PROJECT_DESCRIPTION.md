@@ -338,7 +338,7 @@ Checked design items record decisions, not shipped behavior. Check delivery and 
 
 **Decisions and starter content**
 
-- [x] Agree install choices: stock by default, Architect, Administrator. Roles suggest tools without enabling them.
+- [x] Agree install choices: stock by default, Architect, Administrator. In fresh interactive setup, specialist roles suggest enabled tool defaults; explicit choices take precedence.
 - [x] Agree ownership: seed only on fresh install; no seeded user or environment memory; later alignment starts in an agent session.
 - [x] Agree catalog naming, workspace cleanup responsibilities, and exclusions (see catalog below).
 - [x] Finalize the selection: both specialized starters use workspace management, Git workspace, OS-aware role scaffolding, disposable lab qualification and Markdown PDF. Architect adds architecture decisions; Administrator adds Linux triage and change safety. Only the Ansible option seeds `tbo-ansible`.
@@ -368,7 +368,7 @@ Checked design items record decisions, not shipped behavior. Check delivery and 
 
 Starter selection and first-install delivery are under local qualification. See the [MS4 QA checkpoint](docs/MS4_QA.md) for what has passed and what is not yet verified end to end.
 
-- **Choose once.** On a new installation, `configure.sh` offers **None — stock Hermes** (default, no role content), **Systems Architect** (`universal-system-architect`), and **Systems Administrator** (`universal-system-administrator`). Personal Assistant is not offered. The wizard may suggest tools, but recommendations do not change defaults or override explicit SSH or Ansible choices.
+- **Choose once.** On a new installation, `configure.sh` offers **None — stock Hermes** (default, no role content), **Systems Architect** (`universal-system-architect`), and **Systems Administrator** (`universal-system-administrator`). Personal Assistant is not offered. The fresh interactive wizard preselects Ansible and SSH for Architect and Administrator unless specified by answers or environment. Operators may override each prompt. Stock and unattended defaults remain disabled; existing installations are unchanged.
 - **Seed the role, not the user.** Before first startup, `install.sh` seeds the selected role's `SOUL.md`, selected skills, and optional workspace guidance such as `AGENTS.md`. Do not create, populate, replace, or clear `memories/USER.md` or `memories/MEMORY.md` as part of a starter. Leave runtime-created and operator-owned memory alone.
 - **Validate before installing.** On a fresh install, resolve only the selected starter: each referenced skill must exist and each destination skill name must have exactly one source. Roles may reuse shared skills. Reject duplicate selections and shared/local collisions even if the files are identical; report the role, skill and conflicting sources. No override switch or content comparison. Use the same validation in configuration and before the installer's first cluster or PVC write. Do not audit an existing installation against the starter.
 - **Hand ownership to the operator.** Only an interrupted first installation may resume its pending seed. A rerun, upgrade, or restore must neither overwrite edits nor recreate deleted starter files. An existing installation without a seed receipt is not a new installation. On update, report that profile and skill alignment is outside the installer's scope and must be initiated from an agent session.
