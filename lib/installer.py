@@ -404,7 +404,7 @@ def configure(a):
                 auth_field('issuer', 'SSO provider URL (required, e.g. https://sso.example.com)',
                     "Use the identity provider's issuer URL, not the Hermes Webapp URL. Provider paths are allowed.\n"
                     "Hint: Check your provider's OpenID Connect discovery document (.well-known/openid-configuration) and use its issuer value.\n"
-                    "Docs: OPERATIONS.md#authentication-and-exposure")
+                    "Docs: docs/CMD_INSTALL.md#authentication-and-exposure")
                 auth_field('client_id', 'SSO application ID (required, e.g. hermes-test)',
                     "Use the client ID of the Hermes application registered with the SSO provider, not a username or password.\n"
                     "Hint: Use the same client ID in your SSO provider's application registration.")

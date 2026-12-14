@@ -56,7 +56,7 @@ The following retains the applicable MS1 contract and acceptance evidence.
 
 Input precedence: interactive answer → supported nonempty `HERMES_SETUP_*` ENV → explicit input file → saved settings → documented defaults. Noninteractive mode never prompts and fails without saving when required settings are missing or invalid. Install and doctor use saved settings, not configuration-input ENV overrides.
 
-Configuration is protected, Git-ignored JSON under `.state/`. Internal installation identity is preserved. General destructive changes and unsupported drift are rejected. See [Operations](../OPERATIONS.md) for accepted changes and flags.
+Configuration is protected, Git-ignored JSON under `.state/`. Internal installation identity is preserved. General destructive changes and unsupported drift are rejected. See [Install manual](../docs/CMD_INSTALL.md) for accepted changes and flags.
 
 ### Application, storage and authentication
 

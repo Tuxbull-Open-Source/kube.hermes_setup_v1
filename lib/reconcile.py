@@ -207,7 +207,7 @@ def handle(app, c, a, objects):
     for key in changes:
         print('  ' + key + ': ' + json.dumps(old.get(key)) + ' -> ' + json.dumps(c.get(key)), flush=True)
     print('One gateway restart. Home PVC, provider files and signing material retained. Old policies/secrets retained for recovery.', flush=True)
-    print('Policy owns the bundled auth-plugin deny-list; upstream replaces plugins.disabled rather than merging custom disable preferences. Review OPERATIONS.md before approval.', flush=True)
+    print('Policy owns the bundled auth-plugin deny-list; upstream replaces plugins.disabled rather than merging custom disable preferences. Review docs/CMD_INSTALL.md before approval.', flush=True)
     if feature_revision:
         print('Also updates reviewed addon/PATH policies; read-only addon preflight must pass first.', flush=True)
     app.approve(c, a)

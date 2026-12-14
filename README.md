@@ -40,7 +40,7 @@ Acceptance evidence lives under `steering/`: [maintenance QA](steering/MAINTENAN
 | Script | Purpose |
 | --- | --- |
 | [`configure.sh`](docs/CMD_CONFIGURE.md) | Collect the cluster context, namespace, Ingress route, authentication settings, and storage selection. Save the settings in a protected, Git-ignored directory inside the checkout without changing the cluster. |
-| `install.sh` | Validate and apply the saved configuration, deploy Hermes with persistent storage, create the Ingress route, and check readiness. |
+| [`install.sh`](docs/CMD_INSTALL.md) | Validate and apply the saved configuration, deploy Hermes with persistent storage, create the Ingress route, and check readiness. |
 | [`doctor.sh`](docs/CMD_DOCTOR.md) | Diagnose configuration, deployment, storage, routing, and authentication-gate problems without changing the installation. |
 | [`maintenance.sh`](docs/CMD_MAINTENANCE.md) | Inspect, restart, plan reviewed changes, integrate backup/clean restore with existing Velero, and handle native credentials within documented limits. |
 
@@ -66,7 +66,7 @@ In the Context section, choose where kubectl runs: local or a remote SSH target.
 Enter uses local execution unless an explicit remote target is already configured.
 It then offers bounded read-only context/class/Pod-CIDR discovery through that transport;
 cluster reads always use your confirmed context. Suggestions never deploy anything.
-See [input fields and precedence](OPERATIONS.md#configure-inputs-and-desired-state).
+See [input fields and precedence](docs/CMD_CONFIGURE.md#configure-inputs-and-desired-state).
 Saving edits does not deploy them. Normal install reviews supported auth, public-URL,
 proxy and optional-feature changes; unsupported/destructive drift still stops.
 
@@ -141,4 +141,4 @@ The verified single-PVC cold restore preserved addon binaries, workspace data
 and identities; it is not permission to erase any existing installation. See
 [maintenance validation](docs/CMD_MAINTENANCE.md#validation-and-remaining-acceptance).
 
-See [OPERATIONS.md](OPERATIONS.md) for options, OIDC prerequisites and validation commands; [PROJECT_DESCRIPTION.md](steering/PROJECT_DESCRIPTION.md) defines the milestones.
+See [install manual](docs/CMD_INSTALL.md) for OIDC prerequisites, reconciliation and verification; [PROJECT_DESCRIPTION.md](steering/PROJECT_DESCRIPTION.md) defines the milestones.
