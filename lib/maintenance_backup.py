@@ -656,6 +656,15 @@ def create_backup(velero, c, storage, offline, *, confirm_namespace=None, ttl=DE
     print('  Application: '+('stopped during capture' if offline else 'stays running'), flush=True)
     print('  Staging: read-only source PVC; separate disk emptyDir ('+saved['storage_size']+')', flush=True)
     print('  Scope: includes tagged caches, credentials and SSH identities. Sparse files expand to logical bytes; capacity/read/storage failures remain errors. No global Velero policy is changed.', flush=True)
+    if note is None and sys.stdin.isatty():
+        while True:
+            answer = input('Backup note (optional; Enter leaves it empty): ')
+            if not answer.strip():
+                break
+            if valid_note(answer):
+                note = answer.strip()
+                break
+            print('Use up to 80 printable characters on one line.')
     warning = ('Offline capture causes downtime and may leave the gateway stopped on interruption.' if offline else
                'Online best-effort capture never stops, restarts or pauses the app. Runtime objects may be omitted and files may change; omissions/changes are recorded. Consistency is dirty/unverified even when none are observed. This is NOT a database-consistent or point-in-time snapshot.')
     print(flush=True)
@@ -828,7 +837,7 @@ def configure_parser(subparsers):
     mode = create.add_mutually_exclusive_group(required=True)
     mode.add_argument('--online', action='store_true', help='Keep app running; best-effort archive with recorded omissions/changes; dirty/unverified, not a database/point-in-time snapshot')
     mode.add_argument('--offline', action='store_true', help='Stop writers; capture through a neutral helper Pod')
-    create.add_argument('--note', type=backup_note, help='Short non-secret note shown by backup list (1–80 printable characters; optional)')
+    create.add_argument('--note', type=backup_note, help='Short non-secret note shown by backup list (1–80 printable characters; if omitted, a terminal prompts, Enter skips)')
     create.add_argument('--ttl', type=retention, default=None, metavar='DURATION',
                         help='Retention for this backup only, in whole days or hours (e.g. 365d or 48h; default 30d)')
     create.add_argument('--confirm-namespace', metavar='NAMESPACE', help='Confirm the exact saved namespace instead of typing it interactively; all checks still apply')

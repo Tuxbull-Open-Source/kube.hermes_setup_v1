@@ -136,6 +136,17 @@ class FlowTests(unittest.TestCase):
             with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
                 parser.parse_args(['backup','create','--online','--note',invalid])
 
+    def test_optional_note_prompt(self):
+        for tty, supplied, typed, expected in ((True,None,'skill testing','skill testing'),
+                                               (True,None,'',None), (True,'pre-upgrade',None,'pre-upgrade'),
+                                               (False,None,None,None)):
+            api = API()
+            with (patch.object(sys.stdin,'isatty',return_value=tty), redirect_stdout(io.StringIO()),
+                  patch('builtins.input', side_effect=[] if typed is None else [typed]) as ask):
+                b.create_backup(b.Client(api,api.c,'velero'),api.c,'rustfs',False,confirm_namespace='test',note=supplied)
+            self.assertEqual(api.backup['metadata']['annotations'].get(b.PREFIX+'note'),expected)
+            self.assertEqual(ask.call_count,int(typed is not None))
+
     def test_create_ttl_through_cli(self):
         import maintenance
         parser, _ = maintenance.parser()

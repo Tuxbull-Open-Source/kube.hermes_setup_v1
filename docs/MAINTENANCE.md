@@ -153,7 +153,7 @@ metrics remain unknown. Completed does not by itself mean restore-tested.
 ./maintenance.sh backup delete --force backup-one backup-two backup-three
 ```
 
-Add `--note "skill testing"` or `--note pre-upgrade` to a new backup to show its purpose in the `NOTE` column of `backup list`. Omit it for an empty cell. Notes are visible backup metadata; never put secrets in them.
+Add `--note "skill testing"` or `--note pre-upgrade` to a new backup to show its purpose in the `NOTE` column of `backup list`. Without `--note`, an interactive terminal asks once for a note; press Enter for an empty cell. Noninteractive runs do not prompt and leave it blank. Notes are visible backup metadata; never put secrets in them.
 
 For online or offline capture, add `--ttl 365d` to retain **this new backup** for 365 days. Positive whole days or hours are accepted. Omit the option for the existing 30-day default. Expiration makes the recovery point eligible for Velero garbage collection; it does not change older backups, schedules, or cluster defaults.
 
