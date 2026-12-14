@@ -36,6 +36,16 @@ def retention(value):
     raise argparse.ArgumentTypeError('Expected positive whole days or hours within the Velero duration range, e.g. 365d or 48h.')
 
 
+def valid_note(value):
+    return isinstance(value, str) and 0 < len(value) <= 80 and value.isprintable() and bool(value.strip())
+
+
+def backup_note(value):
+    if not valid_note(value):
+        raise argparse.ArgumentTypeError('Use 1–80 printable characters on one line for the backup note.')
+    return value.strip()
+
+
 def exact_name(value):
     if len(value) > 253 or not re.fullmatch(r'[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?', value):
         raise argparse.ArgumentTypeError('Expected one exact Kubernetes backup name; no wildcards.')
@@ -316,13 +326,14 @@ def human_size(size):
 def backup_row(backup, pvbs):
     meta, status = backup['metadata'], backup.get('status', {})
     good, expected, size, _ = volume_evidence(backup, pvbs)
+    note = meta.get('annotations', {}).get(PREFIX+'note')
     return [meta['name'], meta.get('creationTimestamp', 'unknown'),
             meta.get('annotations', {}).get(PREFIX+'mode', 'unknown'),
             ('dirty/unverified' if meta.get('annotations', {}).get(PREFIX+'mode') == 'online' else
              'offline / writers stopped' if meta.get('annotations', {}).get(PREFIX+'mode') == 'offline' else 'unknown'),
             status.get('phase', 'unknown'),
             f'{good}/{expected if expected is not None else "unknown"}', human_size(size),
-            status.get('expiration', 'unknown'),
+            status.get('expiration', 'unknown'), note if valid_note(note) else '',
             *[str(status[key]) if status.get(key) is not None else '-' for key in ('warnings', 'errors')]]
 
 
@@ -330,7 +341,7 @@ def list_backups(velero, c):
     backups = velero.get('backups.velero.io', selector=OWNER+'='+c['installation_id'])['items']
     print(f'Context: {c["context"]}  Namespace: {c["namespace"]}  Times: UTC')
     headers = ['NAME', 'CREATED', 'MODE', 'CONSISTENCY', 'STATUS', 'VOLUMES',
-               'PROCESSED SIZE', 'EXPIRES', 'WARN', 'ERROR']
+               'PROCESSED SIZE', 'EXPIRES', 'NOTE', 'WARN', 'ERROR']
     rows = []
     for backup in sorted(backups, key=lambda b: b['metadata'].get('creationTimestamp', ''), reverse=True):
         pvbs = velero.get('podvolumebackups.velero.io', selector='velero.io/backup-name='+backup['metadata']['name'])['items']
@@ -339,7 +350,7 @@ def list_backups(velero, c):
     print('  '.join(value.ljust(width) for value, width in zip(headers, widths)).rstrip())
     print('  '.join('-' * width for width in widths))
     for row in rows:
-        print('  '.join(value.rjust(width) if i in (5, 6, 8, 9) else value.ljust(width)
+        print('  '.join(value.rjust(width) if i in (5, 6, 9, 10) else value.ljust(width)
                         for i, (value, width) in enumerate(zip(row, widths))).rstrip())
     print('Size: reported volume-data bytes processed; not physical/deduplicated usage or reclaimable space. Completed is not a recovery test.')
     print('WARN/ERROR: - = not reported by Velero; 0 = reported zero.')
@@ -631,7 +642,7 @@ def capture_configuration(app, c):
     return old
 
 
-def create_backup(velero, c, storage, offline, *, confirm_namespace=None, ttl=DEFAULT_TTL):
+def create_backup(velero, c, storage, offline, *, confirm_namespace=None, ttl=DEFAULT_TTL, note=None):
     if confirm_namespace is not None and confirm_namespace != c['namespace']:
         raise velero.app.InputError('--confirm-namespace does not match the saved target; nothing changed.')
     saved = capture_configuration(velero.app, c)
@@ -700,6 +711,8 @@ def create_backup(velero, c, storage, offline, *, confirm_namespace=None, ttl=DE
                             or any(r['resource'] == 'replicasets.apps' for r in resources)):
             raise velero.app.InputError('Online inventory must contain exactly the original gateway Pod and neutral carrier; no ReplicaSets.')
         body = backup_manifest(c, velero.c['namespace'], storage, name, mode, volumes, replicas, resources, ttl)
+        if note is not None:
+            body['metadata']['annotations'][PREFIX+'note'] = note
         if not offline:
             body['metadata']['annotations'][PREFIX+'inventory-policy'] = 'online-additional-pods-v1'
         body['metadata']['annotations'].update({PREFIX+'config': json.dumps(saved, sort_keys=True), PREFIX+'format': payload.FORMAT, PREFIX+'payload': json.dumps(evidence, sort_keys=True)})
@@ -804,7 +817,7 @@ def run(app, c, args):
     if args.backup_command == 'delete':
         return delete_many(velero, c, args.backup, force=args.force)
     if args.backup_command == 'create':
-        return create_backup(velero, c, storage, args.offline, confirm_namespace=args.confirm_namespace, ttl=args.ttl or DEFAULT_TTL)
+        return create_backup(velero, c, storage, args.offline, confirm_namespace=args.confirm_namespace, ttl=args.ttl or DEFAULT_TTL, note=args.note)
     raise app.InputError('Unknown backup command.')
 
 
@@ -815,6 +828,7 @@ def configure_parser(subparsers):
     mode = create.add_mutually_exclusive_group(required=True)
     mode.add_argument('--online', action='store_true', help='Keep app running; best-effort archive with recorded omissions/changes; dirty/unverified, not a database/point-in-time snapshot')
     mode.add_argument('--offline', action='store_true', help='Stop writers; capture through a neutral helper Pod')
+    create.add_argument('--note', type=backup_note, help='Short non-secret note shown by backup list (1–80 printable characters; optional)')
     create.add_argument('--ttl', type=retention, default=None, metavar='DURATION',
                         help='Retention for this backup only, in whole days or hours (e.g. 365d or 48h; default 30d)')
     create.add_argument('--confirm-namespace', metavar='NAMESPACE', help='Confirm the exact saved namespace instead of typing it interactively; all checks still apply')
