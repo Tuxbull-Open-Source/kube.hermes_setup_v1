@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.4.0-rc.2 — Operator documentation
+
+- Start from the illustrated README and follow the command manuals for [configure](docs/CMD_CONFIGURE.md), [install](docs/CMD_INSTALL.md), [doctor](docs/CMD_DOCTOR.md) and [maintenance](docs/CMD_MAINTENANCE.md).
+- Feature guides and third-party notices are under `docs/`, milestone and QA records under `steering/`, and historical deployment guidance under `archive/`. Update bookmarks to the old paths.
+- Compared with RC1, only documentation, the README screenshot, help text and test references changed. No runtime image, installation behavior or backup format change. No redeployment is needed for this update.
+- Lab prerelease only: the [live acceptance gates](steering/MS4_QA.md) for stable promotion remain open.
+
 ## v0.4.0-rc.1 — MS4 prerelease
 
 - Configure from a section menu with editable fields, mode-specific SSO settings, and a final review. Saving settings does not deploy the application.

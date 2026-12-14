@@ -4,10 +4,10 @@ A lightweight Kubernetes installer for the official Hermes Agent 1.x image and i
 
 **Lab use only. Never use this proof-of-concept installer in production.** Upgrading a customized installation requires familiarity with Kubernetes, Hermes and the recovery procedure.
 
-**[v0.4.0-rc.1 — MS4 prerelease](CHANGELOG.md#v040-rc1--ms4-prerelease)** adds first-install starters, a section-based configuration menu and per-backup retention and notes. Try the candidate from a separate checkout:
+**[v0.4.0-rc.2 — Operator documentation](CHANGELOG.md#v040-rc2--operator-documentation)** reorganizes the manuals for the MS4 installer. The starter profiles, setup menu and backup features are unchanged from RC1. Try the candidate from a separate checkout:
 
 ```sh
-git clone --branch v0.4.0-rc.1 --depth 1 https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1.git
+git clone --branch v0.4.0-rc.2 --depth 1 https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1.git
 cd kube.hermes_setup_v1
 ./configure.sh
 ```
