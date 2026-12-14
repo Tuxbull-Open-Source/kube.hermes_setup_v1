@@ -65,9 +65,8 @@ the target. Commands do not perform sudo escalation or configure shared infrastr
 ## Inspection and application lifecycle
 
 - `check-release` queries the public GitHub release list for this installer repository,
-  not container images. It reports each newer stable release's changelog and a
-  quoted Git alignment hint. It does not fetch or modify the checkout. Preserve dirty
-  work before executing a hint. Unknown/incomplete information is not up-to-date proof.
+  not container images. It shows the latest stable and the highest published RC newer than stable. It does not fetch or modify the checkout.
+- `bash maintenance.sh switch-release` lists published stable and RC tags. In a terminal, choose a number or exact tag; Enter cancels. Without a terminal it only lists. `bash maintenance.sh switch-release --release v0.4.0-rc.1` selects that exact tag, including an older RC. The command refuses tracked changes and untracked files, never stashes or forces, and switches the installer to detached HEAD. It does not deploy or upgrade Hermes. After selecting an older release, only commands shipped with that release are available.
 - `status` reports saved selections and observed Deployment, image and PVC state.
   Registration acknowledgment and platform-resolution metadata are not running
   settings and must not be reported as pending runtime changes. Use doctor for detail.

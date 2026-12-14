@@ -19,6 +19,8 @@ def option_overview(subparsers, prefix=''):
     for name, child in subparsers.choices.items():
         command = (prefix + ' ' + name).strip()
         start = len(lines)
+        if command == 'plan':
+            lines.append('  plan\n      Default: installer-tested baseline; downgrades are refused.')
         for action in child._actions:
             if isinstance(action, argparse._SubParsersAction):
                 lines.extend(option_overview(action, command))
@@ -41,6 +43,7 @@ def parser():
     sub = p.add_subparsers(dest='command', required=True)
     descriptions = {
         'check-release': 'Read-only installer GitHub releases and alignment hints; no configuration needed.',
+        'switch-release': 'Choose a published installer tag; switch only a clean source checkout, never the running application.',
         'status': 'Read-only compact observed status and pending managed settings; use doctor.sh for diagnostics.',
         'restart': 'Mutating: confirmed gateway-only restart; interrupts sessions/tasks, preserves settings and data.',
         'plan': 'Plan against the installer-tested baseline by default (not latest). Read-only cluster inspection; writes a protected local plan.',
@@ -48,6 +51,8 @@ def parser():
     for name, description in descriptions.items():
         q = sub.add_parser(name, help=description, description=description, epilog='Example: ./maintenance.sh ' + name + (' PLAN' if name == 'upgrade' else ''))
         q.add_argument('--config', default=argparse.SUPPRESS, help='protected saved installation configuration')
+        if name == 'switch-release':
+            q.add_argument('--release', metavar='TAG', help='Switch directly to this exact published stable or RC tag')
         if name == 'plan':
             group = q.add_mutually_exclusive_group()
             group.add_argument('--latest-stable', action='store_true', help='latest stable official 1.x; not the tested baseline')
@@ -64,7 +69,6 @@ def parser():
             extensions.update({key: module for key in set(sub.choices) - before})
     p.formatter_class = argparse.RawDescriptionHelpFormatter
     p.epilog = ('Subcommand arguments and options:\n'
-                '  plan\n      Default: installer-tested baseline; downgrades are refused.\n'
                 + '\n'.join(option_overview(sub))
                 + '\n\nChoose either --latest-stable or --version, not both.\n'
                 'Password input modes are mutually exclusive; default is --prompt.\n'
@@ -79,6 +83,9 @@ def main(argv=None):
     if args.command == 'check-release':
         from maintenance_release import check_release
         return check_release(app, ROOT)
+    if args.command == 'switch-release':
+        from maintenance_release import switch_release
+        return switch_release(app, ROOT, args.release)
     path = Path(args.config)
     app.require(not any(x.is_symlink() for x in (path, *path.parents)) and path.is_file()
                 and path.stat().st_mode & 0o7777 == 0o600, 'Use a regular protected mode-600 configuration, without symlinks.')

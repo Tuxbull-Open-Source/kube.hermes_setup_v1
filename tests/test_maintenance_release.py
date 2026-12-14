@@ -13,7 +13,7 @@ class Releases(unittest.TestCase):
     def test_all_newer_notes_numeric_order_and_verified_remote(self):
         import maintenance_release as m
         def git(root, *args):
-            return {('rev-parse','HEAD'): 'a'*40, ('describe','--tags','--abbrev=0'): 'v0.2.0',
+            return {('rev-parse','HEAD'): 'a'*40, ('describe','--tags','--exact-match'): 'v0.2.0',
                     ('status','--porcelain'): ' M README.md', ('remote',): 'upstream',
                     ('remote','get-url','upstream'): 'https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1.git'}[args]
         releases = [{'tag_name': t, 'body': t+' notes', 'draft': False, 'prerelease': False} for t in ['v0.10.0','v0.3.0','v0.1.0']]
@@ -22,9 +22,37 @@ class Releases(unittest.TestCase):
             self.assertEqual(m.check_release(installer, Path('.')), 0)
         text = out.getvalue()
         self.assertLess(text.index('v0.3.0 notes'), text.index('v0.10.0 notes'))
-        self.assertIn('git fetch upstream tag v0.3.0 && git switch --detach v0.3.0', text)
+        self.assertIn('bash maintenance.sh switch-release', text)
         self.assertIn('Preserve', text)
         self.assertNotIn('v0.1.0 notes', text)
+
+    def test_switch_published_exact_tag_and_preserve_local_work(self):
+        import subprocess
+        import tempfile
+
+        import maintenance_release as m
+        with tempfile.TemporaryDirectory() as d:
+            repo, target = Path(d)/'repo', Path(d)/'checkout'
+            def run(*cmd):
+                return subprocess.check_output(['git', *map(str,cmd)],text=True,stderr=subprocess.DEVNULL).strip()
+            run('init',repo)
+            def source(*args): return run('-C',repo,*args)
+            tags = ['v0.3.6','v0.4.0-rc.1','v0.4.0-rc.2']
+            for tag in tags:
+                source('-c','user.name=Test','-c','user.email=test@example.org','commit','--allow-empty','-m',tag)
+                source('tag',tag)
+            run('clone',repo,target)
+            run('-C',target,'switch','--detach',tags[0])
+            listing = [{'tag_name':t,'draft':False,'prerelease':'-rc.' in t} for t in tags]
+            with patch.object(m,'verified_remote',return_value='origin'), patch.object(m,'releases',return_value=listing):
+                m.switch_release(installer,target,tags[1])
+                self.assertEqual(run('-C',target,'rev-parse','HEAD'),source('rev-parse',tags[1]))
+                (target/'operator-file').touch()
+                with self.assertRaises(installer.InputError): m.switch_release(installer,target,tags[2])
+                with self.assertRaises(installer.InputError): m.switch_release(installer,target,'main')
+                self.assertEqual(run('-C',target,'rev-parse','HEAD'),source('rev-parse',tags[1]))
+                with contextlib.redirect_stdout(io.StringIO()) as out: m.check_release(installer,target)
+                self.assertIn(tags[2],out.getvalue())
 
     def test_git_inspection_disables_optional_index_writes(self):
         import maintenance_release as m
@@ -67,7 +95,7 @@ class Releases(unittest.TestCase):
     def test_unverified_remote_blocks_release_hints(self):
         import maintenance_release as m
         def git(root, *args):
-            return {('rev-parse', 'HEAD'): 'a'*40, ('describe', '--tags', '--abbrev=0'): 'v0.2.0',
+            return {('rev-parse', 'HEAD'): 'a'*40, ('describe', '--tags', '--exact-match'): 'v0.2.0',
                     ('status', '--porcelain'): '', ('remote',): 'origin',
                     ('remote', 'get-url', 'origin'): 'https://github.com.evil.example/'+m.REPO+'.git'}[args]
         with patch.object(m, 'git', git), patch.object(m, 'releases') as releases, contextlib.redirect_stdout(io.StringIO()), self.assertRaises(installer.InputError):
