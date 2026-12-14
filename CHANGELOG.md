@@ -1,17 +1,24 @@
 # Changelog
 
+## v0.4.0-rc.2 — Operator documentation
+
+- Start from the illustrated README and follow the command manuals for [configure](docs/CMD_CONFIGURE.md), [install](docs/CMD_INSTALL.md), [doctor](docs/CMD_DOCTOR.md) and [maintenance](docs/CMD_MAINTENANCE.md).
+- Feature guides and third-party notices are under `docs/`, milestone and QA records under `steering/`, and historical deployment guidance under `archive/`. Update bookmarks to the old paths.
+- Compared with RC1, only documentation, the README screenshot, help text and test references changed. No runtime image, installation behavior or backup format change. No redeployment is needed for this update.
+- Lab prerelease only: the [live acceptance gates](steering/MS4_QA.md) for stable promotion remain open.
+
 ## v0.4.0-rc.1 — MS4 prerelease
 
 - Configure from a section menu with editable fields, mode-specific SSO settings, and a final review. Saving settings does not deploy the application.
 - Choose Stock, Systems Architect, or Systems Administrator on first install. Specialist profiles suggest tools; the saved choices determine what is installed. Updates do not reapply starter files.
 - Give a new backup a retention period (`--ttl 365d`) or a short note (`--note "pre-upgrade"`). Press Enter at the optional note prompt to leave the overview cell empty. Existing recovery points are unchanged.
 - Confirm backup creation with `--confirm-namespace NAME`. Delete several exact backup names in one command; `--force` skips the typing prompt, not the ownership and eligibility checks. Batch deletion is not atomic.
-- Qualification: see [MS4 QA](docs/MS4_QA.md) for what was tested and which live install, upgrade, and restore checks remain open.
+- Qualification: see [MS4 QA](steering/MS4_QA.md) for what was tested and which live install, upgrade, and restore checks remain open.
 
 ## v0.3.6 — MS3 PoC acceptance — 2026-12-14
 
 - Record operator confirmation of backup and restore and member sign-in after MFA. MS3 is accepted within the tested v0.3.5 PoC scope.
-- Add the [Authelia OIDC setup guide](docs/authelia_oicd.md) for directory groups, MFA and public PKCE clients.
+- Add the [Authelia OIDC setup guide](docs/starting_point_helper_authelia_oicd.md) for directory groups, MFA and public PKCE clients.
 - Documentation only: no runtime, image or configuration changes and no redeployment required. Native password rotation remains limited to v1.0.2; MS4 has not started.
 
 ## v0.3.5 — Maintenance recovery fixes and QA — 2026-12-13
@@ -35,7 +42,7 @@
   Temporary remote QA files/password removed. Browser/MFA and user-data acceptance
   remain operator checks. Native password rotation remains restricted to the tested
   v1.0.2 image; rotation on v1.0.3 is not enabled. Online capture remains best-effort.
-- Detailed command-by-command evidence and limitations: [Maintenance QA](docs/MAINTENANCE_QA.md).
+- Detailed command-by-command evidence and limitations: [Maintenance QA](steering/MAINTENANCE_QA.md).
 
 ## v0.3.4 — Best-effort online backup and post-setup guides — 2026-12-13
 
@@ -108,7 +115,7 @@
 
 This replacement release consolidates the still-applicable installation, configuration,
 diagnostics and optional-tooling changes from v0.1.x and v0.2.0 with maintenance.
-Historical milestone acceptance remains in [Project status](PROJECT_DESCRIPTION.md).
+Historical milestone acceptance remains in [Project status](steering/PROJECT_DESCRIPTION.md).
 
 ### Breaking release scope
 
@@ -200,7 +207,7 @@ Historical milestone acceptance remains in [Project status](PROJECT_DESCRIPTION.
   No general reset/uninstall, provider setup or installer-managed backup system is added.
 - This is a deliberately bounded release, **not acceptance of every MS3 gate**.
   General profiles/seeding remain MS4. See [maintenance contracts and remaining
-  limits](docs/MAINTENANCE.md) and [the current roadmap](PROJECT_DESCRIPTION.md).
+  limits](docs/CMD_MAINTENANCE.md) and [the current roadmap](steering/PROJECT_DESCRIPTION.md).
 
 ## Historical releases
 
@@ -244,7 +251,7 @@ walkthrough, application behavior and final doctor report.
 - MS3 defines future maintenance commands, including full Velero backup and clean
   restore; MS4 covers profiles/general seeding. Neither is shipped in v0.2.0.
 - The v0.1.0 milestone allocation below is historical; the current roadmap is in
-  [PROJECT_DESCRIPTION.md](PROJECT_DESCRIPTION.md).
+  [PROJECT_DESCRIPTION.md](steering/PROJECT_DESCRIPTION.md).
 
 ## v0.1.0 (removed) — MS1 reached — 2026-12-12
 
@@ -271,4 +278,4 @@ based on recorded k3s checks and operator feedback, including end-user SSO.
 - Velero coverage/recovery acceptance and general profile seeding remain MS2.
 - Local unit/PTY and isolated checks are distinct from operator acceptance. Isolated
   API readiness is simulated; no claim of CI execution or new live cluster testing
-  is made by this release. See [project status](PROJECT_DESCRIPTION.md#ms1-acceptance-status).
+  is made by this release. See [project status](steering/PROJECT_DESCRIPTION.md#ms1-acceptance-status).

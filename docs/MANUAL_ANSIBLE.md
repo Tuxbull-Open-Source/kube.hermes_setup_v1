@@ -1,4 +1,4 @@
-# Optional Ansible bootstrap
+# Ansible add-on — enable and verify the optional controller
 
 Disabled by default, including legacy configurations. This addon uses the existing
 `prepare-volumes` init container, the same pinned image as Hermes, and the same
@@ -68,11 +68,11 @@ Unchanged repeat install verifies without writes or a restart.
   `ansible.cfg`. No global Ansible config or dedicated SSH config is forced.
 - The supplied inventory contains **localhost only**; host-key checking is enabled.
   No ansible-lint, additional Galaxy installation or remote Ansible target is configured.
-  [SSH key generation](SSH.md) is a separate opt-in, not implied by Ansible. The `ansible` distribution includes its bundled collections.
+  [SSH key generation](MANUAL_SSH.md) is a separate opt-in, not implied by Ansible. The `ansible` distribution includes its bundled collections.
 
 Template provenance: the original `examples/bootstrap-shared/workspace/ansible/` files were copied
 from `kube.hermes_setup` commit `019b9147e97c12631c25990930dc822abe2b56c7`.
-The upstream MIT notice is preserved in [Third-party notices](../THIRD_PARTY_NOTICES.md).
+The upstream MIT notice is preserved in [Third-party notices](THIRD_PARTY_NOTICES.md).
 Absolute workspace paths and requirements examples were adapted, forced `ssh -F`
 removed, and the new template pins the interpreter to the addon Python. The
 reference install/configure scripts were not copied or executed. The README and
@@ -215,7 +215,7 @@ the addon venv. See upstream
 [local.py](https://github.com/NousResearch/hermes-agent/blob/v1.0.2/terminal_backends/local.py)
 and [environment_session_env.py](https://github.com/NousResearch/hermes-agent/blob/v1.0.2/terminal_backends/environment_session_env.py).
 
-Earlier deployments: see [guide](bevore_v0.3.0_deployment.md).
+Earlier deployments: see [guide](../archive/bevore_v0.3.0_deployment.md).
 
 ## Verify in the main container
 

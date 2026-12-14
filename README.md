@@ -4,15 +4,17 @@ A lightweight Kubernetes installer for the official Hermes Agent 1.x image and i
 
 **Lab use only. Never use this proof-of-concept installer in production.** Upgrading a customized installation requires familiarity with Kubernetes, Hermes and the recovery procedure.
 
-**[v0.4.0-rc.1 — MS4 prerelease](CHANGELOG.md#v040-rc1--ms4-prerelease)** adds first-install starters, a section-based configuration menu and per-backup retention and notes. Try the candidate from a separate checkout:
+**[v0.4.0-rc.2 — Operator documentation](CHANGELOG.md#v040-rc2--operator-documentation)** reorganizes the manuals for the MS4 installer. The starter profiles, setup menu and backup features are unchanged from RC1. Try the candidate from a separate checkout:
 
 ```sh
-git clone --branch v0.4.0-rc.1 --depth 1 https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1.git
+git clone --branch v0.4.0-rc.2 --depth 1 https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1.git
 cd kube.hermes_setup_v1
 ./configure.sh
 ```
 
-Saving configuration does not deploy. The [MS4 QA report](docs/MS4_QA.md) distinguishes local recovery tests from the persistent install, live upgrade and Velero restore checks still required for stable promotion. For the previous stable release, see [v0.3.6](https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1/releases/tag/v0.3.6).
+Saving configuration does not deploy. The [MS4 QA report](steering/MS4_QA.md) distinguishes local recovery tests from the persistent install, live upgrade and Velero restore checks still required for stable promotion. For the previous stable release, see [v0.3.6](https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1/releases/tag/v0.3.6).
+
+![Hermes Webapp desktop with chat navigation on the left, an active conversation in the center, and a terminal running an Ansible localhost check on the right.](docs/images/hermes-webapp-desktop.png)
 
 ## Prerequisites
 
@@ -21,24 +23,26 @@ Saving configuration does not deploy. The [MS4 QA report](docs/MS4_QA.md) distin
 - An existing **Ingress controller with a valid certificate** and DNS for the Webapp hostname. The installer creates only the route; TLS remains your responsibility.
 - **Velero backup**, configured by you to protect the deployment and its persistent data. The installer does not install or configure Velero.
 - **Automatic storage provisioning** through a working Kubernetes StorageClass.
-- For SSO: an existing **OIDC provider**, such as Authelia, with the Webapp client and access policy registered. See [Group-restricted login with Authelia (FreeIPA or AD)](docs/authelia_oicd.md).
+- For SSO: an existing **OIDC provider**, such as Authelia, with the Webapp client and access policy registered. See [Group-restricted login with Authelia (FreeIPA or AD)](docs/starting_point_helper_authelia_oicd.md).
 
 Missing local tools are reported with installation commands for you to run. The scripts never install local packages automatically. Username/password means the Webapp's native login form, not HTTP Basic Auth. This mode is intended for trusted LAN/VPN environments.
 
 ## Starter roles (MS4 test candidate)
 
-With an interactive terminal, `configure.sh` keeps the overview, section editors and review inside one screen. Authentication and on/off choices use the same Up/Down + Enter list as the section menu. Free-text fields keep the cursor on the `>` input row. The overview shows one selectable row per field: choose a section for its walkthrough or select a field to edit it directly. Interactive confirmation uses **Not yet — I’ll register it before installing / Yes — continue with SSO setup** for OIDC and **Return to editing / Save configuration** for local saving. Neither is pre-approved. Each section shows its current values; `*` marks required fields and `<missing>` marks unset values. Context distinguishes where kubectl runs from which Kubernetes context it uses. Invalid or incomplete settings refuse save and return to the menu. Choose a section to edit it, use Esc or `:back` at a field prompt to discard that section, or revisit earlier sections before **Review and save**. The first menu choice on a fresh setup is Starter. After saving, the wizard prints the effective non-secret operator fields read back from disk. Plain terminals retain the sequential walkthrough; unattended configuration uses the same validation without any menu. The [JSON catalog](examples/profiles/bootstrap-profiles.json) supplies the labels, selected skills, workspace files (relative to `examples/workspace/`), and suggested tool defaults. For example, Architect selects `AGENTS.md`; `workspace/ansible/` and `tbo-ansible` are delivered only if the final saved Ansible switch is enabled, even with Stock. Do not list Ansible-owned paths in a profile. Use Up/Down and Enter on a capable terminal, or a number/name at the plain prompt. Choose stock Hermes (the default), Systems Architect, or Systems Administrator. The choice seeds a `SOUL.md`, selected `tbo-` skills and a workspace note for specialized roles before first startup. In a fresh interactive setup, Architect and Administrator preselect Ansible and SSH key generation unless the answer file or environment already specifies a value. Enter accepts each displayed value; type `disabled` to opt out. Stock and noninteractive installs default to disabled. The role itself does not seed memory, install dependencies or authorize remote access. The Ansible option alone owns `tbo-ansible`.
-
-To inspect the candidate wizard on a machine that already has an installation **without changing the existing saved settings**, run `./configure.sh --config /path/to/a/new-config.json` with an unused path; decline the final save if only exploring. Do not run `install.sh` against the existing namespace with that new identity. Running configure with the original saved configuration intentionally preserves its starter selection and does not offer a retrofit. Existing agents, reruns, upgrades and restores do not reconcile starter files; request later alignment in an agent session. See [QA scope and limitations](docs/MS4_QA.md).
+Start with Stock Hermes or choose Systems Architect or Systems Administrator for a new installation. Specialist profiles suggest tools; your saved choices win. See the [configure manual and example menu](docs/CMD_CONFIGURE.md) and the [Ansible add-on manual](docs/MANUAL_ANSIBLE.md). Existing installations are not reseeded. See [QA scope and limitations](steering/MS4_QA.md).
 
 ## Scripts
 
+The command manuals below describe the operator workflow. For individual features, see [Ansible](docs/MANUAL_ANSIBLE.md), [SSH](docs/MANUAL_SSH.md), and [skills](docs/MANUAL_SKILLS.md). For setup with an external identity provider, see the [Authelia starting point](docs/starting_point_helper_authelia_oicd.md).
+
+Acceptance evidence lives under `steering/`: [maintenance QA](steering/MAINTENANCE_QA.md), [MS4 installer QA](steering/MS4_QA.md), and [starter skill acceptance](steering/MS4_SKILL_ACCEPTANCE.md). The [pre-v0.3.0 deployment guide](archive/bevore_v0.3.0_deployment.md) is archived, not a current install procedure.
+
 | Script | Purpose |
 | --- | --- |
-| `configure.sh` | Collect the cluster context, namespace, Ingress route, authentication settings, and storage selection. Save the settings in a protected, Git-ignored directory inside the checkout without changing the cluster. |
-| `install.sh` | Validate and apply the saved configuration, deploy Hermes with persistent storage, create the Ingress route, and check readiness. |
-| `doctor.sh` | Diagnose configuration, deployment, storage, routing, and authentication-gate problems without changing the installation. |
-| `maintenance.sh` | Inspect, restart, plan reviewed changes, integrate backup/clean restore with existing Velero, and handle native credentials within documented limits. |
+| [`configure.sh`](docs/CMD_CONFIGURE.md) | Collect the cluster context, namespace, Ingress route, authentication settings, and storage selection. Save the settings in a protected, Git-ignored directory inside the checkout without changing the cluster. |
+| [`install.sh`](docs/CMD_INSTALL.md) | Validate and apply the saved configuration, deploy Hermes with persistent storage, create the Ingress route, and check readiness. |
+| [`doctor.sh`](docs/CMD_DOCTOR.md) | Diagnose configuration, deployment, storage, routing, and authentication-gate problems without changing the installation. |
+| [`maintenance.sh`](docs/CMD_MAINTENANCE.md) | Inspect, restart, plan reviewed changes, integrate backup/clean restore with existing Velero, and handle native credentials within documented limits. |
 
 ## Usage
 
@@ -58,11 +62,11 @@ Ingress proxy IPs/CIDRs for Secure cookies. Settings are retained in
 For automation use `./configure.sh --non-interactive --from FILE`. Both modes resolve
 supported ENV over partial JSON over saved settings over safe defaults; missing
 required target/auth facts fail without saving. **Noninteractive configuration is offline.**
-The interactive walkthrough first asks `Where should kubectl run (local/user@host) ? [local]:`.
+In the Context section, choose where kubectl runs: local or a remote SSH target.
 Enter uses local execution unless an explicit remote target is already configured.
 It then offers bounded read-only context/class/Pod-CIDR discovery through that transport;
 cluster reads always use your confirmed context. Suggestions never deploy anything.
-See [input fields and precedence](OPERATIONS.md#configure-inputs-and-desired-state).
+See [input fields and precedence](docs/CMD_CONFIGURE.md#configure-inputs-and-desired-state).
 Saving edits does not deploy them. Normal install reviews supported auth, public-URL,
 proxy and optional-feature changes; unsupported/destructive drift still stops.
 
@@ -119,22 +123,22 @@ mandatory checks return nonzero; independent checks continue. Diagnostics use sa
 settings and read-only bounded probes, including optional tooling as runtime UID
 10000. Pending model-provider onboarding is informational. Complete login and SSO
 checks in your browser. Effective agent PATH/aliases are explicitly unverified
-without running user startup scripts. See [Doctor checks and limits](docs/DOCTOR.md).
+without running user startup scripts. See [Doctor checks and limits](docs/CMD_DOCTOR.md).
 
 Repeat installation verifies existing owned resources without changing passwords, provider settings, user data or Pods. Foreign resources and drift are rejected; there is no automatic upgrade, reset or uninstall.
 
-Optional [Ansible bootstrap](docs/ANSIBLE.md) is disabled by default. It uses a separate
+Optional [Ansible bootstrap](docs/MANUAL_ANSIBLE.md) is disabled by default. It uses a separate
 pinned addon environment on the home PVC, create-missing-only Ansible workspace
 templates, and the `tbo-ansible` skill for the default instance.
 Enable it through `configure.sh`; normal `install.sh` detects supported feature
 changes, displays the scoped diff and requests confirmation (one gateway restart).
-Optional [outgoing SSH keys](docs/SSH.md) are separate, disabled by default and
+Optional [outgoing SSH keys](docs/MANUAL_SSH.md) are separate, disabled by default and
 create-only on the persistent runtime home; existing identities are never replaced.
 
-**[Skill write approval](docs/SKILLS.md) defaults to true** in MS1; configure can explicitly disable it. The native skill_manage tool stages writes for review; generic file/terminal writes are outside that upstream gate.
+**[Skill write approval](docs/MANUAL_SKILLS.md) defaults to true** in MS1; configure can explicitly disable it. The native skill_manage tool stages writes for review; generic file/terminal writes are outside that upstream gate.
 
 The verified single-PVC cold restore preserved addon binaries, workspace data
 and identities; it is not permission to erase any existing installation. See
-[maintenance validation](docs/MAINTENANCE.md#validation-and-remaining-acceptance).
+[maintenance validation](docs/CMD_MAINTENANCE.md#validation-and-remaining-acceptance).
 
-See [OPERATIONS.md](OPERATIONS.md) for options, OIDC prerequisites and validation commands; [PROJECT_DESCRIPTION.md](PROJECT_DESCRIPTION.md) defines the milestones.
+See [install manual](docs/CMD_INSTALL.md) for OIDC prerequisites, reconciliation and verification; [PROJECT_DESCRIPTION.md](steering/PROJECT_DESCRIPTION.md) defines the milestones.

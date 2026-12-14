@@ -404,7 +404,7 @@ def configure(a):
                 auth_field('issuer', 'SSO provider URL (required, e.g. https://sso.example.com)',
                     "Use the identity provider's issuer URL, not the Hermes Webapp URL. Provider paths are allowed.\n"
                     "Hint: Check your provider's OpenID Connect discovery document (.well-known/openid-configuration) and use its issuer value.\n"
-                    "Docs: OPERATIONS.md#authentication-and-exposure")
+                    "Docs: docs/CMD_INSTALL.md#authentication-and-exposure")
                 auth_field('client_id', 'SSO application ID (required, e.g. hermes-test)',
                     "Use the client ID of the Hermes application registered with the SSO provider, not a username or password.\n"
                     "Hint: Use the same client ID in your SSO provider's application registration.")
@@ -1368,7 +1368,7 @@ def require_single_layout(c):
             'Cannot verify namespace PVC count.')
     require(len(inventory['items']) <= 1,
             'More than one PVC in the namespace is unsupported. '
-            'See docs/bevore_v0.3.0_deployment.md before proceeding.')
+            'See archive/bevore_v0.3.0_deployment.md before proceeding.')
 
 
 def install(c, a, objects):
@@ -1561,7 +1561,7 @@ def main():
     if action == "doctor":
         parser.epilog = ("Grouped read-only diagnostics using saved settings; bounded API, HTTPS and runtime UID probes. "
                          "Mandatory failures or blocked checks return nonzero. No repairs, credential reads or paid inference. "
-                         "Effective agent PATH/aliases and browser acceptance remain manual. See docs/DOCTOR.md.")
+                         "Effective agent PATH/aliases and browser acceptance remain manual. See docs/CMD_DOCTOR.md.")
     if action == "install":
         group = parser.add_mutually_exclusive_group()
         group.add_argument(

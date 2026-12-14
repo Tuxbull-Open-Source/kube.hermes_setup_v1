@@ -1,14 +1,34 @@
-# Maintenance — v0.3.5
+# maintenance.sh — inspect, back up and recover an installation
 
 v0.3.5 ships a bounded single-PVC maintenance workflow, not blanket acceptance of
 all MS3 scenarios. The v0.3.5 repairs have passed live cold/online clean restore
-and a v1.0.2-to-v1.0.3 upgrade. See [QA report](MAINTENANCE_QA.md) for the exact
+and a v1.0.2-to-v1.0.3 upgrade. See [QA report](../steering/MAINTENANCE_QA.md) for the exact
 source/test scope and remaining limits before changing an installation.
+
+## Example: list recovery points (read-only)
+
+```sh
+./maintenance.sh backup list
+```
+
+Example output from the CLI renderer with synthetic backup records:
+
+```text
+Context: default  Namespace: example-lab  Times: UTC
+NAME       CREATED               MODE    CONSISTENCY       STATUS     VOLUMES  PROCESSED SIZE  EXPIRES               NOTE         WARN  ERROR
+---------  --------------------  ------  ----------------  ---------  -------  --------------  --------------------  -----------  ----  -----
+example-b  2026-01-02T10:00:00Z  online  dirty/unverified  Completed      1/1         1.0 MiB  2026-02-01T10:00:00Z  pre-upgrade     -      -
+example-a  2026-01-01T10:00:00Z  online  dirty/unverified  Completed      1/1         1.0 MiB  2026-01-31T10:00:00Z                  -      -
+Size: reported volume-data bytes processed; not physical/deduplicated usage or reclaimable space. Completed is not a recovery test.
+WARN/ERROR: - = not reported by Velero; 0 = reported zero.
+```
+
+The newest recovery point is first. `NOTE` is empty if no note was supplied; `--note pre-upgrade` sets it at creation. `1/1` is volume-backup evidence, not proof of a successful restore. Both example backups are online, so their consistency is `dirty/unverified` even though their status is `Completed`.
 
 ## Supported storage
 
 One home PVC mounts at `/opt/data`; `/opt/data/workspace` is an ordinary directory.
-Earlier deployments: see [guide](bevore_v0.3.0_deployment.md).
+Earlier deployments: see [guide](../archive/bevore_v0.3.0_deployment.md).
 
 Fresh single-PVC setup and full cold archive restore passed destructive live tests.
 Archiving all source data before FSB avoids Kopia cache-marker omission without

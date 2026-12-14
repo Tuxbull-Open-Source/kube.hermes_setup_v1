@@ -27,7 +27,7 @@ The replacement release withdraws all v0.1.x releases/tags and v0.2.0. It suppor
 only one home PVC at `/opt/data`, with `/opt/data/workspace` as an ordinary directory.
 Legacy dual-PVC management is refused without modifying existing installations.
 Set up a new deployment and transfer supported application data through Hermes
-Webapp export/import; see [deployments before v0.3.0](docs/bevore_v0.3.0_deployment.md).
+Webapp export/import; see [deployments before v0.3.0](../archive/bevore_v0.3.0_deployment.md).
 No automatic conversion or deletion is provided. Operators own data preservation
 and any manual fresh deployment. Never bypass refusal by removing legacy settings
 or mounts.
@@ -56,7 +56,7 @@ The following retains the applicable MS1 contract and acceptance evidence.
 
 Input precedence: interactive answer → supported nonempty `HERMES_SETUP_*` ENV → explicit input file → saved settings → documented defaults. Noninteractive mode never prompts and fails without saving when required settings are missing or invalid. Install and doctor use saved settings, not configuration-input ENV overrides.
 
-Configuration is protected, Git-ignored JSON under `.state/`. Internal installation identity is preserved. General destructive changes and unsupported drift are rejected. See [Operations](OPERATIONS.md) for accepted changes and flags.
+Configuration is protected, Git-ignored JSON under `.state/`. Internal installation identity is preserved. General destructive changes and unsupported drift are rejected. See [Install manual](../docs/CMD_INSTALL.md) for accepted changes and flags.
 
 ### Application, storage and authentication
 
@@ -80,7 +80,7 @@ Disabled by default; selectable through the same walkthrough, JSON and ENV.
 - Conditional create-missing seeding of `tbo-ansible`, workspace README and `AGENTS.md`. The skill explains approved Python dependency installation into the addon environment and controller-versus-target requirements.
 - No automatic Galaxy dependencies, ansible-lint, remote-host execution or overwriting of user files. Matching environments are reused; incompatible/incomplete environments stop with an actionable error, not silent replacement.
 
-This Ansible-specific seeding is included in MS1; the general profile-seeding system belongs to MS4. See [Ansible](docs/ANSIBLE.md).
+This Ansible-specific seeding is included in MS1; the general profile-seeding system belongs to MS4. See [Ansible](../docs/MANUAL_ANSIBLE.md).
 
 ### SSH, PATH and shell usability
 
@@ -100,17 +100,17 @@ alias cda="cd /opt/data/workspace/ansible"
 - Create `/opt/data/.profile -> /opt/data/home/.profile` only when the regular runtime-owned source exists and the destination is absent. Existing destinations, including symlinks, remain untouched.
 - Existing terminal sessions may retain an older environment; open a new session after changes. An arbitrary non-login `bash -c` does not automatically load profile files.
 
-See [SSH](docs/SSH.md) and [Ansible shell behavior](docs/ANSIBLE.md).
+See [SSH](../docs/MANUAL_SSH.md) and [Ansible shell behavior](../docs/MANUAL_ANSIBLE.md).
 
 ### Skill-change approval
 
 `skills_write_approval` defaults to **true**, is configurable through the walkthrough, JSON boolean and ENV, and maps to native `skills.write_approval`. Explicit false is honored.
 
-Verified behavior: `skill_manage` stages changes for approval when true. This is **not a filesystem security boundary**: generic file and terminal tools are not covered by that upstream gate. Installer-authorized initial seeding remains separate. See [Skills](docs/SKILLS.md).
+Verified behavior: `skill_manage` stages changes for approval when true. This is **not a filesystem security boundary**: generic file and terminal tools are not covered by that upstream gate. Installer-authorized initial seeding remains separate. See [Skills](../docs/MANUAL_SKILLS.md).
 
 ## MS1 acceptance status
 
-Release: **v0.1.0 — MS1 reached** ([Changelog](CHANGELOG.md)).
+Release: **v0.1.0 — MS1 reached** ([Changelog](../CHANGELOG.md)).
 
 - [x] Interactive/JSON/ENV configuration, noninteractive failure paths, precedence, cancellation and protected persistence.
 - [x] Fresh stable-1.x selection and digest persistence; no implicit existing-instance upgrade.
@@ -137,7 +137,7 @@ Actual Ingress-controller rescheduling remains an optional operational resilienc
 
 ### MS2 acceptance status
 
-Release: **v0.2.0 — MS2 reached** ([Changelog](CHANGELOG.md)).
+Release: **v0.2.0 — MS2 reached** ([Changelog](../CHANGELOG.md)).
 
 - [x] Grouped configure walkthrough, bounded read-only suggestions, concise option labels and readable OIDC acknowledgment implemented and operator-accepted.
 - [x] Installation plan/output grouped clearly; operator accepted configuration, installation and application behavior.
@@ -178,7 +178,7 @@ The collected requirements below are implemented in source and locally regressio
 
 ### Configuration-aware doctor diagnostics
 
-**Implemented, locally tested, synchronized and operator-accepted. Live doctor verification on the designated checkout passes with exit 0 (30 OK, 0 WARN, 0 FAIL, 3 SKIP).** See [Doctor diagnostics](docs/DOCTOR.md) for the field coverage, read-only probes and verification limits. Use the clear per-check reporting style of `kube.hermes_setup/doctor.sh`, adapted to v1 rather than copying its legacy component checks. Keep diagnostics read-only, bounded and based on the saved configuration, not configuration-input ENV overrides.
+**Implemented, locally tested, synchronized and operator-accepted. Live doctor verification on the designated checkout passes with exit 0 (30 OK, 0 WARN, 0 FAIL, 3 SKIP).** See [Doctor diagnostics](../docs/CMD_DOCTOR.md) for the field coverage, read-only probes and verification limits. Use the clear per-check reporting style of `kube.hermes_setup/doctor.sh`, adapted to v1 rather than copying its legacy component checks. Keep diagnostics read-only, bounded and based on the saved configuration, not configuration-input ENV overrides.
 
 - [x] **Target:** display local/SSH execution, explicit context and namespace; check API connectivity, namespace existence and installation ownership. For remote transport, distinguish connection failure from cluster failure. Never print credential contents.
 - [x] **Deployment and storage:** check gateway existence/current rollout readiness, saved image digest and managed-configuration drift. ~~Check each configured PVC is Bound and matches the saved class/capacity and expected Deployment mount.~~ The current check targets the single home PVC and its `/opt/data` mount. Distinguish specification checks from actual filesystem access; do not write test files. ~~Preserve legacy single-PVC semantics.~~
@@ -202,7 +202,7 @@ The collected requirements below are implemented in source and locally regressio
 ## Milestone 3 — Single-PVC maintenance
 
 v0.3.0 ships the source-implemented commands described in
-[Maintenance](docs/MAINTENANCE.md): release/status inspection, confirmed restart,
+[Maintenance](../docs/CMD_MAINTENANCE.md): release/status inspection, confirmed restart,
 protected plan/upgrade, full archive backup and clean restore through existing Velero,
 and authentication-specific credential operations. `render` is excluded. Commands use
 saved target/identity and operator permissions, distinguish inspection from mutation,
@@ -297,7 +297,7 @@ infrastructure administration or automatic application upgrade is included.
   malformed input, missing evidence, drift and ambiguous failure paths.
 - [x] Run authorized live capture/restore, upgrade and native-credential tests;
   retain existing backups and restore the original OIDC operating state afterward.
-- [x] Complete [maintenance QA matrix](docs/MAINTENANCE_QA.md), separating local
+- [x] Complete [maintenance QA matrix](MAINTENANCE_QA.md), separating local
   simulations, real filesystem tests, live results and outstanding limitations.
 - Immediate incident recovery: after read-only confirmation that no Velero operation
   was active, the exact failed helper was removed with identity preconditions and
@@ -326,7 +326,7 @@ MS4 remains separate and has not started.
 
 ## Optional manual post-setup guides
 
-[Skill installation guides](post-setup/skills/README.md) document optional manual
+[Skill installation guides](../post-setup/skills/README.md) document optional manual
 steps, including the Matt Pocock collection. They are not executed by the installer
 and do not constitute implementation of MS4 profile/content seeding.
 
@@ -353,7 +353,7 @@ Checked design items record decisions, not shipped behavior. Check delivery and 
 - [x] `tbo-linux-change-safety`: exercise manual and fleet approval examples, including uncertain dispatch without duplicate launch.
 - [x] `tbo-ansible`: verify the existing option-owned skill and local workspace additions with both starters; no duplicate seed.
 - [x] `tbo-ansible-role-template`: demonstrate fact-based dispatch, shared fallback and idempotency on a representative role.
-- [x] `tbo-hetzner-ansible-lab`: exercised the approval, provisioning uncertainty, evidence and teardown checks offline. No real cloud provisioning or teardown is claimed. See [executable acceptance worksheets](docs/MS4_SKILL_ACCEPTANCE.md).
+- [x] `tbo-hetzner-ansible-lab`: exercised the approval, provisioning uncertainty, evidence and teardown checks offline. No real cloud provisioning or teardown is claimed. See [executable acceptance worksheets](MS4_SKILL_ACCEPTANCE.md).
 - [x] `tbo-markdown-pdf`: `tests/test_starter_pdf.py` exercised a three-page text-first report (selectable text, table, code, HTTP link, metadata, refusal to overwrite or fetch an image). Visual inspection of all three synthetic pages found no overlap, clipping or blank pages. Code or links may flow onto the next page. Rich diagram rendering is not qualified.
 
 **Installer, acceptance and release**
@@ -372,7 +372,7 @@ Checked design items record decisions, not shipped behavior. Check delivery and 
 
 ### Agreed behavior
 
-Starter selection and first-install delivery are under local qualification. See the [MS4 QA checkpoint](docs/MS4_QA.md) for what has passed and what is not yet verified end to end.
+Starter selection and first-install delivery are under local qualification. See the [MS4 QA checkpoint](MS4_QA.md) for what has passed and what is not yet verified end to end.
 
 - **Choose once.** Interactive setup keeps overview, field editing and review in one terminal session, shows current values and marks required fields, refuses invalid or incomplete saves, and prints the final non-secret configuration readback. On a new installation, `configure.sh` offers **None — stock Hermes** (default, no role content), **Systems Architect** (`universal-system-architect`), and **Systems Administrator** (`universal-system-administrator`). Personal Assistant is not offered. The fresh interactive wizard preselects Ansible and SSH for Architect and Administrator unless specified by answers or environment. Operators may override each prompt. Stock and unattended defaults remain disabled; existing installations are unchanged.
 - **Seed the role, not the user.** Before first startup, `install.sh` seeds the selected role's `SOUL.md`, selected skills, and optional workspace guidance such as `AGENTS.md`. Do not create, populate, replace, or clear `memories/USER.md` or `memories/MEMORY.md` as part of a starter. Leave runtime-created and operator-owned memory alone.

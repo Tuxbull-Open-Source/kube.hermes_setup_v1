@@ -29,7 +29,7 @@ class SinglePVC(unittest.TestCase):
                         return json.dumps({'items': [{'metadata': {'name': name}} for name in names]})
                     with (patch.object(app, 'kube', side_effect=kube),
                           patch('sys.stdout', new=io.StringIO()),
-                          self.assertRaisesRegex(app.InputError, 'docs/bevore_v0.3.0_deployment.md')):
+                          self.assertRaisesRegex(app.InputError, 'archive/bevore_v0.3.0_deployment.md')):
                         if command in ('install', 'doctor'):
                             with patch.object(sys, 'argv', ['installer.py', command, '--config', str(path)]):
                                 app.main()

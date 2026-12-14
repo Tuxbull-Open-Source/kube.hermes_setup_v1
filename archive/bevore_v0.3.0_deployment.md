@@ -69,5 +69,5 @@ tested. The installer's verified single-PVC cold restore is a separate capabilit
 
 - [Hermes profile export/import](https://hermes-agent.nousresearch.com/docs/user-guide/profile-distributions#export-and-import-a-profile-file)
 - [Hermes Backup & Transfer](https://hermes-agent.nousresearch.com/docs/user-guide/backup-and-transfer)
-- [Current project scope](../PROJECT_DESCRIPTION.md)
+- [Current project scope](../steering/PROJECT_DESCRIPTION.md)
 - [Changelog, including removed releases](../CHANGELOG.md)

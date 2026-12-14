@@ -62,6 +62,6 @@ precedence and actual skill_manage staging/create paths; credential opens are
 blocked during the gate probe. Unit/configuration and isolated API tests cover
 booleans, precedence, defaulting, policy changes and no-write repeats separately.
 
-See [maintenance validation](MAINTENANCE.md#validation-and-remaining-acceptance)
+See [maintenance validation](CMD_MAINTENANCE.md#validation-and-remaining-acceptance)
 for current single-PVC recovery evidence. Earlier deployments: see
-[guide](bevore_v0.3.0_deployment.md).
+[guide](../archive/bevore_v0.3.0_deployment.md).
