@@ -2,14 +2,14 @@
 
 A lightweight Kubernetes installer for the official Hermes Agent 1.x image and its integrated Webapp, with persistent storage, an Ingress route, and a choice of native username/password login or external OIDC SSO.
 
-> **v0.3.5 — maintenance recovery fixes and QA.** One home PVC at `/opt/data`
+> **[v0.3.6 — MS3 PoC acceptance](CHANGELOG.md#v036--ms3-poc-acceptance--2026-12-14).** One home PVC at `/opt/data`
 > contains the ordinary `/opt/data/workspace` directory.
 > Earlier deployments: see [guide](docs/bevore_v0.3.0_deployment.md).
 >
 > Maintenance includes verified cold backup/clean restore and reviewed lifecycle
 > operations. The maintenance repairs have passed live online recovery and cross-version
 > upgrade checks; see [QA report](docs/MAINTENANCE_QA.md) for evidence and limits.
-> This is not blanket MS3 acceptance. See [Changelog](CHANGELOG.md) and
+> MS3 is accepted within the tested v0.3.5 PoC scope, not for untested scenarios. See [Changelog](CHANGELOG.md) and
 > [maintenance scope and limits](docs/MAINTENANCE.md). General profiles/seeding remain MS4.
 
 ## Prerequisites
@@ -19,7 +19,7 @@ A lightweight Kubernetes installer for the official Hermes Agent 1.x image and i
 - An existing **Ingress controller with a valid certificate** and DNS for the Webapp hostname. The installer creates only the route; TLS remains your responsibility.
 - **Velero backup**, configured by you to protect the deployment and its persistent data. The installer does not install or configure Velero.
 - **Automatic storage provisioning** through a working Kubernetes StorageClass.
-- For SSO: an existing **OIDC provider**, such as Authelia, with the Webapp client and access policy registered.
+- For SSO: an existing **OIDC provider**, such as Authelia, with the Webapp client and access policy registered. See [Group-restricted login with Authelia (FreeIPA or AD)](docs/authelia_oicd.md).
 
 Missing local tools are reported with installation commands for you to run. The scripts never install local packages automatically. Username/password means the Webapp's native login form, not HTTP Basic Auth. This mode is intended for trusted LAN/VPN environments.
 

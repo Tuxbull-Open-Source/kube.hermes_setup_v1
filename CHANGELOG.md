@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.3.6 — MS3 PoC acceptance — 2026-12-14
+
+- Record operator confirmation of backup and restore and member sign-in after MFA. MS3 is accepted within the tested v0.3.5 PoC scope.
+- Add the [Authelia OIDC setup guide](docs/authelia_oicd.md) for directory groups, MFA and public PKCE clients.
+- Documentation only: no runtime, image or configuration changes and no redeployment required. Native password rotation remains limited to v1.0.2; MS4 has not started.
+
 ## v0.3.5 — Maintenance recovery fixes and QA — 2026-12-13
 
 - Grouped backup-create output with deduplicated readable progress, labeled results

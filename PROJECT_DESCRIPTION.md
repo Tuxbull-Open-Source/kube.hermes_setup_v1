@@ -320,7 +320,9 @@ infrastructure administration or automatic application upgrade is included.
 - No blanket final MS3 acceptance is claimed. These limits remain explicit in the
   release scope, rather than being marked tested or silently converted to guarantees.
 
-MS4 remains separate.
+**MS3 accepted within the v0.3.5 PoC scope.** The operator confirmed backup and restore on the test installation and successful member sign-in after MFA. Native password rotation remains restricted to the tested v1.0.2 runtime; v1.0.3 rotation is not a closeout requirement. The verification limits above still apply. The v0.3.6 release records this acceptance without changing runtime behavior.
+
+MS4 remains separate and has not started.
 
 ## Optional manual post-setup guides
 
