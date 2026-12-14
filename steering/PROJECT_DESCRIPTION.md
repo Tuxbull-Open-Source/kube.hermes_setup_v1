@@ -1,4 +1,4 @@
-# kube.hermes_setup_v1 — v0.3.5; single-PVC only since v0.3.0
+# kube.hermes_setup_v1 — v0.4.0 — MS4 reached
 
 ## Goal and document ownership
 
@@ -322,7 +322,7 @@ infrastructure administration or automatic application upgrade is included.
 
 **MS3 accepted within the v0.3.5 PoC scope.** The operator confirmed backup and restore on the test installation and successful member sign-in after MFA. Native password rotation remains restricted to the tested v1.0.2 runtime; v1.0.3 rotation is not a closeout requirement. The verification limits above still apply. The v0.3.6 release records this acceptance without changing runtime behavior.
 
-MS4 remains separate and has not started.
+MS4 is delivered in v0.4.0; its scope, acceptance and qualification limits are recorded below.
 
 ## Optional manual post-setup guides
 
@@ -331,6 +331,12 @@ steps, including the Matt Pocock collection. They are not executed by the instal
 and do not constitute implementation of MS4 profile/content seeding.
 
 ## Milestone 4 — Profiles and optional seeding
+
+**v0.4.0 — MS4 reached.** The operator confirmed a complete running RC2
+installation, approved the RC3 presentation and authorized stable publication.
+The RC3 runtime and dependency pins are retained unchanged. Remaining live
+qualification scenarios below are explicit follow-up evidence, not claimed passes.
+This remains a lab-use installer, not a production certification.
 
 ### MS4 delivery checklist
 
@@ -366,7 +372,10 @@ Checked design items record decisions, not shipped behavior. Check delivery and 
 - [x] Implement one-time installation, a persistent seed receipt, and safe resumption of an interrupted first install. Never infer freshness from an absent receipt.
 - [ ] Verify fresh installs for all three choices, including `None`; preserve explicit tool choices and confirm role selection does not grant access or install dependencies.
 - [ ] Verify an edited identity, a deleted skill and operator memory survive rerun, upgrade and restore. Verify a pre-MS4 installation is not seeded and the update notice directs alignment to an agent session.
-- [ ] Document configuration and limitations, record QA evidence and operator acceptance, then publish the authorized release.
+- [x] Document configuration and limitations, record QA evidence and operator acceptance, and approve v0.4.0 publication.
+
+The two unchecked lifecycle scenarios above remain qualification follow-ups; release
+authorization does not convert them into performed tests.
 
 ### Maintenance CLI follow-up
 
@@ -376,7 +385,7 @@ Checked design items record decisions, not shipped behavior. Check delivery and 
 
 ### Agreed behavior
 
-Starter selection and first-install delivery are under local qualification. See the [MS4 QA checkpoint](MS4_QA.md) for what has passed and what is not yet verified end to end.
+Starter selection and first-install delivery ship in v0.4.0. See the [MS4 QA report](MS4_QA.md) for operator acceptance, local evidence and the remaining end-to-end qualification limits.
 
 - **Choose once.** Interactive setup keeps overview, field editing and review in one terminal session, shows current values and marks required fields, refuses invalid or incomplete saves, and prints the final non-secret configuration readback. On a new installation, `configure.sh` offers **None — stock Hermes** (default, no role content), **Systems Architect** (`universal-system-architect`), and **Systems Administrator** (`universal-system-administrator`). Personal Assistant is not offered. The fresh interactive wizard preselects Ansible and SSH for Architect and Administrator unless specified by answers or environment. Operators may override each prompt. Stock and unattended defaults remain disabled; existing installations are unchanged.
 - **Seed the role, not the user.** Before first startup, `install.sh` seeds the selected role's `SOUL.md`, selected skills, and optional workspace guidance such as `AGENTS.md`. Do not create, populate, replace, or clear `memories/USER.md` or `memories/MEMORY.md` as part of a starter. Leave runtime-created and operator-owned memory alone.

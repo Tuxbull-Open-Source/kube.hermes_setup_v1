@@ -1,5 +1,34 @@
 # Changelog
 
+## v0.4.0 — MS4 reached — 2026-12-14
+
+- Promote the reviewed RC3 implementation with operator-confirmed complete RC2
+  installation and excellent running-application feedback. The operator approved
+  the RC3 feature overview and authorized this MS4 release.
+- Deliver Stock Hermes, Systems Architect and Systems Administrator choices through
+  the interactive configuration menu, with explicit selections taking precedence.
+- Seed selected starter identity, skills and workspace guidance only during first
+  installation. Preserve operator memory, later edits and intentional deletions;
+  existing installations are not automatically reseeded.
+- Include optional pinned Ansible development tooling and create-only SSH identity,
+  native/OIDC authentication, persistent home storage and configuration-aware doctor.
+- Include application plan/upgrade, online/offline backup with retention and notes,
+  clean restore, and stable/RC installer release discovery and clean-checkout switching.
+- Consolidate command manuals, feature guides, steering/QA records, archived migration
+  history and the README desktop screenshot and feature overview.
+- Runtime code, image selections and dependency pins are unchanged from RC3. This
+  promotion changes release documentation only; it does not deploy an application.
+- Final checks: 366 tests executed successfully with one optional PDF-toolchain skip;
+  Ruff for Python 3.10, shell syntax and whitespace checks passed.
+- Qualification: operator-confirmed installation/operation, local starter lifecycle
+  tests and ephemeral Pod delivery evidence. The final automated result and remaining
+  live all-starter/customization upgrade/restore coverage are recorded in
+  [MS4 QA](steering/MS4_QA.md). Unperformed scenarios are not marked passed.
+- Lab use only; stable release labeling does not constitute production certification.
+  Online capture remains best-effort and native password rotation remains restricted
+  to the tested runtime. Previous candidate tags are retained.
+
+
 ## v0.4.0-rc.3 — Feature overview and release management
 
 - Add a README feature overview covering interactive/unattended configuration,

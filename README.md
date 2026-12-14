@@ -4,15 +4,15 @@ A lightweight Kubernetes installer for the official Hermes Agent 1.x image and i
 
 **Lab use only. Never use this proof-of-concept installer in production.** Upgrading a customized installation requires familiarity with Kubernetes, Hermes and the recovery procedure.
 
-**[v0.4.0-rc.3 — Feature overview and release management](CHANGELOG.md#v040-rc3--feature-overview-and-release-management)** adds the feature overview below and RC-aware installer release discovery/switching. This remains a lab prerelease, not stable MS4 promotion. Try the candidate from a separate checkout:
+**[v0.4.0 — MS4 reached](CHANGELOG.md#v040--ms4-reached--2026-12-14)** delivers starter profiles and skills, interactive instance configuration, and reviewed maintenance workflows. Promoted from RC3 with unchanged runtime code and dependency pins. Start from the release checkout:
 
 ```sh
-git clone --branch v0.4.0-rc.3 --depth 1 https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1.git
+git clone --branch v0.4.0 --depth 1 https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1.git
 cd kube.hermes_setup_v1
 ./configure.sh
 ```
 
-Saving configuration does not deploy. The [MS4 QA report](steering/MS4_QA.md) distinguishes local recovery tests from the persistent install, live upgrade and Velero restore checks still required for stable promotion. For the previous stable release, see [v0.3.6](https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1/releases/tag/v0.3.6).
+Saving configuration does not deploy. The [MS4 QA report](steering/MS4_QA.md) records operator-confirmed installation and operation, automated evidence, and remaining live qualification limits. This release remains for lab use; it does not claim production certification.
 
 ![Hermes Webapp desktop with chat navigation on the left, an active conversation in the center, and a terminal running an Ansible localhost check on the right.](docs/images/hermes-webapp-desktop.png)
 
@@ -57,7 +57,7 @@ application automatically.
 reseeded. Ansible and SSH are optional and explicit selections win. Online backups
 are not application-consistent snapshots; restore is destructive and confirmed.
 Velero, TLS and identity providers remain operator-managed. See the [command manuals](#scripts)
-and [MS4 acceptance scope](steering/MS4_QA.md), including the outstanding live gates.
+and [MS4 acceptance scope](steering/MS4_QA.md), including the remaining live qualification limits.
 
 ## Prerequisites
 
@@ -70,7 +70,7 @@ and [MS4 acceptance scope](steering/MS4_QA.md), including the outstanding live g
 
 Missing local tools are reported with installation commands for you to run. The scripts never install local packages automatically. Username/password means the Webapp's native login form, not HTTP Basic Auth. This mode is intended for trusted LAN/VPN environments.
 
-## Starter roles (MS4 test candidate)
+## Starter roles (MS4)
 
 Start with Stock Hermes or choose Systems Architect or Systems Administrator for a new installation. Specialist profiles suggest tools; your saved choices win. See the [configure manual and example menu](docs/CMD_CONFIGURE.md) and the [Ansible add-on manual](docs/MANUAL_ANSIBLE.md). Existing installations are not reseeded. See [QA scope and limitations](steering/MS4_QA.md).
 

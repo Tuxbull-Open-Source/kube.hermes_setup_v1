@@ -1,30 +1,70 @@
-# MS4 starter QA — implementation checkpoint
+# MS4 QA — v0.4.0, MS4 reached
 
-## RC3 preview scope
+## Release decision and scope
 
-RC3 adds the README feature overview and includes the post-RC2 installer release
-discovery/switching changes. It remains a lab prerelease; the running RC2 installation
-was not altered. RC2 feedback below does not establish RC3 release-switch acceptance.
+The operator confirmed a complete v0.4.0-rc.2 installation, currently running and
+being used successfully, approved the RC3 feature overview, and explicitly authorized
+v0.4.0 as **MS4 reached**. This records end-to-end installation and running-application
+acceptance, not just wizard usability. The selected starter was not specified.
 
-RC3 source validation ran 366 tests successfully with one explicit skip: the
-optional PDF toolchain was unavailable for `test_starter_pdf`. Ruff (Python 3.10),
-shell syntax and whitespace checks passed. This run did not alter a deployment
-or close the remaining live starter lifecycle gates.
+v0.4.0 promotes the RC3 runtime code, image selections and dependency pins unchanged.
+The promotion updates release documentation only. Existing RC tags are retained.
+The installer remains a lab-use proof of concept; stable publication is not production
+certification and does not turn unperformed scenarios into passed tests.
 
-## RC2 operator feedback
+## Evidence matrix
 
-The operator confirms a complete v0.4.0-rc.2 installation, currently running and
-being used for ongoing testing, with excellent functional feedback. This is
-operator-reported end-to-end installation and running-application acceptance, not
-just wizard usability. The selected starter was not specified. Do not reopen this
-installation check; coverage of all starter choices and preservation across upgrade
-and Velero restore remain separate evidence requirements.
+| Area | Evidence | Boundary |
+| --- | --- | --- |
+| RC2 installation and operation | Operator confirms complete installation and excellent running behavior | Does not establish coverage of every starter choice |
+| Interactive configuration | Native launcher tests cover Stock, Architect, Administrator, explicit overrides and unattended precedence; wizard usability operator-accepted | Isolated launcher tests are distinct from persistent cluster behavior |
+| Starter delivery | Both real bundles passed Kubernetes server-side dry-run and executed in authorized ephemeral Pods | Private emptyDir replaced the home mount; not a fresh PVC install |
+| Bundle contents | Non-root verifier recomputed every receipt file digest and checked role and excluded memory/Ansible-option-owned content; Architect 20 files, Administrator 22 | No changes to the existing namespace/gateway/PVC identities or image |
+| Preservation on rerun/local restore | Both specialist starters preserve edited identity, an intentionally deleted skill and operator memory in real local filesystem/archive tests | Not an actual gateway upgrade or Velero restore of starter customizations |
+| Skill procedures | [Acceptance worksheets](MS4_SKILL_ACCEPTANCE.md) distinguish local exercises from real host/cloud actions | No real cloud provisioning or teardown claimed |
+| Retention and backup options | CLI fixtures cover default/explicit TTL through online and offline creation | No new live backup acceptance inferred from argument tests |
+| Release management | RC-aware discovery and clean-checkout switching are included and tested locally | RC2 operator feedback predates this behavioral addition |
 
-Status: v0.4.0-rc.1 prerelease evidence for lab evaluation. This is not stable promotion or production acceptance. The operator tested the wizard and accepted its usability. The candidate code passed 365 automated tests; this is not a substitute for live persistent-storage qualification.
+## Final release checks
 
-The native launcher now has repeatable tests for Stock, Architect and Administrator, explicit overrides and unattended precedence. Both specialist profiles preserved edited files, an intentionally deleted skill, and operator memory on repeat delivery and in a cold archive restored to a fresh local directory. `tests/test_ms4_native_lifecycle.py` exercises these paths on disk, not through a running gateway or Velero. The [starter-skill worksheets](MS4_SKILL_ACCEPTANCE.md) distinguish local exercises from real host or cloud changes. The backup CLI tests exercise both default and explicit TTL through online and offline creation fixtures. RC2 installation and operation are now operator-confirmed. Remaining live coverage concerns the other starter choices and preservation through actual upgrade and Velero restore; release publication is separate.
+The final v0.4.0 release check ran 366 tests successfully with one explicit skip:
+the optional PDF toolchain was unavailable for `test_starter_pdf`. Ruff for Python
+3.10, shell syntax and whitespace checks passed. Runtime code, image selections
+and dependency pins are identical to RC3; only release Markdown changed.
+Earlier checkpoints of 344 and 365 tests are historical intermediate results, not
+additional current release test totals.
 
-- The integrated local tree passed `python3 -m unittest discover -s tests -q` (344 tests), Ruff for Python 3.10, shell syntax for the four entry points and shared shell launcher, and `git diff --check`.
-- Both real bundles passed Kubernetes server-side dry-run admission for the temporary copy Pod in an existing QA namespace.
-- Two authorized ephemeral Pods used the QA gateway's digest-pinned image with a private emptyDir replacing the normal home mount. The installer-generated copy container ran as init; a non-root verification container recomputed the digest of every text file in the receipt, checked the expected role, and verified no memory or Ansible-option-owned skill was seeded. Architect: 20 files; Administrator: 22 files. Both succeeded. UID-scoped removal and absence were verified. Namespace UID, gateway deployment UID/generation/readiness, home PVC UID/phase and gateway image were unchanged.
-- No fresh namespace install, user-data volume write, application login, destructive restore, real cloud provisioning or release publication was performed by this fixture. EmptyDir evidence is not proof of PVC provisioner behavior, orchestrator interruption handling or an end-to-end backup/restore. Exercise those separately in an approved recovery window.
+```bash
+python3 -m unittest discover -s tests -q
+uvx ruff check --target-version py310 lib tests
+bash -n configure.sh install.sh doctor.sh maintenance.sh lib/entrypoint.sh
+git diff --check
+```
+
+Earlier PDF acceptance exercised a three-page text-first report and visual layout;
+the current optional-toolchain skip does not constitute a new PDF execution.
+The promotion does not install or update dependencies merely to remove that skip.
+
+## Remaining qualification follow-ups
+
+- Complete persistent fresh-install evidence for every starter choice, including Stock,
+  preserving explicit tool selections and confirming that roles do not grant access or
+  install dependencies. Do not reopen the operator-confirmed installation itself.
+- Demonstrate edited identity, deleted skills and operator memory through an actual
+  gateway upgrade and Velero restore, and verify an existing pre-MS4 installation is
+  not reseeded. Local preservation tests already exist but do not replace these paths.
+- Browser SSO/MFA and user-specific data acceptance remain operator checks. Previous
+  maintenance recovery evidence does not establish every new starter lifecycle case.
+
+These are retained qualification limits, not falsely checked acceptance items.
+They do not change the operator's explicit v0.4.0 publication decision.
+
+## Footprint and safety
+
+The ephemeral delivery fixture verified UID-scoped Pod removal. Namespace UID,
+gateway Deployment UID/generation/readiness, home PVC UID/phase and gateway image
+remained unchanged. That fixture performed no fresh namespace install, user-data
+volume write, application login, destructive restore or cloud provisioning.
+
+The RC3/stable publication work does not modify the operator's running installation
+or test checkout. Installer source switching is separate from application deployment.

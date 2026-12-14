@@ -174,4 +174,4 @@ of arm64 execution.
 
 ## Verify the result
 
-Run `./doctor.sh` and inspect the routing, storage and authentication checks on the saved target. Test a real browser login separately. See the [doctor manual](CMD_DOCTOR.md) for exit codes and limitations, [maintenance evidence](../steering/MAINTENANCE_QA.md) for earlier recovery checks, and [MS4 acceptance](../steering/MS4_QA.md) for the open live starter lifecycle tests. For older deployments, read the [archived storage guide](../archive/bevore_v0.3.0_deployment.md).
+Run `./doctor.sh` and inspect the routing, storage and authentication checks on the saved target. Test a real browser login separately. See the [doctor manual](CMD_DOCTOR.md) for exit codes and limitations, [maintenance evidence](../steering/MAINTENANCE_QA.md) for earlier recovery checks, and [MS4 acceptance](../steering/MS4_QA.md) for the remaining live starter lifecycle qualification limits. For older deployments, read the [archived storage guide](../archive/bevore_v0.3.0_deployment.md).
