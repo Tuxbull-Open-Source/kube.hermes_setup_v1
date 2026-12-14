@@ -105,17 +105,17 @@ class Screen:
             last = max(0,len(lines)-room)
             cursor = min(last, last if scroll is None else scroll)
             rows = [(self.section,self.c.A_BOLD),('',0)] + [(x,0) for x in lines[cursor:cursor+room]]
-            rows.extend((x,self.c.A_BOLD) for x in labels[:-1])
+            rows.extend((x,self.c.A_BOLD) for x in labels)
             # Scroll the field horizontally when its insertion point would wrap.
             suffix = []
             cells = 0
-            for char in reversed(labels[-1] + ' ' + value):
+            for char in reversed(value):
                 cells += 0 if unicodedata.combining(char) else 2 if unicodedata.east_asian_width(char) in 'WF' else 1
-                if cells > width or len(suffix) >= width:
+                if cells > width-2 or len(suffix) >= width-2:
                     break
                 suffix.append(char)
             input_row = len(rows)
-            rows.extend([(''.join(reversed(suffix)), self.c.A_BOLD), ('',0),
+            rows.extend([('> '+''.join(reversed(suffix)), 0), ('',0),
                          ('Enter accepts | Esc back | PgUp/PgDn details',0)])
             self.draw(rows,w,input_row=input_row)
             ch = self.win.get_wch()

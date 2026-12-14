@@ -27,11 +27,12 @@ class Window:
 
 
 class CursorTest(unittest.TestCase):
-    def test_inline_insertion_point(self):
+    def test_input_line_insertion_point(self):
         w = Window(['x', 'y', '\x7f', '\n'])
         c = SimpleNamespace(A_BOLD=1, KEY_ENTER=343, KEY_BACKSPACE=263, KEY_PPAGE=339, KEY_NPAGE=338)
         self.assertEqual(Screen(w, c).input('Context [local]: '), 'x')
         for (rows, (y,x)), value in zip(w.frames, ['', 'x', 'xy', 'x'], strict=True):
-            self.assertEqual(rows[y], 'Context [local]: ' + value)
+            self.assertEqual(rows[y-1], 'Context [local]:')
+            self.assertEqual(rows[y], '> ' + value)
             self.assertEqual(x, len(rows[y]))
             self.assertTrue(any('Esc back' in line for line in rows.values()))
