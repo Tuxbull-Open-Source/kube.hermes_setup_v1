@@ -366,6 +366,8 @@ Checked design items record decisions, not shipped behavior. Check delivery and 
 
 ### Maintenance CLI follow-up
 
+- [ ] Optional per-backup retention: `maintenance.sh backup create --online|--offline --ttl 365d`. Accept positive, bounded retention durations, convert day notation to a Velero-compatible duration, display the effective TTL before capture and set it only on the newly created Backup. Omission must preserve the existing `720h0m0s` default. Reject invalid or overflowing values before mutation; test both modes without changing existing recovery points or cluster defaults.
+
 - Backup creation accepts an exact namespace confirmation as an argument. Batch deletion accepts explicit backup names and an optional prompt skip, preflights every item before writing, and reports partial results without automatic retries. Preserve every installation, lock, UID, volume and terminal-state safeguard. These CLI changes do not authorize a live delete test.
 
 ### Agreed behavior

@@ -373,41 +373,46 @@ def configure(a):
             ("ssh_keygen", "Optional SSH key generation inside Hermes Agent: enabled/disabled"),
             ("skills_write_approval", "Require approval for skill_manage writes: yes/no (default true)"),
         )
-        def edit_section(title):
+        def edit_section(title, field=None):
             section(title)
             if title == 'Starter':
                 select_starter()
                 return
             if title == 'Authentication / SSO':
-                authentication()
+                authentication(field)
                 return
-            if title == 'Context':
+            if title == 'Context' and field in (None, 'ssh_target', 'ssh_identity'):
                 transport(c, prompt)
             field_groups = {'Context': ('context',), 'Kubernetes': ('namespace', 'storage_class', 'ingress_class'),
                             'Application': ('public_url', 'storage_size', 'trusted_proxies'),
                             'Options': ('ansible_bootstrap', 'ssh_keygen', 'skills_write_approval')}
             for key, label in fields:
-                if key not in field_groups[title]:
+                if key not in field_groups[title] or field not in (None, key):
                     continue
                 ask(key, label)
                 if key == 'context':
                     require(re.fullmatch(CONTEXT, c.get('context', ''), re.ASCII),
                             'Invalid explicit kubectl context; no cluster discovery performed.')
 
-        def authentication():
-            ask("mode", "Authentication: username-password or oidc (required)")
+        def authentication(field=None):
+            def auth_field(key, label, hint=None):
+                if field in (None, key):
+                    ask(key, label, hint)
+            auth_field("mode", "Authentication: username-password or oidc (required)")
             require(c.get("mode") in EXTRA, "Choose username-password or oidc.")
             if c['mode'] == 'oidc':
-                ask('issuer', 'SSO provider URL (required, e.g. https://sso.example.com)',
+                auth_field('issuer', 'SSO provider URL (required, e.g. https://sso.example.com)',
                     "Use the identity provider's issuer URL, not the Hermes Webapp URL. Provider paths are allowed.\n"
                     "Hint: Check your provider's OpenID Connect discovery document (.well-known/openid-configuration) and use its issuer value.\n"
                     "Docs: OPERATIONS.md#authentication-and-exposure")
-                ask('client_id', 'SSO application ID (required, e.g. hermes-test)',
+                auth_field('client_id', 'SSO application ID (required, e.g. hermes-test)',
                     "Use the client ID of the Hermes application registered with the SSO provider, not a username or password.\n"
                     "Hint: Use the same client ID in your SSO provider's application registration.")
             else:
-                ask('username', 'username (required)')
-            if c["mode"] == "oidc":
+                auth_field('username', 'username (required)')
+            if c["mode"] == "oidc" and field in (None, 'oidc_registration'):
+                require(all(c.get(key) for key in ('issuer', 'client_id', 'public_url')),
+                        'Set the issuer, client ID and Webapp URL before acknowledging registration.')
                 require(all(not any(ch in c.get(key, '') for ch in '@?#') for key in ('issuer', 'public_url')),
                         'Use credential-free issuer/public URLs before acknowledging client registration.')
                 registration = c.get("issuer", "") + "|" + c.get("client_id", "") + "|" + c.get("public_url", "") + "/auth/callback"
@@ -421,7 +426,9 @@ def configure(a):
                       "Acknowledgment is not proof of registration or successful login.")
                 if c.get("oidc_registration") != registration:
                     c.pop("oidc_registration", None)
-                    if prompt("\nType yes to acknowledge this registration (Enter defers): ").strip() == "yes":
+                    confirmed = (screen.decision('OIDC client registration', 'Defer registration', 'Already registered') if screen else
+                                 prompt("\nType yes to acknowledge this registration (Enter defers): ").strip() == "yes")
+                    if confirmed:
                         c["oidc_registration"] = registration
                 else:
                     print('Matching registration acknowledgment retained.')
@@ -440,7 +447,7 @@ def configure(a):
                     if screen:
                         screen.clear_notes()
                         selected = screen.choose('Setup menu', options, current, overview(c, labels, FIELDS + EXTRA.get(c.get('mode'), [])))
-                        screen.section = selected
+                        screen.section = selected[0] if isinstance(selected, tuple) else selected
                     else:
                         selected = choose('Setup menu', options, current)
                     require(selected != 'Cancel', 'Save cancelled; configuration unchanged.')
@@ -452,14 +459,23 @@ def configure(a):
                             read_answer('Enter to return to setup: ')
                             continue
                         summary(ready, 'Summary')
-                        if read_answer('Type yes to save, or Enter to return to setup: ').strip() == 'yes':
+                        accepted = (screen.decision('Review configuration', 'Return to editing', 'Save configuration') if screen else
+                                    read_answer('Type yes to save, or Enter to return to setup: ').strip() == 'yes')
+                        if accepted:
                             c = ready
                             break
                         continue
                     snapshot, prior_tools = dict(c), set(explicit_tools)
                     print('Enter keeps the displayed value. Type :back to discard this section and return.')
                     try:
-                        edit_section(selected)
+                        if isinstance(selected, tuple):
+                            edit_section(*selected)
+                        else:
+                            edit_section(selected)
+                        # Field-level edits invalidate acknowledgment for the old registration.
+                        if 'oidc_registration' in c and c['oidc_registration'] != (
+                                c.get('issuer', '')+'|'+c.get('client_id', '')+'|'+c.get('public_url', '')+'/auth/callback'):
+                            c.pop('oidc_registration')
                     except (Back, ValueError) as exc:
                         c.clear()
                         c.update(snapshot)
@@ -470,7 +486,7 @@ def configure(a):
                             read_answer('Enter to return to setup: ')
                         current = selected
                         continue
-                    current = actions[actions.index(selected) + 1]
+                    current = selected[0] if isinstance(selected, tuple) else actions[actions.index(selected) + 1]
         else:
             for title in sections:
                 edit_section(title)

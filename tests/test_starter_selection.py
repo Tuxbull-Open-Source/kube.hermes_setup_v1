@@ -103,8 +103,8 @@ class Selection(unittest.TestCase):
         rows = overview({'public_url':'https://user:DO-NOT-PRINT@example.invalid', 'mode':'oidc'},
                         {'none':'Stock Hermes'}, installer.FIELDS + installer.EXTRA['oidc'])
         self.assertNotIn('DO-NOT-PRINT', str(rows))
-        self.assertIn('*Issuer: <missing>', rows['Authentication / SSO'])
-        self.assertIn('Execution: local', rows['Context'])
+        self.assertIn(('issuer', '*Issuer: <missing>'), rows['Authentication / SSO'])
+        self.assertIn(('ssh_target', 'Execution: local'), rows['Context'])
         with tempfile.TemporaryDirectory() as d, patch.dict('os.environ', {'TERM':'xterm'}, clear=True):
             dst = Path(d) / 'private/config.json'
             out = io.StringIO()

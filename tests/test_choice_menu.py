@@ -71,9 +71,14 @@ class ChoiceMenu(unittest.TestCase):
                                  (b'Optional SSH key generation', b'\r'), (b'Require approval for skill_manage', b'\r'),
                                  (b'Enter selects', b'6\r'), (b'OpenID Connect', b'\x1bOB\r'),
                                  (b'SSO provider URL', b'https://login.example.org\n'),
-                                 (b'SSO application ID', b'qa-webapp\n'), (b'Enter defers', b'\n'),
-                                 (b'Enter selects', b'7\r'), (b'Enter to return to setup:', b'\n'),
-                                 (b'Enter selects', b'7\r'), (b'Enter to return to setup:', b'yes\n'),
+                                 (b'SSO application ID', b'qa-webapp\n'), (b'Defer registration', b'\r'),
+                                 (b'Enter selects', b'6\x1bOB\x1bOB\x1bOB\r'),
+                                 (b'SSO application ID', b'qa-webapp-edited\n'),
+                                 (b'Enter selects', b'6\x1bOB\r'), (b'OpenID Connect', b'1\r'),
+                                 (b'*Username:', None), (b'Enter selects', b'6\x1bOB\r'),
+                                 (b'OpenID Connect', b'2\r'), (b'*Issuer:', None),
+                                 (b'Enter selects', b'7\r'), (b'Save configuration', b'\r'),
+                                 (b'Enter selects', b'7\r'), (b'Save configuration', b'2\r'),
                                  (b'Saved configuration', None)]
                         for needle, keys in steps:
                             end = time.monotonic() + 8
@@ -97,7 +102,9 @@ class ChoiceMenu(unittest.TestCase):
                 os.close(slave)
             saved = json.loads(dst.read_text())
             self.assertEqual(saved['mode'], 'oidc')
+            self.assertEqual(saved['client_id'], 'qa-webapp-edited')
             self.assertNotIn('oidc_registration', saved)
+            self.assertNotIn('username', saved)
             self.assertEqual((saved['starter_role'], saved['ansible_bootstrap'], saved['ssh_keygen']),
                              ('universal-system-architect', 'disabled', 'enabled'))
 

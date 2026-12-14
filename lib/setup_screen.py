@@ -17,7 +17,7 @@ def overview(c, labels, required):
     if c.get('ssh_target'):
         groups['Context'].append(('Key path', 'ssh_identity'))
     if c.get('mode') == 'oidc':
-        groups['Authentication / SSO'] += [('Issuer', 'issuer'), ('Client', 'client_id')]
+        groups['Authentication / SSO'] += [('Issuer', 'issuer'), ('Client', 'client_id'), ('Registration', 'oidc_registration')]
     elif c.get('mode') == 'username-password':
         groups['Authentication / SSO'].append(('Username', 'username'))
     defaults = {'ssh_target': 'local', 'trusted_proxies': 'loopback only', 'starter_role': 'none'}
@@ -30,9 +30,11 @@ def overview(c, labels, required):
                 value = labels.get(value, value)
             if key in ('public_url', 'issuer') and any(char in str(value) for char in '@?#'):
                 value = '<invalid URL hidden>'
+            if key == 'oidc_registration':
+                value = 'acknowledged' if value else 'deferred'
             mandatory = key in required or key == 'ssh_identity'
-            parts.append(('*' if mandatory else '') + title + ': ' + (str(value) if value != '' else '<missing>'))
-        result[group] = ' | '.join(parts)
+            parts.append((key, ('*' if mandatory else '') + title + ': ' + (str(value) if value != '' else '<missing>')))
+        result[group] = parts
     return result
 
 
@@ -57,35 +59,63 @@ class Screen:
         self.win.refresh()
 
     def choose(self, title, choices, current, details=None):
-        pos = [k for k, _, _ in choices].index(current)
+        items = []
+        shortcuts = {}
+        for i, (key, _, name) in enumerate(choices, 1):
+            shortcuts[str(i)] = len(items)
+            items.append((key, f'{i}. {name}'))
+            for field, text in (details or {}).get(key, []):
+                items.append(((key, field), '   ' + text))
+        pos = next(i for i, (k, _) in enumerate(items) if k == current)
         self.win.clear()
         while True:
             h, w = self.win.getmaxyx()
             if h < 6 or w < 24:
                 raise ValueError('Terminal is too small; enlarge it or use TERM=dumb.')
             blocks, selected = [], 0
-            for i, (key, _, name) in enumerate(choices):
+            for i, (key, text) in enumerate(items):
                 if i == pos:
                     selected = len(blocks)
-                blocks.append((f'{i+1}. {name}', self.c.A_REVERSE if i == pos else 0))
-                if details and key in details:
-                    for line in textwrap.wrap(details[key], max(12, w-5)):
-                        blocks.append(('   '+line, self.c.A_BOLD if '*' in line else self.c.A_DIM))
+                style = self.c.A_REVERSE if i == pos else self.c.A_BOLD if text.lstrip().startswith('*') else 0
+                blocks.extend((line, style) for line in textwrap.wrap(text, w-2, subsequent_indent='     '))
             room = h - 4
             start = min(max(0, len(blocks)-room), max(0, selected-1))
             self.draw([(title, self.c.A_BOLD), ('* required   <missing> = not set' if details else '', 0)] +
                       blocks[start:start+room] + [('',0), ('Up/Down or number; Enter selects; Esc goes back.',0)], w)
             ch = self.win.getch()
             if ch in (self.c.KEY_UP, ord('k')):
-                pos = (pos-1) % len(choices)
+                pos = (pos-1) % len(items)
             elif ch in (self.c.KEY_DOWN, ord('j')):
-                pos = (pos+1) % len(choices)
-            elif ord('1') <= ch < ord('1') + min(len(choices),9):
-                pos = ch-ord('1')
+                pos = (pos+1) % len(items)
+            elif ord('1') <= ch <= ord('9') and chr(ch) in shortcuts:
+                pos = shortcuts[chr(ch)]
             elif ch in (10,13,self.c.KEY_ENTER):
-                return choices[pos][0]
+                return items[pos][0]
             elif ch in (27,ord('q')):
                 return 'Cancel' if details else None
+
+    def decision(self, title, back, accept):
+        # Reuse the text viewer for read-only detail; a single key chooses the action.
+        notes = self.notes.getvalue().strip()
+        self.clear_notes()
+        pos, offset = 0, 0
+        self.win.clear()
+        while True:
+            h,w = self.win.getmaxyx()
+            if h < 7 or w < 24:
+                raise ValueError('Terminal is too small; enlarge it or use TERM=dumb.')
+            lines = [row for line in notes.splitlines() for row in textwrap.wrap(line,w-2) or ['']]
+            room = h-5
+            offset = max(0,min(offset,len(lines)-room))
+            self.draw([(title,self.c.A_BOLD)] + [(x,0) for x in lines[offset:offset+room]] +
+                      [('1. '+back,self.c.A_REVERSE if pos==0 else 0),('2. '+accept,self.c.A_REVERSE if pos else 0),
+                       ('Up/Down or number; Enter selects; PgUp/PgDn details.',0)],w)
+            ch = self.win.getch()
+            if ch in (self.c.KEY_UP,self.c.KEY_DOWN): pos = 1-pos
+            elif ch in (ord('1'),ord('2')): pos = ch-ord('1')
+            elif ch in (self.c.KEY_PPAGE,self.c.KEY_NPAGE): offset += room if ch == self.c.KEY_NPAGE else -room
+            elif ch in (27,ord('q')): return False
+            elif ch in (10,13,self.c.KEY_ENTER): return bool(pos)
 
     def input(self, label):
         notes = self.notes.getvalue().strip()
