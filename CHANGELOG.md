@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.4.0-rc.1 — MS4 prerelease
+
+- Configure from a section menu with editable fields, mode-specific SSO settings, and a final review. Saving settings does not deploy the application.
+- Choose Stock, Systems Architect, or Systems Administrator on first install. Specialist profiles suggest tools; the saved choices determine what is installed. Updates do not reapply starter files.
+- Give a new backup a retention period (`--ttl 365d`) or a short note (`--note "pre-upgrade"`). Press Enter at the optional note prompt to leave the overview cell empty. Existing recovery points are unchanged.
+- Confirm backup creation with `--confirm-namespace NAME`. Delete several exact backup names in one command; `--force` skips the typing prompt, not the ownership and eligibility checks. Batch deletion is not atomic.
+- Qualification: see [MS4 QA](docs/MS4_QA.md) for what was tested and which live install, upgrade, and restore checks remain open.
+
 ## v0.3.6 — MS3 PoC acceptance — 2026-12-14
 
 - Record operator confirmation of backup and restore and member sign-in after MFA. MS3 is accepted within the tested v0.3.5 PoC scope.

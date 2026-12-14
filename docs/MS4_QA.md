@@ -1,6 +1,6 @@
 # MS4 starter QA — implementation checkpoint
 
-Status: development evidence, not release or production acceptance.
+Status: v0.4.0-rc.1 prerelease evidence for lab evaluation. This is not stable promotion or production acceptance. The operator tested the wizard and accepted its usability. The candidate code passed 365 automated tests; this is not a substitute for live persistent-storage qualification.
 
 The native launcher now has repeatable tests for Stock, Architect and Administrator, explicit overrides and unattended precedence. Both specialist profiles preserved edited files, an intentionally deleted skill, and operator memory on repeat delivery and in a cold archive restored to a fresh local directory. `tests/test_ms4_native_lifecycle.py` exercises these paths on disk, not through a running gateway or Velero. The [starter-skill worksheets](MS4_SKILL_ACCEPTANCE.md) distinguish local exercises from real host or cloud changes. The backup CLI tests exercise both default and explicit TTL through online and offline creation fixtures. The remaining live acceptance is a persistent fresh install, actual upgrade and Velero restore; release publication is separate.
 

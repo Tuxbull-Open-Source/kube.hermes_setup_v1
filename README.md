@@ -2,15 +2,17 @@
 
 A lightweight Kubernetes installer for the official Hermes Agent 1.x image and its integrated Webapp, with persistent storage, an Ingress route, and a choice of native username/password login or external OIDC SSO.
 
-> **[v0.3.6 — MS3 PoC acceptance](CHANGELOG.md#v036--ms3-poc-acceptance--2026-12-14).** One home PVC at `/opt/data`
-> contains the ordinary `/opt/data/workspace` directory.
-> Earlier deployments: see [guide](docs/bevore_v0.3.0_deployment.md).
->
-> Maintenance includes verified cold backup/clean restore and reviewed lifecycle
-> operations. The maintenance repairs have passed live online recovery and cross-version
-> upgrade checks; see [QA report](docs/MAINTENANCE_QA.md) for evidence and limits.
-> MS3 is accepted within the tested v0.3.5 PoC scope, not for untested scenarios. See [Changelog](CHANGELOG.md) and
-> [maintenance scope and limits](docs/MAINTENANCE.md). General profiles/seeding remain MS4.
+**Lab use only. Never use this proof-of-concept installer in production.** Upgrading a customized installation requires familiarity with Kubernetes, Hermes and the recovery procedure.
+
+**[v0.4.0-rc.1 — MS4 prerelease](CHANGELOG.md#v040-rc1--ms4-prerelease)** adds first-install starters, a section-based configuration menu and per-backup retention and notes. Try the candidate from a separate checkout:
+
+```sh
+git clone --branch v0.4.0-rc.1 --depth 1 https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1.git
+cd kube.hermes_setup_v1
+./configure.sh
+```
+
+Saving configuration does not deploy. The [MS4 QA report](docs/MS4_QA.md) distinguishes local recovery tests from the persistent install, live upgrade and Velero restore checks still required for stable promotion. For the previous stable release, see [v0.3.6](https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1/releases/tag/v0.3.6).
 
 ## Prerequisites
 
