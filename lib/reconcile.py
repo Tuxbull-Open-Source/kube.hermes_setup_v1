@@ -6,6 +6,8 @@ import re
 import secrets
 from urllib.parse import urlsplit
 
+ALIGNMENT_NOTICE = 'Profile and skill alignment is outside installer scope; initiate it from an agent session.'
+
 FIELDS = {'mode', 'username', 'issuer', 'client_id', 'public_url', 'trusted_proxies', 'oidc_registration', 'skills_write_approval'}
 
 
@@ -133,6 +135,7 @@ def baseline(app, c, name):
 def selected_objects(app, c, objects):
     """Resolve an active revision for read-only doctor without changing desired state."""
     c = dict(c, skills_write_approval=c.get('skills_write_approval', True))
+    c.pop('starter_role', None)  # install-time selection, never an update input
     name = app.lookup(c, 'deployment', 'gateway',
         ['spec.template.spec.volumes[?(@.name=="policy")].configMap.name'], optional=True)
     if name:
@@ -145,6 +148,7 @@ def selected_objects(app, c, objects):
 
 def handle(app, c, a, objects):
     c = dict(c, skills_write_approval=c.get('skills_write_approval', True))
+    c.pop('starter_role', None)  # install-time selection, never an update input
     ns = app.lookup(c, 'namespace', c['namespace'],
         ['metadata.name', 'metadata.labels.' + app.OWNER, 'metadata.annotations.hermes-setup-config', 'status.phase'], optional=True)
     if not ns:
@@ -154,6 +158,8 @@ def handle(app, c, a, objects):
                 'Namespace identity/state mismatch. Refusing adoption.')
     name = app.lookup(c, 'deployment', 'gateway',
         ['spec.template.spec.volumes[?(@.name=="policy")].configMap.name'], optional=True)
+    if name:
+        print(ALIGNMENT_NOTICE, flush=True)
     desired_hash = objects[0]['metadata']['annotations']['hermes-setup-config']
     if parts[2] == desired_hash and not name.startswith('gateway-policy-'):
         return False

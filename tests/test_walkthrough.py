@@ -259,6 +259,7 @@ class Walkthrough(unittest.TestCase):
                  ('SSO provider URL (required, e.g. https://sso.example.com): ', 'https://sso.example.com/realm/team'),
                  ('SSO application ID (required, e.g. hermes-test): ', 'hermes-test'),
                  ('Type yes to acknowledge this registration (Enter defers): ', ''),
+                 ('or enter a starter to review: ', ''),
                  ('Save desired configuration? Type yes: ', 'no')]
         try:
             for prompt, answer in steps:

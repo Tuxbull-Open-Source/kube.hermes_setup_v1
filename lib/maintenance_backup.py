@@ -555,6 +555,9 @@ def capture_configuration(app, c):
     import reconcile
     name = app.lookup(c, 'deployment', 'gateway', ['spec.template.spec.volumes[?(@.name=="policy")].configMap.name'])
     old, _password, objects = reconcile.baseline(app, c, name)
+    # Preserve the local first-install selection across recovery, never a gateway policy.
+    if 'starter_role' in c:
+        old['starter_role'] = c['starter_role']
     if old.get('mode') == 'oidc':
         registration = old['issuer']+'|'+old['client_id']+'|'+old['public_url']+'/auth/callback'
         if c.get('oidc_registration') == registration:

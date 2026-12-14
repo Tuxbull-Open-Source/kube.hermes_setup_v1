@@ -332,13 +332,80 @@ and do not constitute implementation of MS4 profile/content seeding.
 
 ## Milestone 4 — Profiles and optional seeding
 
-Not yet implemented as a general feature. Select initial content through `configure.sh`:
+### MS4 delivery checklist
 
-- Profiles, for example `universal-system-architect`.
-- Profile-specific skills, `SOUL.md` and `USER.md`.
-- Workspace templates appropriate to the selected Hermes version.
+Checked design items record decisions, not shipped behavior. Check delivery and acceptance items only when the corresponding artifact or test evidence is available.
 
-Preserve existing user content on repeated runs. MS1's Ansible-specific skill and workspace seeding does not imply completion of MS4.
+**Decisions and starter content**
+
+- [x] Agree install choices: stock by default, Architect, Administrator. Roles suggest tools without enabling them.
+- [x] Agree ownership: seed only on fresh install; no seeded user or environment memory; later alignment starts in an agent session.
+- [x] Agree catalog naming, workspace cleanup responsibilities, and exclusions (see catalog below).
+- [x] Finalize the selection: both specialized starters use workspace management, Git workspace, OS-aware role scaffolding, disposable lab qualification and Markdown PDF. Architect adds architecture decisions; Administrator adds Linux triage and change safety. Only the Ansible option seeds `tbo-ansible`.
+- [x] Author and review both starter directories: distinct `SOUL.md`, explicit skill lists, and one shared workspace note. Stock needs no role bundle.
+
+**Skill delivery — review the procedure and verify its stated boundary**
+
+- [x] `tbo-workspace-manager`: close out a sample task without deleting unknown files or losing its deliverable.
+- [x] `tbo-workspace-git`: distinguish disposable fixtures from dirty worktrees, unpublished commits and open reviews.
+- [ ] `tbo-architecture-decision`: produce a decision record with alternatives, a recommendation and a test that could disprove it.
+- [ ] `tbo-linux-triage`: exercise the local draft on a sample incident; distinguish evidence from inference and stop before repair.
+- [ ] `tbo-linux-change-safety`: exercise manual and fleet approval examples, including uncertain dispatch without duplicate launch.
+- [ ] `tbo-ansible`: verify the existing option-owned skill and local workspace additions with both starters; no duplicate seed.
+- [x] `tbo-ansible-role-template`: demonstrate fact-based dispatch, shared fallback and idempotency on a representative role.
+- [ ] `tbo-hetzner-ansible-lab`: qualify the approval, provisioning, evidence and teardown procedure; distinguish dry-run from authorized live proof.
+- [x] `tbo-markdown-pdf`: `tests/test_starter_pdf.py` exercised a three-page text-first report (selectable text, table, code, HTTP link, metadata, refusal to overwrite or fetch an image). Visual inspection of all three synthetic pages found no overlap, clipping or blank pages. Code or links may flow onto the next page. Rich diagram rendering is not qualified.
+
+**Installer, acceptance and release**
+
+- [x] Implement wizard selection and shared preflight. Reject missing skills and duplicate destinations before the first cluster or PVC write, naming both sources for a collision.
+- [x] Implement one-time installation, a persistent seed receipt, and safe resumption of an interrupted first install. Never infer freshness from an absent receipt.
+- [ ] Verify fresh installs for all three choices, including `None`; preserve explicit tool choices and confirm role selection does not grant access or install dependencies.
+- [ ] Verify an edited identity, a deleted skill and operator memory survive rerun, upgrade and restore. Verify a pre-MS4 installation is not seeded and the update notice directs alignment to an agent session.
+- [ ] Document configuration and limitations, record QA evidence and operator acceptance, then publish the authorized release.
+
+### Agreed behavior
+
+Starter selection and first-install delivery are under local qualification. See the [MS4 QA checkpoint](docs/MS4_QA.md) for what has passed and what is not yet verified end to end.
+
+- **Choose once.** On a new installation, `configure.sh` offers **None — stock Hermes** (default, no role content), **Systems Architect** (`universal-system-architect`), and **Systems Administrator** (`universal-system-administrator`). Personal Assistant is not offered. The wizard may suggest tools, but recommendations do not change defaults or override explicit SSH or Ansible choices.
+- **Seed the role, not the user.** Before first startup, `install.sh` seeds the selected role's `SOUL.md`, selected skills, and optional workspace guidance such as `AGENTS.md`. Do not create, populate, replace, or clear `memories/USER.md` or `memories/MEMORY.md` as part of a starter. Leave runtime-created and operator-owned memory alone.
+- **Validate before installing.** On a fresh install, resolve only the selected starter: each referenced skill must exist and each destination skill name must have exactly one source. Roles may reuse shared skills. Reject duplicate selections and shared/local collisions even if the files are identical; report the role, skill and conflicting sources. No override switch or content comparison. Use the same validation in configuration and before the installer's first cluster or PVC write. Do not audit an existing installation against the starter.
+- **Hand ownership to the operator.** Only an interrupted first installation may resume its pending seed. A rerun, upgrade, or restore must neither overwrite edits nor recreate deleted starter files. An existing installation without a seed receipt is not a new installation. On update, report that profile and skill alignment is outside the installer's scope and must be initiated from an agent session.
+
+Acceptance example: install a starter, edit its `SOUL.md`, delete one seeded skill, and add an operator preference. A rerun or upgrade must preserve the edit, deletion, and preference. Restoring that customized backup must not trigger reseeding. MS1's separate Ansible bootstrap does not constitute general starter seeding.
+
+### Workspace ownership for both specialized starters
+
+Seed one shared standing expectation in `workspace/AGENTS.md`: **Before closing a task that created files, remove task-owned disposable output and account for what remains.** Do not overwrite an existing workspace guide. Stock Hermes receives neither this starter note nor these starter skills.
+
+Both specialized starters select the same canonical `tbo-workspace-manager` skill. It owns topic placement, ordinary artifact cleanup and handoff: retain deliverables and evidence, preserve unknown or user-owned files, and obtain approval before archival. Domain-specific checks stay with the owner: `tbo-workspace-git` for repositories and worktrees, `tbo-ansible` for inventory and project fixtures when enabled, and `tbo-hetzner-ansible-lab` for cloud teardown. No separate cleanup skill, scheduled cleanup, or age-based deletion.
+
+### TBO skill catalog for MS4
+
+Use `tbo-` (Tuxbull Open Source; “to be honest”) in the directory and frontmatter name for every project-authored skill, so users see `/tbo-…`. Do not rename upstream bundled skills or mutate existing installations.
+
+| Skill | Delivery and purpose |
+|---|---|
+| `tbo-workspace-manager` | Both specialized starters: ordinary workspace organization and task closeout, as defined above. |
+| `tbo-linux-triage` | Administrator: investigate impact with bounded, read-only evidence. Report impact, evidence, verdict and the next step; never repair under triage authority. |
+| `tbo-linux-change-safety` | Administrator: bound a proposed managed Linux change and its approval. Diagnosis belongs to `tbo-linux-triage`; use its evidence (or the operator's rationale for planned work) rather than repeating the investigation. Verify the target and preconditions before writing. |
+| `tbo-architecture-decision` | Architect: compare options, recommend a design, define the test that could disprove it. |
+| `tbo-workspace-git` | Architect/shared: name and place repositories under the selected workspace's `git/`; preserve project-local naming, account for worktrees, and clean up or archive only with the appropriate consent. |
+| `tbo-ansible` | Ansible option alone owns this skill. Incorporate workspace placement, reusable inventory and cleanup guidance here rather than shipping a second workspace-Ansible skill. |
+| `tbo-ansible-role-template` | Architect/shared: development scaffold for new reusable OS-aware roles, with fact-based dispatch, shared fallbacks, and idempotency tests. Does not enable Ansible or run against targets. |
+| `tbo-hetzner-ansible-lab` | Architect/shared: qualify designs by building real disposable fixtures when requested. Require operator-approved scope, budget, identity, lifetime, evidence and teardown verification. No cloud resources or credentials at seeding time. |
+| `tbo-markdown-pdf` | Architect/shared: refactor the old exporter for portable, verified, text-first PDF reports; qualify rich-layout and diagram rendering separately. No automatic dependency installation. |
+
+Do not seed `graylog-api-search` or create a `tbo-` replacement. When site policy calls for Graylog evidence, use the configured Graylog MCP integration for bounded, read-only searches. If it is not configured or accessible, report that gap; do not silently fall back to direct API calls. Do not seed an endpoint or credentials.
+
+Do not seed `github-setup-access` or `hermes-log-watchdog` with the Architect. Skill availability does not imply installed tools, access, permission, or a successful live test.
+
+### Change preparation and evidence (Administrator design target)
+
+Use the same prepare → confirm → execute → record workflow for a manual change or an operator-requested automation run. A workspace preference such as `tbo-prefs/tbo-linux-change-safety/changes.md` maps a target and change type to its change record, recovery owner, and backup method. It is routing guidance, not a backup, proof of recoverability, a history of jobs, or standing approval. Do not ship real site mappings. Ask when ownership or routing is unknown.
+
+Before approval, name the exact targets, proposed manual action or automation job and effective limit, expected effects, possible outage/reboot, and recovery coverage and gaps. Separate configuration recovery from application data and external storage. Identify who can initiate recovery and which reversals require separate approval. Record each agent-executed or agent-dispatched operation in the agent worklog with approval scope, evidence, result and a link or run ID. Keep manual change history and automation-native audit records distinct; preserve mandatory target audit requirements. Do not transcribe every automation task into a human-maintained changelog. Do not ship a separate `tbo-ansible-fleet-change` skill: `tbo-linux-change-safety` covers one or many targets. For fleet jobs, (1) show the resolved host list before approval; (2) reconcile the controller run ID and per-host outcomes against that approved list afterward. If the launch response times out, check Ascender for the original run before retrying. If dispatch remains uncertain, record it as unverified and do not relaunch.
 
 ## Scope boundaries
 

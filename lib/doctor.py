@@ -18,6 +18,7 @@ FIELD_COVERAGE = {
     'trusted_proxies': 'managed policy equality, not observed source network',
     'ansible_bootstrap': 'conditional runtime addon probes', 'ssh_keygen': 'conditional key metadata',
     'skills_write_approval': 'deployed policy boolean; no mutation test',
+    'starter_role': 'first-install selection only; no audit of operator-owned files',
     'mode': 'selected policy and public gate', 'username': 'deployed native username',
     'issuer': 'policy/discovery', 'client_id': 'policy/login initiation',
     'oidc_registration': 'acknowledgment only, manual acceptance',

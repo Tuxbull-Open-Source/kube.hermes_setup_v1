@@ -69,6 +69,10 @@ def validate(c, *, configured=True):
         "Choose username-password (native Webapp form) or oidc; never HTTP Basic Auth.",
     )
     keys = set(FIELDS + EXTRA[mode])
+    if 'starter_role' in c:
+        from starter import ROLES
+        keys.add('starter_role')
+        require(c['starter_role'] in ROLES, 'starter_role must be one of: ' + ', '.join(ROLES))
     if 'skills_write_approval' in c:
         keys.add('skills_write_approval')
     if 'oidc_registration' in c:
@@ -181,7 +185,7 @@ def validate(c, *, configured=True):
 
 # Only these non-secret operator fields are accepted from preseed/ENV.
 OPERATOR_FIELDS = tuple(FIELDS + ["trusted_proxies",
-    "ansible_bootstrap", "ssh_keygen", "skills_write_approval", "username", "issuer", "client_id", "oidc_registration", "ssh_target", "ssh_identity"])
+    "ansible_bootstrap", "ssh_keygen", "skills_write_approval", "starter_role", "username", "issuer", "client_id", "oidc_registration", "ssh_target", "ssh_identity"])
 CONFIG_ENV = {key: "HERMES_SETUP_" + key.upper() for key in OPERATOR_FIELDS}
 
 
@@ -201,6 +205,8 @@ def configure(a):
     c = dict(old) if old else {"storage_size": "10Gi",
                                "ansible_bootstrap": "disabled", "ssh_keygen": "disabled"}
     c.setdefault('skills_write_approval', True)
+    if not old:
+        c['starter_role'] = 'none'
     if a.source:
         source = load(a.source)
         require(isinstance(source, dict) and all(type(v) is bool if k == 'skills_write_approval' else isinstance(v, str)
@@ -329,12 +335,34 @@ def configure(a):
                 "Cannot change an existing instance target (context/namespace/SSH). "
                 "Use a separate --config in a private directory for a new instance and unused namespace; "
                 "this is not adoption or migration.")
+    if old:
+        require(c.get('starter_role', 'none') == old.get('starter_role', 'none'),
+                'Starter selection is for first configuration only; align an existing profile in an agent session.')
+        if 'starter_role' not in old:
+            c.pop('starter_role', None)  # Legacy absence is stock; do not rewrite it.
     print("\nSummary\n-------")
     print("Desired configuration (non-secret operator fields):")
     print(json.dumps({key: c[key] for key in OPERATOR_FIELDS if key in c}, indent=2))
     print("Saving does not deploy. Unsupported/destructive changes remain rejected; "
           "install.sh reviews supported authentication/exposure and optional-feature changes.")
-    if not a.non_interactive:
+    confirmed = False
+    if not old and not a.non_interactive:
+        from starter import ADMINISTRATOR, ARCHITECT
+        print('\nFirst installation starter (does not enable tools or grant access):\n'
+              '  none — stock Hermes\n  architect — Systems Architect\n  administrator — Systems Administrator')
+        choice = input(f"Save desired configuration? Type yes to keep starter [{c['starter_role']}], "
+                       "or enter a starter to review: ").strip()
+        if choice == 'yes':
+            confirmed = True
+        elif choice:
+            selected = {'architect': ARCHITECT, 'administrator': ADMINISTRATOR}.get(choice, choice)
+            require(selected in ('none', ARCHITECT, ADMINISTRATOR), 'Save cancelled; invalid starter selection.')
+            c['starter_role'] = selected
+        print('Selected starter: ' + c['starter_role'])
+    if not old:
+        from starter_install import preflight
+        preflight(sys.modules[__name__], c)  # Same offline validation as first install.
+    if not a.non_interactive and not confirmed:
         require(input("\nSave desired configuration? Type yes: ").strip() == "yes",
                 "Save cancelled; configuration unchanged.")
     require(path.read_bytes() == before if before is not None else not path.exists(),
@@ -676,7 +704,7 @@ def render(c, *, legacy_skills_policy=False):
         },
     )
     namespace = resource(c, "Namespace", c["namespace"])
-    fingerprint_config = dict(c)
+    fingerprint_config = {k: v for k, v in c.items() if k != 'starter_role'}
     if not legacy_skills_policy:
         fingerprint_config.setdefault('skills_write_approval', True)
     namespace["metadata"]["annotations"] = {
@@ -717,6 +745,7 @@ def render(c, *, legacy_skills_policy=False):
 
 def revision_objects(c, password_secret='gateway-basic', *, legacy_skills_policy=False):
     """Immutable auth revision; records only validated, non-secret desired state."""
+    c = {k: v for k, v in c.items() if k != 'starter_role'}
     objects = render(c, legacy_skills_policy=legacy_skills_policy)
     policy = next(o for o in objects if o['kind'] == 'ConfigMap')
     settings = json.loads(policy['data']['config.yaml'])
@@ -1061,9 +1090,11 @@ def verify_release(c, objects):
                         c['installation_id'] + '|true|Opaque', 'Authentication Secret metadata mismatch; no values read.')
 
 
-def reviewed_feature_baseline(c, previous, actual):
+def reviewed_feature_baseline(c, previous, actual, *, read_policy=None):
     """Only exact reviewed predecessor policies/launcher, followed by full release verification."""
     digests = {
+        # v0.3.6: only the option-owned Ansible skill text changed in MS4.
+        'ansible-bootstrap': ('912e96263d2f76b874315f9a89ec7cfa79bec0ca880d68e2d311cfbd4ae82703',),
         'ssh-bootstrap': (
             'a59c2d0b33dbf9f30b909c08adf7fe9339b393db8d689ff82243e84acbaff8f9',
             '6e46f3bdf5e83b93843f234a1bb093fe70da055f0d84b530e954dbea67f9a71c',
@@ -1071,13 +1102,16 @@ def reviewed_feature_baseline(c, previous, actual):
     }
     pod = next(o for o in previous if o['kind'] == 'Deployment')['spec']['template']['spec']
     for feature, reviewed in digests.items():
+        if read_policy is not None and feature != 'ansible-bootstrap':
+            continue  # Archive compatibility extends only to the MS4 Ansible text revision.
         prefix = 'gateway-' + feature.split('-')[0] + '-'
         mounted = [v['configMap']['name'] for v in actual['volumes']
                    if v['name'] == feature and 'configMap' in v]
         digest = next((d for d in reviewed if mounted == [prefix + d[:16]]), None)
         if digest is None:
             continue  # Full verify_release rejects any unknown policy/specification.
-        data = json.loads(lookup(c, 'configmap', mounted[0], ['data']))
+        data = (read_policy(mounted[0]) if read_policy is not None else
+                json.loads(lookup(c, 'configmap', mounted[0], ['data'])))
         require(hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest() == digest,
                 'Unrecognized previous feature policy; refusing migration.')
         if feature == 'ssh-bootstrap':
@@ -1094,6 +1128,8 @@ def reviewed_feature_baseline(c, previous, actual):
         for volume in pod['volumes']:
             if volume['name'] == feature:
                 volume['configMap']['name'] = mounted[0]
+    if read_policy is not None:
+        return previous  # archives must still match today's full launch commands
     legacy_command = (['/bin/sh', '-c',
         'export PATH="/opt/data/ansible/bin:$PATH"; exec /opt/hermes/docker/entrypoint-dispatch.sh "$@"', '--']
         if c.get('ansible_bootstrap') == 'enabled' else None)
@@ -1247,6 +1283,8 @@ def install(c, a, objects):
         or present.get("PersistentVolumeClaim/home"),
         "Home claim missing for an existing Deployment; restore operator-managed backup, never initialize replacement data.",
     )
+    import starter_install
+    transaction = starter_install.plan(sys.modules[__name__], c, objects, exists, present.get('Deployment/gateway'))
     if exists and present.get('Deployment/gateway'):
         # Preserve partial route/service recovery only after verifying the complete
         # remaining release. Never combine that recovery with feature changes.
@@ -1279,6 +1317,12 @@ def install(c, a, objects):
     print(flush=True)
     for obj in ([] if exists else objects[:1]) + missing:
         kind, name = obj["kind"], obj["metadata"]["name"]
+        if transaction and kind == 'PersistentVolumeClaim' and name == 'home':
+            value = transaction[0]
+            uid = starter_install.namespace_uid(sys.modules[__name__], c, value)
+            obj['metadata'].setdefault('annotations', {})[starter_install.ANNOTATION] = value + ':' + uid
+        if transaction and kind == 'Deployment':
+            starter_install.finish(sys.modules[__name__], c, transaction)
         print(f"Create: {kind}/{name}", flush=True)
         kube(c, "create", "-f", "-", "-o", "name", data=json.dumps(obj))
     print("\nReadiness: waiting up to 300 seconds for gateway.", flush=True)
@@ -1415,6 +1459,9 @@ def main():
         sys.exit(run(sys.modules[__name__], c))
     elif a.render:
         require(not a.password_stdin, "Offline render never needs a password.")
+        if c.get('starter_role', 'none') != 'none':
+            print('Steady-state manifests only. install.sh separately validates and copies the selected starter '
+                  'before first gateway startup; never apply this List to initialize a starter.', file=sys.stderr)
         if 'image' not in c:
             print('Offline image is the legacy v1.0.2 reference only: a fresh install resolves latest stable 1.x; '
                   'an existing legacy deployment retains this pin.', file=sys.stderr)

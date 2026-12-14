@@ -1,0 +1,15 @@
+---
+- name: Include the most specific implementation
+  ansible.builtin.include_tasks: "{{ lookup('ansible.builtin.first_found', example_search) }}"
+  vars:
+    example_dist: "{{ ansible_facts.distribution }}"
+    example_full: "{{ ansible_facts.distribution_version }}"
+    example_major: "{{ ansible_facts.distribution_major_version }}"
+    example_dirs: >-
+      {{ [example_dist ~ '-' ~ example_full, example_dist ~ '-' ~ example_major, example_dist]
+         + (['rhelAll-' ~ example_full, 'rhelAll-' ~ example_major, 'rhelAll']
+            if example_dist in ['AlmaLinux', 'Rocky', 'RedHat'] else [])
+         + [ansible_facts.os_family, 'shared'] }}
+    example_search:
+      files: ["{{ example_step }}"]
+      paths: "{{ example_dirs | map('regex_replace', '^', role_path ~ '/tasks/') | list }}"
