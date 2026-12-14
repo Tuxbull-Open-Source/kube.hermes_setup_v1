@@ -14,6 +14,8 @@ cd kube.hermes_setup_v1
 
 Saving configuration does not deploy. The [MS4 QA report](docs/MS4_QA.md) distinguishes local recovery tests from the persistent install, live upgrade and Velero restore checks still required for stable promotion. For the previous stable release, see [v0.3.6](https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1/releases/tag/v0.3.6).
 
+![Hermes Webapp desktop with chat navigation on the left, an active conversation in the center, and a terminal running an Ansible localhost check on the right.](docs/images/hermes-webapp-desktop.png)
+
 ## Prerequisites
 
 - **Kubernetes**, with k3s as the reference test platform.
