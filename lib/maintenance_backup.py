@@ -338,7 +338,7 @@ def require_no_restore_lock(app, c):
         raise app.InputError('A clean-restore recovery lock exists; inspect that operation before other backup mutations.')
 
 
-def delete_backup(velero, c, name):
+def deletion_candidate(velero, c, name):
     require_no_restore_lock(velero.app, c)
     exact_name(name)
     backup = owned_backup(velero.app, c, velero.get('backups.velero.io', name))
@@ -347,18 +347,51 @@ def delete_backup(velero, c, name):
     requests = velero.get('deletebackuprequests.velero.io')['items']
     if any(r.get('spec', {}).get('backupName') == name and r.get('status', {}).get('phase') != 'Processed' for r in requests):
         raise velero.app.InputError('A deletion request is already in progress.')
-    pvbs = velero.get('podvolumebackups.velero.io', selector='velero.io/backup-name='+name)['items']
-    print(' | '.join(backup_row(backup, pvbs)))
-    confirm(velero.app, 'Delete this recovery point and associated volume data/snapshots. Displayed size is not guaranteed reclaimed space. Application and home PVC remain untouched.', name)
-    require_no_restore_lock(velero.app, c)
-    live = owned_backup(velero.app, c, velero.get('backups.velero.io', name))
-    if live['metadata']['uid'] != backup['metadata']['uid'] or live.get('status', {}).get('phase') not in TERMINAL:
+    return backup
+
+
+def delete_many(velero, c, names, *, force=False):
+    if not names or len(set(names)) != len(names):
+        raise velero.app.InputError('Specify one or more distinct exact backup names; nothing deleted.')
+    selected = []
+    print(f'Deletion target: context {c["context"]}, namespace {c["namespace"]}', flush=True)
+    for name in names:
+        backup = deletion_candidate(velero, c, name)
+        pvbs = velero.get('podvolumebackups.velero.io', selector='velero.io/backup-name='+name)['items']
+        print(' | '.join(backup_row(backup, pvbs)))
+        selected.append((name, backup['metadata']['uid']))
+    warning = ('Delete the listed recovery points and associated volume data/snapshots. '
+               'Displayed size is not guaranteed reclaimed space. Application and home PVC remain untouched.')
+    if force:
+        print(warning, flush=True)
+    else:
+        confirm(velero.app, warning, ' '.join(names))
+    completed = []
+    for name, uid in selected:
+        try:
+            submit_deletion(velero, c, name, uid)
+        except (Exception, KeyboardInterrupt):
+            print('Stopped. Verified deleted: ' + (', '.join(completed) or 'none') +
+                  '. Inspect before retrying: ' + name + '. Not attempted: ' +
+                  (', '.join(names[len(completed)+1:]) or 'none'), file=sys.stderr, flush=True)
+            raise
+        completed.append(name)
+    return 0
+
+
+def delete_backup(velero, c, name):
+    return delete_many(velero, c, [name])
+
+
+def submit_deletion(velero, c, name, uid):
+    live = deletion_candidate(velero, c, name)
+    if live['metadata']['uid'] != uid:
         raise velero.app.InputError('Backup changed during confirmation; refusing deletion.')
     request_name = 'hermes-delete-'+uuid.uuid4().hex[:20]
     velero.create({'apiVersion': 'velero.io/v1', 'kind': 'DeleteBackupRequest',
                    'metadata': {'name': request_name, 'namespace': velero.c['namespace'],
                                 'labels': {OWNER: c['installation_id'], 'velero.io/backup-name': name,
-                                           'velero.io/backup-uid': backup['metadata']['uid']}},
+                                           'velero.io/backup-uid': uid}},
                    'spec': {'backupName': name}})
     print('Deletion request: '+request_name, flush=True)
     deadline = time.monotonic() + 600
@@ -586,7 +619,9 @@ def capture_configuration(app, c):
     return old
 
 
-def create_backup(velero, c, storage, offline):
+def create_backup(velero, c, storage, offline, *, confirm_namespace=None):
+    if confirm_namespace is not None and confirm_namespace != c['namespace']:
+        raise velero.app.InputError('--confirm-namespace does not match the saved target; nothing changed.')
     saved = capture_configuration(velero.app, c)
     deployment, volumes, resources = preflight(velero, c, offline)
     replicas = deployment['spec']['replicas']
@@ -601,7 +636,11 @@ def create_backup(velero, c, storage, offline):
                'Online best-effort capture never stops, restarts or pauses the app. Runtime objects may be omitted and files may change; omissions/changes are recorded. Consistency is dirty/unverified even when none are observed. This is NOT a database-consistent or point-in-time snapshot.')
     print(flush=True)
     warning = 'WARNING: ' + warning
-    confirm(velero.app, warning+' Temporary node staging holds sensitive data until helper cleanup.', c['namespace'], backup=True)
+    warning += ' Temporary node staging holds sensitive data until helper cleanup.'
+    if confirm_namespace is None:
+        confirm(velero.app, warning, c['namespace'], backup=True)
+    else:
+        print(warning, flush=True)
     # Revalidate after the interactive pause, before any write.
     latest, latest_volumes, latest_resources = preflight(velero, c, offline)
     if capture_configuration(velero.app, c) != saved or latest['metadata']['resourceVersion'] != deployment['metadata']['resourceVersion'] or latest_volumes != volumes or latest_resources != resources:
@@ -750,9 +789,9 @@ def run(app, c, args):
         list_backups(velero, c)
         return 0
     if args.backup_command == 'delete':
-        return delete_backup(velero, c, args.backup)
+        return delete_many(velero, c, args.backup, force=args.force)
     if args.backup_command == 'create':
-        return create_backup(velero, c, storage, args.offline)
+        return create_backup(velero, c, storage, args.offline, confirm_namespace=args.confirm_namespace)
     raise app.InputError('Unknown backup command.')
 
 
@@ -763,9 +802,11 @@ def configure_parser(subparsers):
     mode = create.add_mutually_exclusive_group(required=True)
     mode.add_argument('--online', action='store_true', help='Keep app running; best-effort archive with recorded omissions/changes; dirty/unverified, not a database/point-in-time snapshot')
     mode.add_argument('--offline', action='store_true', help='Stop writers; capture through a neutral helper Pod')
+    create.add_argument('--confirm-namespace', metavar='NAMESPACE', help='Confirm the exact saved namespace instead of typing it interactively; all checks still apply')
     actions.add_parser('list', help='List this installation; size is reported volume-data bytes processed, not PVC capacity or physical/deduplicated storage')
-    delete = actions.add_parser('delete', help='Delete one recovery point and associated data after exact-name confirmation')
-    delete.add_argument('backup', type=exact_name)
+    delete = actions.add_parser('delete', help='Delete exact recovery points after preflighting all names; stop on first failure')
+    delete.add_argument('backup', metavar='BACKUP', nargs='+', type=exact_name, help='One or more exact names, in deletion order')
+    delete.add_argument('--force', action='store_true', help='Skip the typing prompt only; does not bypass safety checks')
     restore = subparsers.add_parser('restore', help='Destructive clean replacement from a full Velero FSB backup',
                                     description='Requires a verified single-home-tar-v1 inventory/configuration, Velero 1.19 node-agent, local-path/Delete storage, reachable certificate-valid HTTPS archive download, --accept-data-loss and interactive context/namespace confirmation. Recreates the home PVC, gates restored Pods, reconciles saved settings and resumes original replicas only after complete recovery. Never overlays populated home data.')
     restore.add_argument('backup', type=exact_name)

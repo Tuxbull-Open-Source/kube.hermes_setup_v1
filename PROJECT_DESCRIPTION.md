@@ -364,6 +364,10 @@ Checked design items record decisions, not shipped behavior. Check delivery and 
 - [ ] Verify an edited identity, a deleted skill and operator memory survive rerun, upgrade and restore. Verify a pre-MS4 installation is not seeded and the update notice directs alignment to an agent session.
 - [ ] Document configuration and limitations, record QA evidence and operator acceptance, then publish the authorized release.
 
+### Maintenance CLI follow-up
+
+- Backup creation accepts an exact namespace confirmation as an argument. Batch deletion accepts explicit backup names and an optional prompt skip, preflights every item before writing, and reports partial results without automatic retries. Preserve every installation, lock, UID, volume and terminal-state safeguard. These CLI changes do not authorize a live delete test.
+
 ### Agreed behavior
 
 Starter selection and first-install delivery are under local qualification. See the [MS4 QA checkpoint](docs/MS4_QA.md) for what has passed and what is not yet verified end to end.

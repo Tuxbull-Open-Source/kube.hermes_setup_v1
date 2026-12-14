@@ -115,6 +115,16 @@ class FlowTests(unittest.TestCase):
         mocked.start()
         self.addCleanup(mocked.stop)
 
+    def test_explicit_namespace_confirmation(self):
+        api = API()
+        client = b.Client(api, api.c, 'velero')
+        with patch.object(b, 'confirm', side_effect=AssertionError('unexpected prompt')), redirect_stdout(io.StringIO()):
+            with self.assertRaisesRegex(ValueError, 'does not match'):
+                b.create_backup(client, api.c, 'rustfs', False, confirm_namespace='wrong')
+            self.assertFalse(api.writes)
+            self.assertEqual(b.create_backup(client, api.c, 'rustfs', False, confirm_namespace='test'), 0)
+        self.assertIsNotNone(api.backup)
+
     def test_actual_online_and_offline_flows(self):
         for offline in (True, False):
             with self.subTest(offline=offline):
