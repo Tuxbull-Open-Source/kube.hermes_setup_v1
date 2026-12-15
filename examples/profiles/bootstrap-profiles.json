@@ -6,7 +6,7 @@
     },
     "universal-system-architect": {
       "label": "Systems Architect", "alias": "architect",
-      "skills": ["tbo-workspace-manager", "tbo-workspace-git", "tbo-ansible-role-template", "tbo-hetzner-ansible-lab", "tbo-markdown-pdf", "tbo-skill-reviewer", "tbo-linux-package-verification", "tbo-architecture-decision"],
+      "skills": ["tbo-workspace-manager", "tbo-workspace-git", "tbo-ansible-role-template", "tbo-hetzner-ansible-lab", "tbo-markdown-pdf", "tbo-skill-reviewer", "tbo-linux-package-verification", "tbo-architecture-decision", "tbo-cross-component-configuration"],
       "workspace": ["AGENTS.md"],
       "suggested_defaults": {"ansible_bootstrap": "enabled", "ssh_keygen": "enabled"}
     },

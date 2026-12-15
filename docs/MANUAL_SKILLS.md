@@ -59,6 +59,27 @@ refreshes, downloads, repository/key changes and installations require separatel
 authorized scope. Signature checks must not be silently bypassed. The skill is
 first-install-only, absent from Stock, and not in the published v0.4.0 tag.
 
+## Cross-component configuration skill (next release)
+
+Only Systems Architect selects
+[`tbo-cross-component-configuration`](../examples/skills/tbo-cross-component-configuration/SKILL.md).
+Use it when settings in multiple components must jointly meet a requirement or
+when their interaction causes a problem:
+
+```text
+/tbo-cross-component-configuration
+```
+
+The procedure maps observable intent to effective, version-specific settings and
+required relationships, not merely equal values. It covers precedence, activation,
+timeouts, upload limits, retries, retention, authentication, transition risks and
+end-to-end verification. Its output is a design/change plan, not authorization to
+modify services or external providers. No tools are installed by seeding.
+
+Delivery is first-install-only and preserves later edits and intentional deletions.
+Administrator, Stock and existing deployments receive no new skill from this
+change. This addition is not part of the published v0.4.0 tag.
+
 ## Managed ownership and enforcement
 
 The installer writes `skills.write_approval` to its immutable managed policy, not

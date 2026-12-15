@@ -21,7 +21,7 @@ class Selection(unittest.TestCase):
     def test_shipping_bundles(self):
         import starter
         self.assertEqual(starter.resolve(ROOT, 'none'), {})
-        for role, extra in [(ARCH, {'tbo-architecture-decision'}),
+        for role, extra in [(ARCH, {'tbo-architecture-decision', 'tbo-cross-component-configuration'}),
                             (ADMIN, {'tbo-linux-triage', 'tbo-linux-change-safety'})]:
             plan = starter.resolve(ROOT, role)
             self.assertEqual({k for k in plan if not k.startswith('skills/')}, {'SOUL.md', 'workspace/AGENTS.md'})
@@ -36,11 +36,18 @@ class Selection(unittest.TestCase):
     def test_package_verification_delivery_preserves_operator_edits_and_deletion(self):
         self.assert_skill_delivery('tbo-linux-package-verification')
 
-    def assert_skill_delivery(self, name):
+    def test_cross_component_delivery_is_architect_only_and_preserved(self):
+        import starter
+        key = 'skills/tbo-cross-component-configuration/SKILL.md'
+        for role in (ADMIN, 'none'):
+            self.assertFalse(key in starter.resolve(ROOT, role), role)
+        self.assert_skill_delivery('tbo-cross-component-configuration', roles=(ARCH,))
+
+    def assert_skill_delivery(self, name, roles=(ARCH, ADMIN)):
         import starter
         import starter_copy
         key = f'skills/{name}/SKILL.md'
-        for role in (ARCH, ADMIN):
+        for role in roles:
             with self.subTest(role=role), tempfile.TemporaryDirectory() as tmp:
                 files = starter.resolve(ROOT, role)
                 self.assertTrue(key in files, f"Missing selected skill: {key}")

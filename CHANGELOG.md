@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Add `tbo-cross-component-configuration` to the Architect starter only: map
+  observable intent to version-specific effective settings, required relationships,
+  safe transitions and end-to-end verification across components. Examples cover
+  timeouts, uploads, retries, retention and authentication. Analysis does not
+  authorize service changes; Administrator and Stock selections are unchanged.
+
 - Seed `tbo-linux-package-verification` in both specialist starters: APT and
   DNF/RPM publication, local availability, transaction-preview and provenance
   checks. No automatic installs, metadata refreshes, repository/key changes or
