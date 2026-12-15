@@ -31,6 +31,14 @@ class Selection(unittest.TestCase):
             self.assertTrue(all(isinstance(value, str) for value in plan.values()))
         self.assertNotEqual(starter.resolve(ROOT, ARCH)['SOUL.md'], starter.resolve(ROOT, ADMIN)['SOUL.md'])
 
+    def test_role_template_seeds_only_guidance_and_preserves_operator_changes(self):
+        import starter
+        prefix = 'skills/tbo-ansible-role-template/'
+        for role in (ARCH, ADMIN):
+            paths = {p[len(prefix):] for p in starter.resolve(ROOT, role) if p.startswith(prefix)}
+            self.assertEqual(paths, {'SKILL.md', 'references/NOTICE.md'})
+        self.assert_skill_delivery('tbo-ansible-role-template')
+
     def test_reviewer_delivery_preserves_operator_edits_and_deletion(self):
         self.assert_skill_delivery('tbo-skill-reviewer')
 

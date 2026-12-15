@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+- Replace the bundled example role in `tbo-ansible-role-template` with guidance
+  for the canonical `Tuxbull-Open-Source/ansible.template` repository. Ship no
+  role template code and perform no automatic template download during seeding.
+- Map system/application requirements into platform task selection, variables,
+  handlers and acceptance tests; develop under `<workspace>/ansible/roles/<RoleName>`,
+  remove template demo tasks/variables/handlers before new-role implementation,
+  preserve the protected upstream dispatcher and transfer reviewed work to the
+  final repository only within publication authorization.
+- Keep both specialist selections and first-install-only delivery unchanged.
+  Existing installed skills and old example files are not automatically removed.
+  Replace the obsolete local demo-dispatch test with guidance-only bundle and
+  delivery/preservation checks; no new live derived-role QA is claimed.
+
 ## v0.4.1 — Specialist starter skills — 2026-12-15
 
 - List seeded skills with brief descriptions directly in the README feature table,

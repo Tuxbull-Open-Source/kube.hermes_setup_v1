@@ -1,6 +1,4 @@
 """Offline contracts for the six shared starter procedures; no provisioning."""
-import json
-import os
 import re
 import shutil
 import subprocess
@@ -68,38 +66,20 @@ class Catalog(unittest.TestCase):
             # There is no review service in this fixture: open/merged is unknown.
             self.assertTrue((review / 'unknown.fixture').is_file())
 
-    @unittest.skipUnless(shutil.which('ansible-playbook'), 'optional existing controller needed')
-    def test_fact_selection_and_second_converge(self):
-        source = SKILLS / 'tbo-ansible-role-template/templates/example_role'
-        self.assertTrue(source.is_dir())
-        with tempfile.TemporaryDirectory() as tmp:
-            work = Path(tmp)
-            shutil.copytree(source, work / 'roles/example_role')
-            env = {k: v for k, v in os.environ.items() if not k.startswith('ANSIBLE_')}
-            (work / 'ansible.cfg').write_text('[defaults]\n')
-            env.update(HOME=tmp, ANSIBLE_CONFIG=str(work / 'ansible.cfg'), ANSIBLE_NOCOLOR='1',
-                       ANSIBLE_LOCAL_TEMP=str(work / 'control'))
-            for distro, version, family, expected in (
-                ('Ubuntu', '24.04', 'Debian', 'debian'),
-                ('Rocky', '9.4', 'RedHat', 'rocky-9'),
-                ('AlmaLinux', '9.4', 'RedHat', 'rhel'),
-                ('Other', '1.0', 'Other', 'generic'),
-            ):
-                with self.subTest(distro=distro):
-                    facts = {'distribution': distro, 'distribution_version': version,
-                                 'distribution_major_version': version.split('.')[0], 'os_family': family}
-                    play = [{'hosts': 'localhost', 'connection': 'local', 'gather_facts': False,
-                                 'become': False, 'roles': ['example_role'],
-                                 'vars': {'ansible_facts': facts, 'example_output': str(work / distro),
-                                           'ansible_remote_tmp': str(work / 'target-temp')}}]
-                    (work / 'play.json').write_text(json.dumps(play))
-                    cmd = ['ansible-playbook', '-i', 'localhost,', '--limit', 'localhost', 'play.json']
-                    for extra in (['--syntax-check'], [], []):
-                        p = subprocess.run(cmd + extra, check=False, cwd=work, env=env, text=True,
-                                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=90)
-                        self.assertEqual(p.returncode, 0, p.stdout)
-                    self.assertRegex(p.stdout, r'changed=0\s+unreachable=0\s+failed=0')
-                    self.assertEqual((work / distro).read_text().strip(), expected)
+    def test_role_guidance_uses_canonical_template_without_bundled_code(self):
+        source = SKILLS / 'tbo-ansible-role-template'
+        self.assertFalse((source / 'templates').exists())
+        files = {p.relative_to(source).as_posix() for p in source.rglob('*') if p.is_file()}
+        self.assertEqual(files, {'SKILL.md', 'references/NOTICE.md'})
+        content = (source / 'SKILL.md').read_text()
+        for required in ('https://github.com/Tuxbull-Open-Source/ansible.template',
+                         '<workspace>/ansible/roles/<RoleName>',
+                         'tasks/main.yml', 'tasks/include-file.yml',
+                         'requirements matrix', 'final repository', 'idempotency',
+                         'Remove demo content before implementing a new role',
+                         'defaults/main.yml', 'vars/main.yml', 'handlers/main.yml'):
+            self.assertIn(required, content)
+        self.assertNotIn('templates/example_role', content)
 
 
 if __name__ == '__main__':

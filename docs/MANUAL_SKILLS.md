@@ -130,6 +130,25 @@ and runs no backups or restores. Architect and Stock are unchanged. Delivery is
 first-install-only, preserves operator edits/deletions and does not update existing
 deployments. This addition is not part of the published v0.4.0 tag.
 
+## Canonical Ansible role development (Unreleased)
+
+Both specialist starters retain `tbo-ansible-role-template`, now a guidance-only
+skill. The role template lives exclusively at
+[Tuxbull-Open-Source/ansible.template](https://github.com/Tuxbull-Open-Source/ansible.template),
+not inside the skill bundle. No template download or role creation runs at seeding.
+
+The agent inspects a recorded upstream revision, maps target-system/application
+requirements to the template, develops and tests under
+`<workspace>/ansible/roles/<RoleName>`, then transfers reviewed source and tests to
+the agreed final repository. Protected dispatcher files stay aligned with upstream;
+local edits belong in application tasks, variables, handlers and supporting files.
+RoleName must match actual consumer calls. Existing work and destination Git
+metadata are preserved; publication remains separate from local development.
+
+This correction is not in v0.4.1. Existing agents are not reseeded, and previously
+installed example files are not automatically deleted. Tests verify guidance-only
+packaging and preservation, not a live implementation of a derived role.
+
 ## Managed ownership and enforcement
 
 The installer writes `skills.write_approval` to its immutable managed policy, not

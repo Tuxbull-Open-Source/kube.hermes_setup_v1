@@ -1,4 +1,0 @@
----
-- name: Select the rhel marker
-  ansible.builtin.set_fact:
-    example_marker: rhel

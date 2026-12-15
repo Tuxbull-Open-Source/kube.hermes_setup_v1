@@ -1,4 +1,0 @@
----
-- name: Select the generic marker
-  ansible.builtin.set_fact:
-    example_marker: generic

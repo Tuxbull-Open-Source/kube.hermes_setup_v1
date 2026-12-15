@@ -1,4 +1,0 @@
----
-- name: Select the debian marker
-  ansible.builtin.set_fact:
-    example_marker: debian

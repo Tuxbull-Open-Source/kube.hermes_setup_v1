@@ -1,4 +1,0 @@
----
-- name: Select the rocky-9 marker
-  ansible.builtin.set_fact:
-    example_marker: rocky-9

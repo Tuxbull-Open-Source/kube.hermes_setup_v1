@@ -347,7 +347,7 @@ Checked design items record decisions, not shipped behavior. Check delivery and 
 - [x] Agree install choices: stock by default, Architect, Administrator. In fresh interactive setup, specialist roles suggest enabled tool defaults; explicit choices take precedence.
 - [x] Agree ownership: seed only on fresh install; no seeded user or environment memory; later alignment starts in an agent session.
 - [x] Agree catalog naming, workspace cleanup responsibilities, and exclusions (see catalog below).
-- [x] Finalize the selection: both specialized starters use workspace management, Git workspace, OS-aware role scaffolding, disposable lab qualification and Markdown PDF. Architect adds architecture decisions; Administrator adds Linux triage and change safety. Only the Ansible option seeds `tbo-ansible`.
+- [x] Finalize the selection: both specialized starters use workspace management, Git workspace, canonical OS-aware role development guidance, disposable lab qualification and Markdown PDF. Architect adds architecture decisions; Administrator adds Linux triage and change safety. Only the Ansible option seeds `tbo-ansible`.
 - [x] Author and review both starter directories: distinct `SOUL.md`, explicit skill lists, and one shared workspace note. Stock needs no role bundle.
 
 **Skill delivery — review the procedure and verify its stated boundary**
@@ -358,7 +358,7 @@ Checked design items record decisions, not shipped behavior. Check delivery and 
 - [x] `tbo-linux-triage`: exercise the local draft on a sample incident; distinguish evidence from inference and stop before repair.
 - [x] `tbo-linux-change-safety`: exercise manual and fleet approval examples, including uncertain dispatch without duplicate launch.
 - [x] `tbo-ansible`: verify the existing option-owned skill and local workspace additions with both starters; no duplicate seed.
-- [x] `tbo-ansible-role-template`: demonstrate fact-based dispatch, shared fallback and idempotency on a representative role.
+- [x] `tbo-ansible-role-template`: earlier releases demonstrated a bundled miniature role. Superseded in Unreleased by guidance-only use of the canonical template, requirements mapping, workspace development/testing and reviewed final-repository transfer. Packaging tests do not establish live derived-role acceptance.
 - [x] `tbo-hetzner-ansible-lab`: exercised the approval, provisioning uncertainty, evidence and teardown checks offline. No real cloud provisioning or teardown is claimed. See [executable acceptance worksheets](MS4_SKILL_ACCEPTANCE.md).
 - [x] `tbo-markdown-pdf`: `tests/test_starter_pdf.py` exercised a three-page text-first report (selectable text, table, code, HTTP link, metadata, refusal to overwrite or fetch an image). Visual inspection of all three synthetic pages found no overlap, clipping or blank pages. Code or links may flow onto the next page. Rich diagram rendering is not qualified.
 
@@ -421,7 +421,7 @@ Use `tbo-` (Tuxbull Open Source; “to be honest”) in the directory and frontm
 | `tbo-architecture-decision` | Architect: compare options, recommend a design, define the test that could disprove it. |
 | `tbo-workspace-git` | Architect/shared: name and place repositories under the selected workspace's `git/`; preserve project-local naming, account for worktrees, and clean up or archive only with the appropriate consent. |
 | `tbo-ansible` | Ansible option alone owns this skill. Incorporate workspace placement, reusable inventory and cleanup guidance here rather than shipping a second workspace-Ansible skill. |
-| `tbo-ansible-role-template` | Architect/shared: development scaffold for new reusable OS-aware roles, with fact-based dispatch, shared fallbacks, and idempotency tests. Does not enable Ansible or run against targets. |
+| `tbo-ansible-role-template` | Both specialists: guidance-only use of `Tuxbull-Open-Source/ansible.template`; map requirements, develop/test under `<workspace>/ansible/roles/<RoleName>` and transfer reviewed work to the final repository. No bundled role code or automatic target execution (Unreleased correction). |
 | `tbo-hetzner-ansible-lab` | Architect/shared: qualify designs by building real disposable fixtures when requested. Require operator-approved scope, budget, identity, lifetime, evidence and teardown verification. No cloud resources or credentials at seeding time. |
 | `tbo-markdown-pdf` | Architect/shared: refactor the old exporter for portable, verified, text-first PDF reports; qualify rich-layout and diagram rendering separately. No automatic dependency installation. |
 
