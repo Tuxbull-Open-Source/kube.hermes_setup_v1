@@ -14,7 +14,7 @@ ARCH = 'universal-system-architect'
 ADMIN = 'universal-system-administrator'
 COMMON = {'tbo-workspace-manager', 'tbo-workspace-git', 'tbo-ansible-role-template',
           'tbo-hetzner-ansible-lab', 'tbo-markdown-pdf', 'tbo-skill-reviewer',
-          'tbo-linux-package-verification'}
+          'tbo-linux-package-verification', 'tbo-security-standards-verification'}
 
 
 class Selection(unittest.TestCase):
@@ -35,6 +35,9 @@ class Selection(unittest.TestCase):
 
     def test_package_verification_delivery_preserves_operator_edits_and_deletion(self):
         self.assert_skill_delivery('tbo-linux-package-verification')
+
+    def test_security_standards_delivery_preserves_operator_edits_and_deletion(self):
+        self.assert_skill_delivery('tbo-security-standards-verification')
 
     def test_cross_component_delivery_is_architect_only_and_preserved(self):
         import starter

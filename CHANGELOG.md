@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Seed `tbo-security-standards-verification` in both specialist starters. Verify
+  reference version, authority, applicability and evidence independently; treat
+  scanner/SIEM compliance mappings as claims rather than confirmed violations.
+  No automatic scans, remediation, access grants or certification claims.
+
 - Add `tbo-cross-component-configuration` to the Architect starter only: map
   observable intent to version-specific effective settings, required relationships,
   safe transitions and end-to-end verification across components. Examples cover

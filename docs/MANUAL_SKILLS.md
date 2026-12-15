@@ -80,6 +80,29 @@ Delivery is first-install-only and preserves later edits and intentional deletio
 Administrator, Stock and existing deployments receive no new skill from this
 change. This addition is not part of the published v0.4.0 tag.
 
+## Security standards verification skill (next release)
+
+Both Systems Architect and Systems Administrator select
+[`tbo-security-standards-verification`](../examples/skills/tbo-security-standards-verification/SKILL.md).
+
+```text
+/tbo-security-standards-verification
+```
+
+The skill separates binding obligations, adopted baselines and recommendations;
+checks the exact reference edition/profile and applicability; and evaluates claim
+accuracy separately from evidence of fulfillment. Missing evidence is not
+silently treated as either a passed control or a demonstrated technical failure.
+
+Scanner/SIEM mappings, including Wazuh findings, are assessed as claims. Technical
+log/CVE validation remains a separate workflow; an alert is not proof of a
+vulnerability, exploitation or a standards violation. This skill grants no access,
+installs no tools, starts no scans and authorizes no remediation or certification.
+
+Delivery is first-install-only, with operator edits and intentional deletions
+preserved. Stock and existing deployments are unchanged; the published v0.4.0
+tag does not include this addition.
+
 ## Managed ownership and enforcement
 
 The installer writes `skills.write_approval` to its immutable managed policy, not
