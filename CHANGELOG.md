@@ -1,6 +1,11 @@
 # Changelog
 
-## Unreleased
+## v0.4.1 — Specialist starter skills — 2026-12-15
+
+- List seeded skills with brief descriptions directly in the README feature table,
+  grouped by shared, Architect-only, Administrator-only and Ansible-option scope.
+- Validation: 371 tests executed with one optional PDF-toolchain skip; Ruff,
+  shell syntax and whitespace checks passed.
 
 - Add `tbo-backup-recovery-verification` to the Administrator starter only: a
   product-independent recovery evidence workflow that reuses existing authorization,
@@ -28,6 +33,11 @@
   one decision at a time without automatically approving or rejecting changes.
 - Delivery remains first-install-only; existing installations are not reseeded.
   Stock Hermes and the skill-write approval policy remain unchanged.
+- Runtime implementation, image selections and dependency pins remain unchanged
+  from v0.4.0. No deployment or live-profile modification is part of publication.
+- Qualification covers catalog composition, fresh disposable-home delivery,
+  preservation of edits/deletions and exclusion from unselected roles. These tests
+  do not constitute live package, SIEM, compliance or recovery acceptance.
 
 ## v0.4.0 — MS4 reached — 2026-12-14
 

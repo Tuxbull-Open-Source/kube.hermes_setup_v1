@@ -20,7 +20,7 @@ HERMES_SETUP_SKILLS_WRITE_APPROVAL=true ./configure.sh --non-interactive
   saved configuration > default. Configure saves the legacy default explicitly once;
   repeat configure with no changes is byte/mtime stable.
 
-## Guided review skill (next release)
+## Guided review skill (v0.4.1)
 
 Both Systems Architect and Systems Administrator starter selections include
 [`tbo-skill-reviewer`](../examples/skills/tbo-skill-reviewer/SKILL.md). The supplied
@@ -42,7 +42,7 @@ Existing installations are not reseeded by an installer update. Adding the skill
 to an existing agent requires a separately requested profile-local installation;
 do not reset the starter receipt or overwrite customized skills to obtain it.
 
-## Package verification skill (next release)
+## Package verification skill (v0.4.1)
 
 Both specialist starters also select
 [`tbo-linux-package-verification`](../examples/skills/tbo-linux-package-verification/SKILL.md).
@@ -59,7 +59,7 @@ refreshes, downloads, repository/key changes and installations require separatel
 authorized scope. Signature checks must not be silently bypassed. The skill is
 first-install-only, absent from Stock, and not in the published v0.4.0 tag.
 
-## Cross-component configuration skill (next release)
+## Cross-component configuration skill (v0.4.1)
 
 Only Systems Architect selects
 [`tbo-cross-component-configuration`](../examples/skills/tbo-cross-component-configuration/SKILL.md).
@@ -80,7 +80,7 @@ Delivery is first-install-only and preserves later edits and intentional deletio
 Administrator, Stock and existing deployments receive no new skill from this
 change. This addition is not part of the published v0.4.0 tag.
 
-## Security standards verification skill (next release)
+## Security standards verification skill (v0.4.1)
 
 Both Systems Architect and Systems Administrator select
 [`tbo-security-standards-verification`](../examples/skills/tbo-security-standards-verification/SKILL.md).
@@ -103,7 +103,7 @@ Delivery is first-install-only, with operator edits and intentional deletions
 preserved. Stock and existing deployments are unchanged; the published v0.4.0
 tag does not include this addition.
 
-## Backup and recovery verification skill (next release)
+## Backup and recovery verification skill (v0.4.1)
 
 Only Systems Administrator selects
 [`tbo-backup-recovery-verification`](../examples/skills/tbo-backup-recovery-verification/SKILL.md).

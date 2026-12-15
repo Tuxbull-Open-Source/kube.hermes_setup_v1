@@ -1,4 +1,4 @@
-# kube.hermes_setup_v1 — v0.4.0 — MS4 reached
+# kube.hermes_setup_v1 — v0.4.1 — MS4 reached
 
 ## Goal and document ownership
 
@@ -413,11 +413,11 @@ Use `tbo-` (Tuxbull Open Source; “to be honest”) in the directory and frontm
 | `tbo-workspace-manager` | Both specialized starters: ordinary workspace organization and task closeout, as defined above. |
 | `tbo-linux-triage` | Administrator: investigate impact with bounded, read-only evidence. Report impact, evidence, verdict and the next step; never repair under triage authority. |
 | `tbo-linux-change-safety` | Administrator: bound a proposed managed Linux change and its approval. Diagnosis belongs to `tbo-linux-triage`; use its evidence (or the operator's rationale for planned work) rather than repeating the investigation. Verify the target and preconditions before writing. |
-| `tbo-linux-package-verification` | Both specialist starters (Unreleased): verify APT/DNF/RPM publication, local availability, resolution and provenance before recommending installation; no automatic package/repository/key changes. |
-| `tbo-security-standards-verification` | Both specialist starters (Unreleased): verify security-reference version, authority, applicability and evidence; separate scanner/SIEM claims from confirmed technical findings and normative judgments. No automatic scans or remediation. |
-| `tbo-backup-recovery-verification` | Administrator only (Unreleased): product-independent recovery evidence and proportional restore verification; reuse existing authorization, proceed within scope and avoid duplicate approval gates. No automatic backup jobs or tools. |
-| `tbo-skill-reviewer` | Both specialist starters (Unreleased): operator-supplied interactive pending-skill review, explicit decisions and verified outcomes; first-install-only, no approval-policy change. |
-| `tbo-cross-component-configuration` | Architect only (Unreleased): relate effective settings across components to observable intent; verify semantics, precedence, transition safety and end-to-end behavior without automatic changes. |
+| `tbo-linux-package-verification` | Both specialist starters (v0.4.1): verify APT/DNF/RPM publication, local availability, resolution and provenance before recommending installation; no automatic package/repository/key changes. |
+| `tbo-security-standards-verification` | Both specialist starters (v0.4.1): verify security-reference version, authority, applicability and evidence; separate scanner/SIEM claims from confirmed technical findings and normative judgments. No automatic scans or remediation. |
+| `tbo-backup-recovery-verification` | Administrator only (v0.4.1): product-independent recovery evidence and proportional restore verification; reuse existing authorization, proceed within scope and avoid duplicate approval gates. No automatic backup jobs or tools. |
+| `tbo-skill-reviewer` | Both specialist starters (v0.4.1): operator-supplied interactive pending-skill review, explicit decisions and verified outcomes; first-install-only, no approval-policy change. |
+| `tbo-cross-component-configuration` | Architect only (v0.4.1): relate effective settings across components to observable intent; verify semantics, precedence, transition safety and end-to-end behavior without automatic changes. |
 | `tbo-architecture-decision` | Architect: compare options, recommend a design, define the test that could disprove it. |
 | `tbo-workspace-git` | Architect/shared: name and place repositories under the selected workspace's `git/`; preserve project-local naming, account for worktrees, and clean up or archive only with the appropriate consent. |
 | `tbo-ansible` | Ansible option alone owns this skill. Incorporate workspace placement, reusable inventory and cleanup guidance here rather than shipping a second workspace-Ansible skill. |
