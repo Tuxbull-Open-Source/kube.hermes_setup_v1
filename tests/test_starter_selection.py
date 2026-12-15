@@ -13,7 +13,7 @@ sys.path.insert(0, str(ROOT / 'lib'))
 ARCH = 'universal-system-architect'
 ADMIN = 'universal-system-administrator'
 COMMON = {'tbo-workspace-manager', 'tbo-workspace-git', 'tbo-ansible-role-template',
-          'tbo-hetzner-ansible-lab', 'tbo-markdown-pdf'}
+          'tbo-hetzner-ansible-lab', 'tbo-markdown-pdf', 'tbo-skill-reviewer'}
 
 
 class Selection(unittest.TestCase):
@@ -28,6 +28,27 @@ class Selection(unittest.TestCase):
             self.assertIn('skills/tbo-markdown-pdf/scripts/render.py', plan)
             self.assertTrue(all(isinstance(value, str) for value in plan.values()))
         self.assertNotEqual(starter.resolve(ROOT, ARCH)['SOUL.md'], starter.resolve(ROOT, ADMIN)['SOUL.md'])
+
+    def test_reviewer_delivery_preserves_operator_edits_and_deletion(self):
+        import starter
+        import starter_copy
+        key = 'skills/tbo-skill-reviewer/SKILL.md'
+        for role in (ARCH, ADMIN):
+            with self.subTest(role=role), tempfile.TemporaryDirectory() as tmp:
+                files = starter.resolve(ROOT, role)
+                self.assertIn(key, files)
+                source = (ROOT / 'examples' / key).read_bytes()
+                home = Path(tmp)
+                args = home, 'a' * 32, 'b' * 32, role, files
+                starter_copy.deliver(*args)
+                target = home / key
+                self.assertEqual(target.read_bytes(), source)
+                target.write_text('operator revision')
+                starter_copy.deliver(*args)
+                self.assertEqual(target.read_text(), 'operator revision')
+                target.unlink()
+                starter_copy.deliver(*args)
+                self.assertFalse(target.exists())
 
     def test_catalog_workspace_and_feature_ownership(self):
         import installer

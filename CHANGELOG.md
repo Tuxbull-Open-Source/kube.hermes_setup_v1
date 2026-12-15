@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Add the operator-supplied `tbo-skill-reviewer` unchanged to both Systems Architect
+  and Systems Administrator starter selections. It guides pending skill reviews
+  one decision at a time without automatically approving or rejecting changes.
+- Delivery remains first-install-only; existing installations are not reseeded.
+  Stock Hermes and the skill-write approval policy remain unchanged.
+
 ## v0.4.0 — MS4 reached — 2026-12-14
 
 - Promote the reviewed RC3 implementation with operator-confirmed complete RC2

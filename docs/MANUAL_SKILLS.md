@@ -20,6 +20,28 @@ HERMES_SETUP_SKILLS_WRITE_APPROVAL=true ./configure.sh --non-interactive
   saved configuration > default. Configure saves the legacy default explicitly once;
   repeat configure with no changes is byte/mtime stable.
 
+## Guided review skill (next release)
+
+Both Systems Architect and Systems Administrator starter selections include
+[`tbo-skill-reviewer`](../examples/skills/tbo-skill-reviewer/SKILL.md). The supplied
+skill is delivered unchanged during fresh installation; Stock Hermes remains empty.
+This addition is not part of the already published v0.4.0 tag.
+
+Invoke it in the agent chat after installation:
+
+```text
+/tbo-skill-reviewer
+```
+
+It inspects the active profile's actual pending queue and diffs, presents one
+entry or related batch at a time, and suggests apply, revise or discard. Each
+approval or rejection still requires the operator's decision. It does not enable
+background monitoring, review another profile, or change the approval policy.
+
+Existing installations are not reseeded by an installer update. Adding the skill
+to an existing agent requires a separately requested profile-local installation;
+do not reset the starter receipt or overwrite customized skills to obtain it.
+
 ## Managed ownership and enforcement
 
 The installer writes `skills.write_approval` to its immutable managed policy, not
