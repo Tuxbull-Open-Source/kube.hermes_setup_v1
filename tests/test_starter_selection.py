@@ -13,7 +13,8 @@ sys.path.insert(0, str(ROOT / 'lib'))
 ARCH = 'universal-system-architect'
 ADMIN = 'universal-system-administrator'
 COMMON = {'tbo-workspace-manager', 'tbo-workspace-git', 'tbo-ansible-role-template',
-          'tbo-hetzner-ansible-lab', 'tbo-markdown-pdf', 'tbo-skill-reviewer'}
+          'tbo-hetzner-ansible-lab', 'tbo-markdown-pdf', 'tbo-skill-reviewer',
+          'tbo-linux-package-verification'}
 
 
 class Selection(unittest.TestCase):
@@ -30,13 +31,19 @@ class Selection(unittest.TestCase):
         self.assertNotEqual(starter.resolve(ROOT, ARCH)['SOUL.md'], starter.resolve(ROOT, ADMIN)['SOUL.md'])
 
     def test_reviewer_delivery_preserves_operator_edits_and_deletion(self):
+        self.assert_skill_delivery('tbo-skill-reviewer')
+
+    def test_package_verification_delivery_preserves_operator_edits_and_deletion(self):
+        self.assert_skill_delivery('tbo-linux-package-verification')
+
+    def assert_skill_delivery(self, name):
         import starter
         import starter_copy
-        key = 'skills/tbo-skill-reviewer/SKILL.md'
+        key = f'skills/{name}/SKILL.md'
         for role in (ARCH, ADMIN):
             with self.subTest(role=role), tempfile.TemporaryDirectory() as tmp:
                 files = starter.resolve(ROOT, role)
-                self.assertIn(key, files)
+                self.assertTrue(key in files, f"Missing selected skill: {key}")
                 source = (ROOT / 'examples' / key).read_bytes()
                 home = Path(tmp)
                 args = home, 'a' * 32, 'b' * 32, role, files

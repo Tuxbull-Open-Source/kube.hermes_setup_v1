@@ -42,6 +42,23 @@ Existing installations are not reseeded by an installer update. Adding the skill
 to an existing agent requires a separately requested profile-local installation;
 do not reset the starter receipt or overwrite customized skills to obtain it.
 
+## Package verification skill (next release)
+
+Both specialist starters also select
+[`tbo-linux-package-verification`](../examples/skills/tbo-linux-package-verification/SKILL.md).
+It distinguishes official publication, target-local availability, dependency
+resolution and trusted provenance, with APT and DNF/RPM inspection paths.
+
+```text
+/tbo-linux-package-verification
+```
+
+This is guidance, not an automatic package audit or an installation permission.
+Seeding installs no tools and performs no package-manager operations. Metadata
+refreshes, downloads, repository/key changes and installations require separately
+authorized scope. Signature checks must not be silently bypassed. The skill is
+first-install-only, absent from Stock, and not in the published v0.4.0 tag.
+
 ## Managed ownership and enforcement
 
 The installer writes `skills.write_approval` to its immutable managed policy, not

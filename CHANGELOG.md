@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Seed `tbo-linux-package-verification` in both specialist starters: APT and
+  DNF/RPM publication, local availability, transaction-preview and provenance
+  checks. No automatic installs, metadata refreshes, repository/key changes or
+  signature bypasses; existing installations remain untouched.
+
 - Add the operator-supplied `tbo-skill-reviewer` unchanged to both Systems Architect
   and Systems Administrator starter selections. It guides pending skill reviews
   one decision at a time without automatically approving or rejecting changes.
