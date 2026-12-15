@@ -103,6 +103,33 @@ Delivery is first-install-only, with operator edits and intentional deletions
 preserved. Stock and existing deployments are unchanged; the published v0.4.0
 tag does not include this addition.
 
+## Backup and recovery verification skill (next release)
+
+Only Systems Administrator selects
+[`tbo-backup-recovery-verification`](../examples/skills/tbo-backup-recovery-verification/SKILL.md).
+
+```text
+/tbo-backup-recovery-verification
+```
+
+This product-independent procedure evaluates recovery scope, dependencies,
+consistency, concrete recovery points, appropriate restore checks and functional
+results. It distinguishes configured, present, readable/checked, restored and
+functionally confirmed evidence without treating job success as proof of recovery.
+
+It reuses the established authorization and change-safety workflow rather than
+adding another approval gate. Necessary in-scope steps proceed without repeated
+confirmation; only materially expanded scope, risk or side effects require a new
+decision. A metadata-only mandate or missing recovery objective does not block
+useful authorized checks. Technical recovery evidence remains separate from
+root-cause analysis and compliance judgments.
+
+The skill is now part of the Administrator starter selection, not a separate
+optional installer switch. Seeding installs no backup tools, creates no schedules
+and runs no backups or restores. Architect and Stock are unchanged. Delivery is
+first-install-only, preserves operator edits/deletions and does not update existing
+deployments. This addition is not part of the published v0.4.0 tag.
+
 ## Managed ownership and enforcement
 
 The installer writes `skills.write_approval` to its immutable managed policy, not

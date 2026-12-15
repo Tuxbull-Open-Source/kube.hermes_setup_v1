@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Add `tbo-backup-recovery-verification` to the Administrator starter only: a
+  product-independent recovery evidence workflow that reuses existing authorization,
+  continues useful in-scope checks and avoids repeated per-step approval requests.
+  No backup tooling, schedules or operational jobs are installed or started.
+
 - Seed `tbo-security-standards-verification` in both specialist starters. Verify
   reference version, authority, applicability and evidence independently; treat
   scanner/SIEM compliance mappings as claims rather than confirmed violations.

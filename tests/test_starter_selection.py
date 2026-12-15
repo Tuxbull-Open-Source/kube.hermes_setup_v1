@@ -22,7 +22,8 @@ class Selection(unittest.TestCase):
         import starter
         self.assertEqual(starter.resolve(ROOT, 'none'), {})
         for role, extra in [(ARCH, {'tbo-architecture-decision', 'tbo-cross-component-configuration'}),
-                            (ADMIN, {'tbo-linux-triage', 'tbo-linux-change-safety'})]:
+                            (ADMIN, {'tbo-linux-triage', 'tbo-linux-change-safety',
+                                     'tbo-backup-recovery-verification'})]:
             plan = starter.resolve(ROOT, role)
             self.assertEqual({k for k in plan if not k.startswith('skills/')}, {'SOUL.md', 'workspace/AGENTS.md'})
             self.assertEqual({k.split('/')[1] for k in plan if k.startswith('skills/')}, COMMON | extra)
@@ -45,6 +46,13 @@ class Selection(unittest.TestCase):
         for role in (ADMIN, 'none'):
             self.assertFalse(key in starter.resolve(ROOT, role), role)
         self.assert_skill_delivery('tbo-cross-component-configuration', roles=(ARCH,))
+
+    def test_backup_recovery_delivery_is_administrator_only_and_preserved(self):
+        import starter
+        key = 'skills/tbo-backup-recovery-verification/SKILL.md'
+        for role in (ARCH, 'none'):
+            self.assertFalse(key in starter.resolve(ROOT, role), role)
+        self.assert_skill_delivery('tbo-backup-recovery-verification', roles=(ADMIN,))
 
     def assert_skill_delivery(self, name, roles=(ARCH, ADMIN)):
         import starter
