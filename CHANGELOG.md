@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.4.2 — Canonical Ansible role guidance — 2026-12-15
 
 - Replace the bundled example role in `tbo-ansible-role-template` with guidance
   for the canonical `Tuxbull-Open-Source/ansible.template` repository. Ship no
@@ -14,6 +14,9 @@
   Existing installed skills and old example files are not automatically removed.
   Replace the obsolete local demo-dispatch test with guidance-only bundle and
   delivery/preservation checks; no new live derived-role QA is claimed.
+- Validation: 372 tests executed with one optional PDF-toolchain skip; Ruff,
+  shell syntax, documentation link targets and whitespace checks passed.
+  Runtime implementation, image selections and dependency pins are unchanged.
 
 ## v0.4.1 — Specialist starter skills — 2026-12-15
 

@@ -130,7 +130,7 @@ and runs no backups or restores. Architect and Stock are unchanged. Delivery is
 first-install-only, preserves operator edits/deletions and does not update existing
 deployments. This addition is not part of the published v0.4.0 tag.
 
-## Canonical Ansible role development (Unreleased)
+## Canonical Ansible role development (v0.4.2)
 
 Both specialist starters retain `tbo-ansible-role-template`, now a guidance-only
 skill. The role template lives exclusively at

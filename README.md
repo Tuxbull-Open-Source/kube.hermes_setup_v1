@@ -4,10 +4,10 @@ A lightweight Kubernetes installer for the official Hermes Agent 1.x image and i
 
 **Lab use only. Never use this proof-of-concept installer in production.** Upgrading a customized installation requires familiarity with Kubernetes, Hermes and the recovery procedure.
 
-**[v0.4.1 — Specialist starter skills](CHANGELOG.md#v041--specialist-starter-skills--2026-12-15)** extends the MS4 starters with skill review, package verification, security standards assessment, cross-component configuration and recovery verification. Skills are delivered only on fresh installations; existing agents are not reseeded. Runtime code and dependency pins are unchanged from v0.4.0. Start from the release checkout:
+**[v0.4.2 — Canonical Ansible role guidance](CHANGELOG.md#v042--canonical-ansible-role-guidance--2026-12-15)** corrects the role-development skill to use the external Tuxbull template instead of bundled example code. Develop and test roles in the Ansible workspace before transferring reviewed work to the final repository. Starter delivery remains first-install-only; existing agents are not reseeded. Runtime implementation and dependency pins are unchanged from v0.4.1. Start from the release checkout:
 
 ```sh
-git clone --branch v0.4.1 --depth 1 https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1.git
+git clone --branch v0.4.2 --depth 1 https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1.git
 cd kube.hermes_setup_v1
 ./configure.sh
 ```
