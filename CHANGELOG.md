@@ -1,9 +1,11 @@
 # Changelog
 
-## Unreleased
+## v0.4.3 — Grouped installer release commands — 2026-12-16
 
 - Group installer source commands under `maintenance.sh release`: use `release check`
   and `release switch [--release TAG]`. The old flat commands still work as aliases.
+- Release checks and switches still affect only the installer source, not the
+  deployed Hermes application.
 
 ## v0.4.2 — Canonical Ansible role guidance — 2026-12-15
 
