@@ -10,6 +10,19 @@ import installer
 
 
 class Releases(unittest.TestCase):
+    def test_grouped_commands_and_legacy_aliases_dispatch_without_config(self):
+        import maintenance
+
+        for check, switch in ((['release', 'check'], ['release', 'switch']),
+                              (['check-release'], ['switch-release'])):
+            with self.subTest(check=check), patch('maintenance_release.check_release', return_value=0) as run:
+                self.assertEqual(maintenance.main([*check, '--config', '/missing/config']), 0)
+                run.assert_called_once_with(installer, maintenance.ROOT)
+            for options, tag in (([], None), (['--release', 'v0.4.2'], 'v0.4.2')):
+                with self.subTest(switch=switch, tag=tag), patch('maintenance_release.switch_release', return_value=0) as run:
+                    self.assertEqual(maintenance.main(['--config', '/missing/config', *switch, *options]), 0)
+                    run.assert_called_once_with(installer, maintenance.ROOT, tag)
+
     def test_all_newer_notes_numeric_order_and_verified_remote(self):
         import maintenance_release as m
         def git(root, *args):
@@ -22,7 +35,7 @@ class Releases(unittest.TestCase):
             self.assertEqual(m.check_release(installer, Path('.')), 0)
         text = out.getvalue()
         self.assertLess(text.index('v0.3.0 notes'), text.index('v0.10.0 notes'))
-        self.assertIn('bash maintenance.sh switch-release', text)
+        self.assertIn('bash maintenance.sh release switch', text)
         self.assertIn('Preserve', text)
         self.assertNotIn('v0.1.0 notes', text)
 

@@ -81,7 +81,7 @@ def check_release(app, root):
     for t in stable:
         if version(tag) and version(t) > version(tag):
             print('\n' + t + '\n' + clean(items[t].get('body') or '[Changelog unavailable for this release.]'))
-    print('Choose an installer release: bash maintenance.sh switch-release')
+    print('Choose an installer release: bash maintenance.sh release switch')
     return 0
 
 

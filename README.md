@@ -41,14 +41,14 @@ Saving configuration does not deploy. The [MS4 QA report](steering/MS4_QA.md) re
 | **`maintenance.sh restart`** | A confirmed gateway restart without applying pending configuration or upgrading the application. |
 | **`maintenance.sh plan`** | Review an application upgrade against the installer-tested baseline, `--latest-stable`, or an explicit `--version`; save a protected plan. |
 | **`maintenance.sh upgrade PLAN`** | Apply the reviewed plan with stale-state guards, rollout verification and authentication checks. |
-| **`maintenance.sh check-release`** | Discover published installer releases, including release candidates, with changelogs and alignment hints. |
-| **`maintenance.sh switch-release`** | Select a published installer tag or use `--release TAG`; switch only a clean checkout, without changing the running application. |
+| **`maintenance.sh release check`** | Discover published installer releases, including release candidates, with changelogs and alignment hints. |
+| **`maintenance.sh release switch`** | Select a published installer tag or use `--release TAG`; switch only a clean checkout, without changing the running application. |
 | **`maintenance.sh backup create`** | Online best-effort or offline cold capture through existing Velero, with per-backup retention and optional operator notes. |
 | **`maintenance.sh backup list` / `delete`** | Aligned recovery-point listings and guarded deletion of explicitly selected backups. |
 | **`maintenance.sh restore`** | Clean replacement on fresh storage, with archive and captured-content verification rather than merging with existing data. |
 | **`maintenance.sh show-passwords` / `rotate-passwords`** | Explain hash-only native credentials or OIDC setup; rotate native passwords by private prompt, generation or environment input within supported runtime limits. |
 
-**Two distinct lifecycles:** `check-release` and `switch-release` manage this
+**Two distinct lifecycles:** `release check` and `release switch` manage this
 installer's source checkout. `plan` and `upgrade` manage the deployed Hermes image
 and reviewed settings. Neither release discovery nor source switching upgrades an
 application automatically.
