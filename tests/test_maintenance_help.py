@@ -5,6 +5,20 @@ from pathlib import Path
 
 
 class MaintenanceHelp(unittest.TestCase):
+    def test_release_commands_are_grouped_in_help(self):
+        root = Path(__file__).resolve().parents[1]
+        for args in ([], ['release']):
+            with self.subTest(args=args):
+                result = subprocess.run(
+                    ['bash', 'maintenance.sh', *args, '--help'],
+                    cwd=root, capture_output=True, text=True, check=True,
+                )
+                for text in ('release check', 'release switch\n', 'release switch --release TAG',
+                             'Read-only installer GitHub releases', 'Choose a published installer tag'):
+                    self.assertIn(text, result.stdout)
+                self.assertNotIn('check-release', result.stdout)
+                self.assertNotIn('switch-release', result.stdout)
+
     def test_top_level_lists_subcommand_options_offline(self):
         root = Path(__file__).resolve().parents[1]
         result = subprocess.run(

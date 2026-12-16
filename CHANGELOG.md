@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Group installer source commands under `maintenance.sh release`: use `release check`
+  and `release switch [--release TAG]`. The old flat commands still work as aliases.
+
 ## v0.4.2 — Canonical Ansible role guidance — 2026-12-15
 
 - Replace the bundled example role in `tbo-ansible-role-template` with guidance

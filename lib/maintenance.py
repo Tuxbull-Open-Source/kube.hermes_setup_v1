@@ -21,6 +21,8 @@ def option_overview(subparsers, prefix=''):
         start = len(lines)
         if command == 'plan':
             lines.append('  plan\n      Default: installer-tested baseline; downgrades are refused.')
+        elif command == 'release switch':
+            lines.append('  ' + command + '\n      ' + child.description)
         for action in child._actions:
             if isinstance(action, argparse._SubParsersAction):
                 lines.extend(option_overview(action, command))
@@ -41,9 +43,26 @@ def parser():
     p = argparse.ArgumentParser(prog='maintenance.sh', description='Read-only inspection, confirmed mutations, credential disclosure and destructive recovery.')
     p.add_argument('--config', default=str(ROOT / '.state/instance.json'), help='protected saved installation configuration')
     sub = p.add_subparsers(dest='command', required=True)
+    release = sub.add_parser('release', help='Check installer releases or switch the installer source checkout.')
+    release.add_argument('--config', default=argparse.SUPPRESS, help='protected saved installation configuration')
+    release_sub = release.add_subparsers(dest='release_command', required=True)
+    release_descriptions = {
+        'check': 'Read-only installer GitHub releases and alignment hints; no configuration needed.',
+        'switch': 'Choose a published installer tag; switch only a clean source checkout, never the running application.',
+    }
+
+    def release_action(parent, name, action, **kwargs):
+        q = parent.add_parser(name, description=release_descriptions[action], **kwargs)
+        q.set_defaults(release_command=action)
+        q.add_argument('--config', default=argparse.SUPPRESS, help='protected saved installation configuration')
+        if action == 'switch':
+            q.add_argument('--release', metavar='TAG', help='Switch directly to this exact published stable or RC tag')
+
+    for action, description in release_descriptions.items():
+        release_action(release_sub, action, action, help=description)
+    release.formatter_class = argparse.RawDescriptionHelpFormatter
+    release.epilog = 'Subcommand arguments and options:\n' + '\n'.join(option_overview(release_sub, 'release'))
     descriptions = {
-        'check-release': 'Read-only installer GitHub releases and alignment hints; no configuration needed.',
-        'switch-release': 'Choose a published installer tag; switch only a clean source checkout, never the running application.',
         'status': 'Read-only compact observed status and pending managed settings; use doctor.sh for diagnostics.',
         'restart': 'Mutating: confirmed gateway-only restart; interrupts sessions/tasks, preserves settings and data.',
         'plan': 'Plan against the installer-tested baseline by default (not latest). Read-only cluster inspection; writes a protected local plan.',
@@ -51,8 +70,6 @@ def parser():
     for name, description in descriptions.items():
         q = sub.add_parser(name, help=description, description=description, epilog='Example: ./maintenance.sh ' + name + (' PLAN' if name == 'upgrade' else ''))
         q.add_argument('--config', default=argparse.SUPPRESS, help='protected saved installation configuration')
-        if name == 'switch-release':
-            q.add_argument('--release', metavar='TAG', help='Switch directly to this exact published stable or RC tag')
         if name == 'plan':
             group = q.add_mutually_exclusive_group()
             group.add_argument('--latest-stable', action='store_true', help='latest stable official 1.x; not the tested baseline')
@@ -74,16 +91,21 @@ def parser():
                 'Password input modes are mutually exclusive; default is --prompt.\n'
                 'Backup creation requires either --online or --offline.\n'
                 'Use COMMAND --help for complete syntax; --config PATH selects saved settings.')
+    # Keep existing scripts working without advertising the old names in help.
+    sub.metavar = '{' + ','.join(sub.choices) + '}'
+    for action in release_descriptions:
+        release_action(sub, action + '-release', action)
     return p, extensions
 
 def main(argv=None):
     os.umask(0o077)
     p, extensions = parser()
     args = p.parse_args(argv)
-    if args.command == 'check-release':
+    release_command = getattr(args, 'release_command', None)
+    if release_command == 'check':
         from maintenance_release import check_release
         return check_release(app, ROOT)
-    if args.command == 'switch-release':
+    if release_command == 'switch':
         from maintenance_release import switch_release
         return switch_release(app, ROOT, args.release)
     path = Path(args.config)

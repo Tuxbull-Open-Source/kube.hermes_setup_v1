@@ -40,7 +40,7 @@ Run as the operator with existing Kubernetes permissions, without sudo:
 
 ```bash
 ./maintenance.sh --help
-./maintenance.sh check-release
+./maintenance.sh release check
 ./maintenance.sh status
 ./maintenance.sh restart
 ./maintenance.sh plan
@@ -64,9 +64,10 @@ the target. Commands do not perform sudo escalation or configure shared infrastr
 
 ## Inspection and application lifecycle
 
-- `check-release` queries the public GitHub release list for this installer repository,
+- `release check` queries the public GitHub release list for this installer repository,
   not container images. It shows the latest stable and the highest published RC newer than stable. It does not fetch or modify the checkout.
-- `bash maintenance.sh switch-release` lists published stable and RC tags. In a terminal, choose a number or exact tag; Enter cancels. Without a terminal it only lists. `bash maintenance.sh switch-release --release v0.4.0-rc.1` selects that exact tag, including an older RC. The command refuses tracked changes and untracked files, never stashes or forces, and switches the installer to detached HEAD. It does not deploy or upgrade Hermes. After selecting an older release, only commands shipped with that release are available.
+- `bash maintenance.sh release switch` lists published stable and RC tags. In a terminal, choose a number or exact tag; Enter cancels. Without a terminal it only lists. `bash maintenance.sh release switch --release v0.4.0-rc.1` selects that exact tag, including an older RC. The command refuses tracked changes and untracked files, never stashes or forces, and switches the installer to detached HEAD. It does not deploy or upgrade Hermes. After selecting an older release, only commands shipped with that release are available.
+- Existing scripts can still use `check-release` and `switch-release` as compatibility aliases.
 - `status` reports saved selections and observed Deployment, image and PVC state.
   Registration acknowledgment and platform-resolution metadata are not running
   settings and must not be reported as pending runtime changes. Use doctor for detail.
