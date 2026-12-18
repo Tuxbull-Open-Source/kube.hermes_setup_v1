@@ -358,11 +358,11 @@ def configure(a):
             toggle = (('disabled', 'Disabled'), ('enabled', 'Enabled'))
             fixed = {'mode': (('username-password', 'Native username/password'), ('oidc', 'OpenID Connect (SSO)')),
                      'ansible_bootstrap': toggle, 'ssh_keygen': toggle,
-                     'skills_write_approval': (('yes', 'Yes'), ('no', 'No'))}
+                     **dict.fromkeys(BOOLEAN_FIELDS, (('yes', 'Yes'), ('no', 'No')))}
             if screen and key in fixed:
                 options = [(v, v, title) for v, title in fixed[key]]
                 current = display if display in {v for v, _, _ in options} else options[0][0]
-                answer = screen.choose(label.split(':', 1)[0], options, current)
+                answer = screen.choose(label.split(':', 1)[0], options, current, hint=hint)
                 if answer is None:
                     raise Back
             else:

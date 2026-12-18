@@ -2,12 +2,17 @@
 import json
 import sys
 import unittest
+from contextlib import nullcontext
+from types import SimpleNamespace
+from unittest.mock import patch
 
 from test_cli import BASE, ROOT
 import test_configure
 
 sys.path.insert(0, str(ROOT / 'lib'))
 import installer
+import setup_screen
+from test_setup_cursor import Window
 
 
 class TokenConfigure(unittest.TestCase):
@@ -22,6 +27,38 @@ class TokenConfigure(unittest.TestCase):
                        'behind a VPN', 'never on the public Internet', 'after base install',
                        'maintenance.sh plan', 'maintenance.sh upgrade'):
             self.assertIn(phrase, text)
+
+    def test_full_screen_boolean_picker(self):
+        cli = self.cli
+        cli.run_configure('--from', cli.source, '--non-interactive').check_returncode()
+        args = SimpleNamespace(config=cli.config, source=None, non_interactive=False)
+        keys = SimpleNamespace(A_BOLD=1, A_REVERSE=2, KEY_UP=259, KEY_DOWN=258, KEY_ENTER=343)
+        class PickerWindow(Window):
+            getch = Window.get_wch
+
+        for sequence, expected in (([10], False), ([keys.KEY_UP, 10], True),
+                                   ([10], True), ([keys.KEY_DOWN, 27], True), ([ord('2'), 10], False)):
+            window = PickerWindow(sequence)
+            screen = setup_screen.Screen(window, keys)
+            picker = screen.choose
+            menu = iter([('Authentication / SSO', 'session_token_auth'), 'Review and save'])
+
+            def choose(title, *args, **kwargs):
+                if title == 'Setup menu':
+                    return next(menu)
+                return picker(title, *args, **kwargs)
+
+            with patch('setup_screen.session', return_value=nullcontext(screen)), \
+                    patch.object(screen, 'choose', side_effect=choose), \
+                    patch.object(screen, 'input', side_effect=AssertionError('unexpected text prompt')), \
+                    patch.object(screen, 'decision', return_value=True), \
+                    patch('sys.stdin.isatty', return_value=True), patch('sys.stdout.isatty', return_value=True), \
+                    patch.dict('os.environ', {'TERM': 'xterm'}, clear=True):
+                installer.configure(args)
+            text = ' '.join(' '.join(window.frames[0][0].values()).split())
+            for phrase in ('1. Yes', '2. No', 'LAN', 'VPN', 'Internet', 'SSO/MFA'):
+                self.assertIn(phrase, text)
+            self.assertIs(cli.saved().get('session_token_auth', False), expected)
 
     def test_environment_and_interactive_precedence(self):
         cli = self.cli

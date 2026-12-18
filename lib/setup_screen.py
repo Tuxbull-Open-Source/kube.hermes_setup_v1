@@ -61,7 +61,7 @@ class Screen:
             self.win.move(*insertion)
         self.win.refresh()
 
-    def choose(self, title, choices, current, details=None):
+    def choose(self, title, choices, current, details=None, *, hint=None):
         items = []
         shortcuts = {}
         for i, (key, _, name) in enumerate(choices, 1):
@@ -81,9 +81,16 @@ class Screen:
                     selected = len(blocks)
                 style = self.c.A_REVERSE if i == pos else self.c.A_BOLD if text.lstrip().startswith('*') else 0
                 blocks.extend((line, style) for line in textwrap.wrap(text, w-2, subsequent_indent='     '))
-            room = h - 4
+            header = [(title, self.c.A_BOLD)]
+            if hint:
+                header.extend((line, 0) for line in textwrap.wrap(hint, w-2))
+            else:
+                header.append(('* required   <missing> = not set' if details else '', 0))
+            room = h - len(header) - 2
+            if room < 2:
+                raise ValueError('Enlarge the terminal to see the warning and choices, or use TERM=dumb.')
             start = min(max(0, len(blocks)-room), max(0, selected-1))
-            self.draw([(title, self.c.A_BOLD), ('* required   <missing> = not set' if details else '', 0)] +
+            self.draw(header +
                       blocks[start:start+room] + [('',0), ('Up/Down or number; Enter selects; Esc goes back.',0)], w)
             ch = self.win.getch()
             if ch in (self.c.KEY_UP, ord('k')):
