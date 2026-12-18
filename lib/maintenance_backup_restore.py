@@ -290,6 +290,16 @@ def validate_inventory(c, backup, objects, pvbs, *, ownership=None):
         payload_evidence = b.validate_payload_evidence(strict_json(ann['hermes-setup.io/payload']),
                                                        mode=ann.get('hermes-setup.io/mode', 'offline'))
         saved = strict_json(ann['hermes-setup.io/config'])
+        # Never replay a revoked credential, even if the backup annotations
+        # disagree with the actual Deployment or a retired Secret is present.
+        template = objects[('deployments.apps', 'gateway')]['spec'].get('template', {})
+        volumes = template.get('spec', {}).get('volumes', [])
+        if (saved.get('session_token_auth', False) is not False
+                or any(resource == 'secrets' and name.startswith('gateway-session-token-')
+                       for resource, name in objects)
+                or any(v['name'] == 'session-token' for v in volumes)):
+            raise ValueError('Refusing session-token recovery; nothing deleted. Choose a backup taken with '
+                             'session-token authentication disabled, then enable it with a fresh token after restore.')
         capacity = b.capacity_bytes(saved['storage_size'])
         if payload_evidence['archive_bytes'] > capacity or payload_evidence['logical_bytes'] + payload_evidence['entries']*4096 > capacity:
             raise ValueError('Payload exceeds declared staging or fresh PVC capacity; nothing deleted.')
@@ -601,7 +611,7 @@ def config_path_ready(app, path, c):
     if (any(p.is_symlink() for p in (path, *path.parents)) or not path.is_file()
             or path.stat().st_uid != os.getuid() or path.stat().st_mode & 0o7777 != 0o600
             or path.parent.stat().st_mode & 0o7777 != 0o700
-            or not os.access(path.parent, os.W_OK) or app.load(path) != c):
+            or not os.access(path.parent, os.W_OK) or app.validate(app.load(path)) != c):
         raise ValueError('Restore requires unchanged saved settings in an operator-owned mode-600 file and writable mode-700 directory.')
 
 

@@ -1,5 +1,75 @@
 # maintenance.sh — inspect, back up and recover an installation
 
+## Private session tokens
+
+**Trusted LAN or behind a VPN only. Never enable on the public Internet.** A session token is a single
+shared string. Anyone who can reach the Webapp and has that string can use the gateway without a password,
+SSO or MFA. Disabling an OIDC account does not revoke the token. This is not a per-device login.
+
+Before enabling, check from outside the LAN/VPN that **all** routes to the gateway are blocked. Use HTTPS.
+Require redaction of authorization headers and WebSocket URL query strings (including `?token=`) at the
+Ingress, proxies, access logs and telemetry. Test with a harmless marker, never the real token. If unsure,
+leave it off. Neither the installer nor a VPN prevents logging. Restrict Secret, exec and backup access.
+
+### Adding the setting to an older installation
+
+1. Use an installer release containing this feature, keeping your protected `.state/instance.json` and
+   installation identity. No edit is needed to stay off: an absent `session_token_auth` is equivalent to
+   `false`. New setups should also install the primary login first. Do not patch the Deployment or `.env`.
+2. Verify a restorable backup, run `./doctor.sh` and `./maintenance.sh status`, and note the **running**
+   image version. Upgrade unsupported images separately with tokens off. Check your client accepts a
+   deployment session token. Use a private, unrecorded terminal and plan for a gateway restart.
+3. In the existing checkout run the commands below. Replace `v1.0.6` with the running version and `PLAN`
+   with the protected plan path printed by `plan`. Check the image digest is unchanged and review every
+   other change before confirming. In `./configure.sh`, choose **Authentication / SSO → Session token (LAN/VPN only)**
+   and answer `yes`. Alternatively seed `HERMES_SETUP_SESSION_TOKEN_AUTH=true ./configure.sh` or provide
+   `{"session_token_auth": true}` via `./configure.sh --from answers.json`. These are boolean settings,
+   not credentials. Use the same `--config` path throughout if not using the default.
+
+```sh
+./configure.sh
+./maintenance.sh plan --version v1.0.6
+./maintenance.sh upgrade PLAN
+./doctor.sh
+```
+
+4. Use `./maintenance.sh session-token show` in a private terminal and save the token in a password manager.
+   On the private network, test your primary browser
+   login and the client's HTTPS and WebSocket reconnect. Check anonymous access is refused and no credential
+   is logged. After rotation or disablement confirm the previous credential fails on a fresh connection.
+
+### Display the existing token
+
+Enablement, upgrades and rotation do **not** print the credential. For an existing managed installation,
+including one using OIDC, run `bash maintenance.sh session-token show` from the checkout. For a custom file,
+use `./maintenance.sh --config PATH session-token show`. Check the target before typing `yes`.
+This reads the active Secret without rotation, restart or a local lock file. It requires read access to
+the managed resources and Secret. It refuses redirected streams, an unverified release or an unsettled rollout.
+Use a private, unrecorded terminal: scrollback, screenshots or session recordings can reveal the token.
+Never paste it in chat or issue reports. If verification fails, inspect `./doctor.sh` and `./maintenance.sh status`
+instead of choosing an old Secret by name. `show-passwords` does not display session tokens.
+
+### Rotation, revocation and recovery
+
+`./maintenance.sh session-token rotate` issues a replacement. `./maintenance.sh session-token disable`
+revokes access and saves the off state. Both require confirmation and interrupt the gateway. Use them on a
+reconciled installation. If settings are pending, review and reconcile first. Saving `session_token_auth: false`
+alone **does not revoke** a live credential: apply the reviewed plan. Re-enabling creates a fresh token.
+
+The gateway mounts one immutable Secret read-only. `HERMES_DASHBOARD_SESSION_TOKEN` contains a `file:`
+path, not its contents. Processes in the gateway can still read it. Normal upgrades retain the reference.
+Retired Secrets and policies remain in Kubernetes; never roll back to one containing a revoked credential.
+If rollout, verification or disclosure fails, restrict access, inspect the active policy, readiness and saved
+settings before retrying. Do not assume rollback. Rotate if exposure is suspected. For emergency revocation,
+block network access first. Use `plan` and `upgrade`, not `install.sh`, while tokens are enabled.
+
+**Recovery limitation:** Token Secrets are excluded from installer backups. Automated restore of backups
+taken with token authentication enabled is blocked to prevent reactivating old credentials. Keep a verified
+token-off backup. For a new restorable backup, disable tokens first, take and verify the backup, then opt in
+again with a new token. Treat external cluster snapshots as containing credentials.
+
+## Maintenance overview
+
 v0.3.5 ships a bounded single-PVC maintenance workflow, not blanket acceptance of
 all MS3 scenarios. The v0.3.5 repairs have passed live cold/online clean restore
 and a v1.0.2-to-v1.0.3 upgrade. See [QA report](../steering/MAINTENANCE_QA.md) for the exact

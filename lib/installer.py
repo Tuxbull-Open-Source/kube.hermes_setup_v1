@@ -57,12 +57,19 @@ def load(path):
     return json.loads(Path(path).read_text(), object_pairs_hook=pairs)
 
 
-def validate(c, *, configured=True):
+BOOLEAN_FIELDS = ('skills_write_approval', 'session_token_auth')
+
+
+def validate_types(c):
     require(
-        isinstance(c, dict) and all(type(v) is bool if k == 'skills_write_approval' else isinstance(v, str)
+        isinstance(c, dict) and all(type(v) is bool if k in BOOLEAN_FIELDS else isinstance(v, str)
                                     for k, v in c.items()),
-        "Use strings except skills_write_approval, which must be a JSON boolean.",
+        "Use non-secret strings except skills_write_approval and session_token_auth; each must be a JSON boolean.",
     )
+
+
+def validate(c, *, configured=True):
+    validate_types(c)
     mode = c.get("mode", "")
     require(
         mode in EXTRA,
@@ -73,8 +80,7 @@ def validate(c, *, configured=True):
         from starter import ROLE_ID
         keys.add('starter_role')
         require(isinstance(c['starter_role'], str) and re.fullmatch(ROLE_ID, c['starter_role']), 'Invalid starter role ID.')
-    if 'skills_write_approval' in c:
-        keys.add('skills_write_approval')
+    keys.update(c.keys() & BOOLEAN_FIELDS)
     if 'oidc_registration' in c:
         keys.add('oidc_registration')
         require(mode == 'oidc' and c['oidc_registration'] ==
@@ -180,13 +186,18 @@ def validate(c, *, configured=True):
         re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.:@-]{0,127}", c[EXTRA[mode][-1]]),
         "Invalid username/client ID.",
     )
+    if c.get('session_token_auth') is False:
+        del c['session_token_auth']  # Preserve legacy renderer inputs when disabled.
     return c
 
 
 # Only these non-secret operator fields are accepted from preseed/ENV.
 OPERATOR_FIELDS = tuple(FIELDS + ["trusted_proxies",
-    "ansible_bootstrap", "ssh_keygen", "skills_write_approval", "starter_role", "username", "issuer", "client_id", "oidc_registration", "ssh_target", "ssh_identity"])
+    "ansible_bootstrap", "ssh_keygen", *BOOLEAN_FIELDS, "starter_role", "username", "issuer", "client_id", "oidc_registration", "ssh_target", "ssh_identity"])
 CONFIG_ENV = {key: "HERMES_SETUP_" + key.upper() for key in OPERATOR_FIELDS}
+TOKEN_WARNING = ('Session token: a single shared bearer string bypasses SSO/MFA. Use only on a trusted LAN '
+                 'or behind a VPN, never on the public Internet. Enable after base install with maintenance.sh plan '
+                 'and maintenance.sh upgrade. Saving settings alone does not grant or revoke access.')
 
 
 def configure(a):
@@ -210,9 +221,7 @@ def configure(a):
         c['starter_role'] = 'none'
     if a.source:
         source = load(a.source)
-        require(isinstance(source, dict) and all(type(v) is bool if k == 'skills_write_approval' else isinstance(v, str)
-                                               for k, v in source.items()),
-                "Use non-secret strings except skills_write_approval, which must be a JSON boolean.")
+        validate_types(source)
         require(set(source) <= set(OPERATOR_FIELDS) | {"installation_id"},
                 "Unexpected input fields; never put passwords or secrets in answers.")
         # Legacy full-config fixtures are accepted, but cannot select instance identity.
@@ -234,7 +243,7 @@ def configure(a):
                     "Invalid configuration ENV value; use nonblank printable text.")
             if key in ('ansible_bootstrap', 'ssh_keygen'):
                 explicit_tools.add(key)
-            if key == 'skills_write_approval':
+            if key in BOOLEAN_FIELDS:
                 require(value in ('true', 'false'), name + ' must be exactly true or false.')
                 c[key] = value == 'true'
             else:
@@ -271,8 +280,16 @@ def configure(a):
             preflight(sys.modules[__name__], c)
         return c
 
+    def token_review(c):
+        return c.get('session_token_auth') or (old and old.get('session_token_auth'))
+
+    def next_step(c):
+        return 'Use maintenance.sh plan and maintenance.sh upgrade.' if token_review(c) else 'Run install.sh separately.'
+
     def summary(c, title):
         print('\n' + title + '\n' + '-' * len(title))
+        if token_review(c):
+            print(TOKEN_WARNING)
         print('Desired configuration (non-secret operator fields):')
         print(json.dumps({key: c[key] for key in OPERATOR_FIELDS if key in c}, indent=2))
 
@@ -331,7 +348,7 @@ def configure(a):
             if hint:
                 print(hint)
             proposed = suggestion(c, key, legacy=bool(old))
-            default = c.get(key, proposed)
+            default = c.get(key, False if key == 'session_token_auth' else proposed)
             display = ('yes' if default else 'no') if isinstance(default, bool) else default
             if key in ("public_url", "issuer") and any(ch in default for ch in "@?#"):
                 display = "<invalid URL hidden; replace with a non-secret HTTPS URL>"
@@ -341,11 +358,11 @@ def configure(a):
             toggle = (('disabled', 'Disabled'), ('enabled', 'Enabled'))
             fixed = {'mode': (('username-password', 'Native username/password'), ('oidc', 'OpenID Connect (SSO)')),
                      'ansible_bootstrap': toggle, 'ssh_keygen': toggle,
-                     'skills_write_approval': (('yes', 'Yes'), ('no', 'No'))}
+                     **dict.fromkeys(BOOLEAN_FIELDS, (('yes', 'Yes'), ('no', 'No')))}
             if screen and key in fixed:
                 options = [(v, v, title) for v, title in fixed[key]]
                 current = display if display in {v for v, _, _ in options} else options[0][0]
-                answer = screen.choose(label.split(':', 1)[0], options, current)
+                answer = screen.choose(label.split(':', 1)[0], options, current, hint=hint)
                 if answer is None:
                     raise Back
             else:
@@ -355,8 +372,8 @@ def configure(a):
             if answer and key in ('ansible_bootstrap', 'ssh_keygen'):
                 explicit_tools.add(key)
             if answer:
-                if key == 'skills_write_approval':
-                    require(answer in ('yes', 'no'), 'Skill write approval: answer yes or no.')
+                if key in BOOLEAN_FIELDS:
+                    require(answer in ('yes', 'no'), label.split(':', 1)[0] + ': answer yes or no.')
                     c[key] = answer == 'yes'
                 else:
                     c[key] = answer
@@ -433,6 +450,8 @@ def configure(a):
                         c["oidc_registration"] = registration
                 else:
                     print('Matching registration acknowledgment retained.')
+            if old or c.get('session_token_auth'):
+                auth_field('session_token_auth', 'Session token access: yes/no (default no)', TOKEN_WARNING)
 
         sections = ([] if old else ['Starter']) + ['Context', 'Kubernetes', 'Application', 'Options', 'Authentication / SSO']
         if menu:
@@ -493,7 +512,7 @@ def configure(a):
                 edit_section(title)
             c = prepare(c)
             summary(c, 'Summary')
-            print('Saving does not deploy. Run install.sh separately.')
+            print('Saving does not deploy.', next_step(c))
             require(input('\nSave desired configuration? Type yes: ').strip() == 'yes',
                     'Save cancelled; configuration unchanged.')
     else:
@@ -526,7 +545,7 @@ def configure(a):
     saved = load(path)
     require(saved == c, 'Saved configuration readback mismatch.')
     summary(saved, 'Saved configuration')
-    print("Configuration saved. No cluster changes made. Run install.sh separately.", flush=True)
+    print("Configuration saved. No cluster changes made.", next_step(saved), flush=True)
 
 
 def latest_stable_tag(tags):
@@ -615,7 +634,7 @@ def save_image_selection(path, previous, selected):
             and path.stat().st_mode & 0o7777 == 0o600
             and path.parent.stat().st_mode & 0o7777 == 0o700,
             'Image selection requires the protected configuration path.')
-    require(load(path) == previous, 'Configuration changed during install; rerun before writing.')
+    require(validate(load(path)) == previous, 'Configuration changed during install; rerun before writing.')
     with tempfile.NamedTemporaryFile(dir=path.parent, mode='w', delete=False) as f:
         try:
             os.fchmod(f.fileno(), 0o600)
@@ -623,7 +642,7 @@ def save_image_selection(path, previous, selected):
             f.write('\n')
             f.flush()
             os.fsync(f.fileno())
-            require(load(path) == previous, 'Configuration changed during install; rerun before writing.')
+            require(validate(load(path)) == previous, 'Configuration changed during install; rerun before writing.')
             os.replace(f.name, path)
         finally:
             if os.path.exists(f.name):
@@ -632,6 +651,17 @@ def save_image_selection(path, previous, selected):
 
 def provider(c):
     return "basic" if c["mode"] == "username-password" else "self-hosted"
+
+
+def providers_match(c, actual):
+    expected = [provider(c)] + (['session-token'] if c.get('session_token_auth') else [])
+    return (isinstance(actual, list) and all(isinstance(p, str) for p in actual)
+            and sorted(actual) == sorted(expected))
+
+
+def token_reference(objects):
+    pod = next(o for o in objects if o['kind'] == 'Deployment')['spec']['template']['spec']
+    return next((v['secret']['secretName'] for v in pod['volumes'] if v['name'] == 'session-token'), None)
 
 
 def resource(c, kind, name, *, api="v1", **body):
@@ -655,6 +685,8 @@ sys.exit(0 if conn.getresponse().status == 401 else 1)
 
 
 def render(c, *, legacy_skills_policy=False):
+    if c.get('session_token_auth') is False:
+        c = {k: v for k, v in c.items() if k != 'session_token_auth'}
     label = {OWNER: c["installation_id"], "app.kubernetes.io/name": "hermes-gateway"}
     sel = {"matchLabels": label}
     settings = {
@@ -880,9 +912,15 @@ def render(c, *, legacy_skills_policy=False):
     return [namespace, config, home, deploy, service, ingress, *addon]
 
 
-def revision_objects(c, password_secret='gateway-basic', *, legacy_skills_policy=False):
+def revision_objects(c, password_secret='gateway-basic', *, legacy_skills_policy=False, session_token_secret=None):
     """Immutable auth revision; records only validated, non-secret desired state."""
-    c = {k: v for k, v in c.items() if k != 'starter_role'}
+    c = {k: v for k, v in c.items() if k != 'starter_role' and not (k == 'session_token_auth' and v is False)}
+    enabled = c.get('session_token_auth', False)
+    if enabled is True:
+        require(isinstance(session_token_secret, str) and re.fullmatch('gateway-session-token-[a-f0-9]{24}', session_token_secret),
+                'Invalid session token Secret selection.')
+    else:
+        require(enabled is False and session_token_secret is None, 'Unexpected session token Secret selection.')
     objects = render(c, legacy_skills_policy=legacy_skills_policy)
     policy = next(o for o in objects if o['kind'] == 'ConfigMap')
     settings = json.loads(policy['data']['config.yaml'])
@@ -891,6 +929,9 @@ def revision_objects(c, password_secret='gateway-basic', *, legacy_skills_policy
     # A deny-list prevents stale user config/.env from enabling the other login.
     settings['plugins'] = {'disabled': ['dashboard_auth/' + name for name in
         ('basic', 'self_hosted', 'nous', 'session_token', 'drain') if name != active]}
+    if enabled:
+        settings['dashboard']['session_token_auth']['enabled'] = True
+        settings['plugins']['disabled'].remove('dashboard_auth/session_token')
     if c['mode'] == 'username-password':
         settings['dashboard']['basic_auth'] = {'password': ''}
     else:
@@ -908,7 +949,10 @@ def revision_objects(c, password_secret='gateway-basic', *, legacy_skills_policy
             'HERMES_DASHBOARD_OIDC_CLIENT_ID=' + c['client_id'] + '\n'
             'HERMES_DASHBOARD_OIDC_CLIENT_SECRET=\n'
             'HERMES_DASHBOARD_OIDC_SCOPES="openid profile email"\n')
-    policy['data']['release.json'] = json.dumps({'config': c, 'password_secret': password_secret}, sort_keys=True)
+    release = {'config': c, 'password_secret': password_secret}
+    if enabled:
+        release['session_token_secret'] = session_token_secret
+    policy['data']['release.json'] = json.dumps(release, sort_keys=True)
     name = 'gateway-policy-' + hashlib.sha256(json.dumps(policy['data'], sort_keys=True).encode()).hexdigest()[:16]
     policy['metadata']['name'] = name
     pod = next(o for o in objects if o['kind'] == 'Deployment')['spec']['template']['spec']
@@ -930,6 +974,20 @@ def revision_objects(c, password_secret='gateway-basic', *, legacy_skills_policy
             {'name': 'HERMES_DASHBOARD_BASIC_AUTH_PASSWORD_HASH_2', 'valueFrom': {'secretKeyRef': {'name': password_secret, 'key': 'PASSWORD_HASH'}}},
             {'name': 'HERMES_DASHBOARD_BASIC_AUTH_SECRET_2', 'valueFrom': {'secretKeyRef': {'name': 'gateway-basic', 'key': 'SECRET'}}},
         ]
+    if enabled:
+        gateway = pod['containers'][0]
+        # The base renderer shares the mounts list with prepare-volumes. Do not expose the token there.
+        gateway['volumeMounts'] = gateway['volumeMounts'] + [
+            {'name': 'session-token', 'mountPath': '/run/secrets/hermes', 'readOnly': True}]
+        pod['volumes'].append({'name': 'session-token', 'secret': {
+            'secretName': session_token_secret, 'defaultMode': 0o444,
+            'items': [{'key': 'SESSION_TOKEN', 'path': 'session-token'}]}})
+        gateway['env'].append({'name': 'HERMES_DASHBOARD_SESSION_TOKEN',
+                               'value': 'file:/run/secrets/hermes/session-token'})
+        # Preserve the byte-for-byte legacy probe for every installation that did not opt in.
+        gateway['readinessProbe']['exec']['command'][3] = PROBE.replace(
+            "d.get('auth_providers') != [sys.argv[1]]",
+            "d.get('auth_providers') not in ([sys.argv[1], 'session-token'], ['session-token', sys.argv[1]])")
     return objects
 
 
@@ -1211,6 +1269,9 @@ def verify_release(c, objects):
             f"{kind}/{name}: wrong ownership, specification, or readiness. Inspect this object; do not reinstall over it.",
         )
 
+    if c.get('session_token_auth'):
+        import session_token
+        session_token.verify(sys.modules[__name__], c, token_reference(objects))
     if c["mode"] == "username-password":
         require(
             lookup(
@@ -1520,7 +1581,7 @@ def probe_https(c):
                 require(
                     isinstance(status, dict)
                     and status.get("auth_required") is True
-                    and status.get("auth_providers") == [provider(c)],
+                    and providers_match(c, status.get("auth_providers")),
                     "HTTPS endpoint has wrong auth gate or provider; close the route and inspect configuration.",
                 )
             elif path.startswith('/auth/login'):
@@ -1589,6 +1650,8 @@ def main():
         Path(a.config).stat().st_mode & 0o077 == 0, "Configuration must be mode 600."
     )
     c = validate(load(a.config))
+    require(action == 'doctor' or not c.get('session_token_auth'),
+            'Install the base without session_token_auth first. Use maintenance.sh plan and upgrade for token-enabled deployments.')
     objects = render(c)
     if action == "doctor":
         require_single_layout(c)

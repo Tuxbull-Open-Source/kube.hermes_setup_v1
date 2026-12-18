@@ -61,7 +61,10 @@ def discovery(app, c):
 def feature_objects(app, c, password, policy):
     """Change addon render inputs without revising the mounted auth policy."""
     legacy = 'skills' not in json.loads(policy['data']['config.yaml'])
-    objects = app.revision_objects(c, password, legacy_skills_policy=legacy)
+    token = None
+    if c.get('session_token_auth'):
+        token = json.loads(policy['data']['release.json']).get('session_token_secret')
+    objects = app.revision_objects(c, password, legacy_skills_policy=legacy, session_token_secret=token)
     objects[1] = policy
     pod = next(o for o in objects if o['kind'] == 'Deployment')['spec']['template']['spec']
     next(v for v in pod['volumes'] if v['name'] == 'policy')['configMap']['name'] = policy['metadata']['name']
@@ -84,9 +87,11 @@ def baseline(app, c, name):
         password = release['password_secret']
         app.require(password == 'gateway-basic' or re.fullmatch('gateway-password-[a-f0-9]{24}', password),
                     'Unrecognized password Secret reference.')
-        objects = app.revision_objects(old, password, legacy_skills_policy=legacy_skills)
+        objects = app.revision_objects(old, password, legacy_skills_policy=legacy_skills,
+                                       session_token_secret=release.get('session_token_secret'))
     else:
         old = {k: v for k, v in c.items() if k not in FIELDS}
+        old.pop('session_token_auth', None)  # Original gateway-policy never had this credential.
         if not legacy_skills:
             old['skills_write_approval'] = settings['skills']['write_approval']
         old['public_url'] = settings['webapp']['public_url']

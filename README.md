@@ -4,6 +4,10 @@ A lightweight Kubernetes installer for the official Hermes Agent 1.x image and i
 
 **Lab use only. Never use this proof-of-concept installer in production.** Upgrading a customized installation requires familiarity with Kubernetes, Hermes and the recovery procedure.
 
+**Session tokens are for a trusted LAN or behind a VPN only. Never enable them on a public Internet endpoint.**
+Anyone who has the single token string and can reach the Webapp can sign in without a password, SSO or MFA.
+Access is off by default. [Existing installations, prerequisites and recovery](docs/CMD_MAINTENANCE.md#private-session-tokens).
+
 **[v0.4.2 — Canonical Ansible role guidance](CHANGELOG.md#v042--canonical-ansible-role-guidance--2026-12-15)** corrects the role-development skill to use the external Tuxbull template instead of bundled example code. Develop and test roles in the Ansible workspace before transferring reviewed work to the final repository. Starter delivery remains first-install-only; existing agents are not reseeded. Runtime implementation and dependency pins are unchanged from v0.4.1. Start from the release checkout:
 
 ```sh

@@ -109,8 +109,12 @@ def probe(name, c):
                     body = result.read(65537)
                     require(len(body) <= 65536)
                     data = json.loads(body)
-                    require(data.get('auth_required') is True and data.get('auth_providers') ==
-                            ['basic' if c['mode'] == 'username-password' else 'self-hosted'])
+                    expected = ['basic' if c['mode'] == 'username-password' else 'self-hosted']
+                    if c.get('session_token_auth'):
+                        expected.append('session-token')
+                    actual = data.get('auth_providers')
+                    require(data.get('auth_required') is True and isinstance(actual, list)
+                            and sorted(actual) == sorted(expected))
             finally:
                 conn.close()
     elif name == 'commands':

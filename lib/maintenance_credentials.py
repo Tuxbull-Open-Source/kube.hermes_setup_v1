@@ -88,13 +88,16 @@ def rotate(app, c, objects, password):
     protected.update(('secret', e['valueFrom']['secretKeyRef']['name'])
                      for e in pod['containers'][0]['env'] if 'valueFrom' in e)
     protected.update(('configmap', v['configMap']['name']) for v in pod['volumes'] if 'configMap' in v)
+    token = app.token_reference(objects)
+    if token:
+        protected.add(('secret', token))
     before = {target: reconcile.stamp(app, c, *target) for target in sorted(protected)}
     name = 'gateway-password-' + secrets.token_hex(12)
     salt = secrets.token_bytes(16)
     digest = hashlib.scrypt(password.encode(), salt=salt, n=16384, r=8, p=1, dklen=32)
     encoded = '$'.join(['scrypt', '16384', '8', '1', base64.b64encode(salt).decode(), base64.b64encode(digest).decode()])
     secret = app.resource(c, 'Secret', name, type='Opaque', immutable=True, stringData={'PASSWORD_HASH': encoded})
-    desired = app.revision_objects(c, name)
+    desired = app.revision_objects(c, name, session_token_secret=token)
     new_pod = next(o for o in desired if o['kind'] == 'Deployment')['spec']['template']['spec']
     policy = next(o for o in desired if o['kind'] == 'ConfigMap')
     proposed = copy.deepcopy(pod)

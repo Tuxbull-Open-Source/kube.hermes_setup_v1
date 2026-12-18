@@ -18,6 +18,7 @@ FIELD_COVERAGE = {
     'trusted_proxies': 'managed policy equality, not observed source network',
     'ansible_bootstrap': 'conditional runtime addon probes', 'ssh_keygen': 'conditional key metadata',
     'skills_write_approval': 'deployed policy boolean; no mutation test',
+    'session_token_auth': 'managed policy, Secret metadata and exact Webapp provider set',
     'starter_role': 'first-install selection only; no audit of operator-owned files',
     'mode': 'selected policy and public gate', 'username': 'deployed native username',
     'issuer': 'policy/discovery', 'client_id': 'policy/login initiation',
@@ -98,7 +99,7 @@ def https_checks(app, c, r):
     def status():
         code, body, _ = https_request(c['public_url'] + '/api/status')
         data = json.loads(body)
-        return code == 200 and isinstance(data, dict) and data.get('auth_required') is True and data.get('auth_providers') == [app.provider(c)]
+        return code == 200 and isinstance(data, dict) and data.get('auth_required') is True and app.providers_match(c, data.get('auth_providers'))
     r.check('Public HTTPS certificate, status and selected auth mode', status,
             'check DNS, certificate chain/hostname, route and /api/status; no insecure TLS fallback')
     r.check('Anonymous identity rejection (HTTP 401 is expected success)', lambda:
@@ -137,7 +138,7 @@ def https_checks(app, c, r):
 
 def runtime_probe(app, c, name):
     from ansible_bootstrap import PYTHON, UV, requirement_pins
-    payload = {k: c[k] for k in ('public_url', 'mode', 'ansible_bootstrap') if k in c}
+    payload = {k: c[k] for k in ('public_url', 'mode', 'ansible_bootstrap', 'session_token_auth') if k in c}
     if name == 'packages':
         payload.update(pins=requirement_pins(), python_version=PYTHON, uv_version=UV)
     code = Path(__file__).with_name('doctor_runtime.py').read_text()
@@ -273,6 +274,9 @@ def run(app, c, stream=None):
         r.check('Selected authentication policy: ' + c['mode'], lambda: (
             app.contains(settings['dashboard'].get('oauth', {}).get('self_hosted'), {'issuer': c['issuer'], 'client_id': c['client_id']})
             if c['mode'] == 'oidc' else not settings['dashboard'].get('oauth')))
+        if c.get('session_token_auth'):
+            import session_token
+            r.check('Session token Secret', lambda: session_token.verify(app, c, app.token_reference(expected)))
         if c['mode'] == 'username-password':
             refs = {e['valueFrom']['secretKeyRef']['name'] for e in deploy['spec']['template']['spec']['containers'][0]['env'] if 'valueFrom' in e}
             for name in sorted(refs):
