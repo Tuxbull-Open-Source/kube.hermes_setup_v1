@@ -19,7 +19,7 @@ class Lifecycle(unittest.TestCase):
         folder = Path(self.stack.enter_context(tempfile.TemporaryDirectory()))
         self.args = SimpleNamespace(config=folder/'config.json', version=None, latest_stable=False,
                                     plan=folder/'plan.json', output=folder/'plan.json')
-        self.stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
+        self.output = self.stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
         self.image = dict(image=app.IMAGE, image_amd64_digest='sha256:'+'1'*64, image_arm64_digest='sha256:'+'2'*64)
         self.mock(core, 'resolve', return_value=self.image)
 
@@ -61,7 +61,7 @@ class Lifecycle(unittest.TestCase):
 
     def test_token_commands(self):
         parser, _ = maintenance.parser()
-        for action in ('rotate', 'disable'):
+        for action in ('show', 'rotate', 'disable'):
             self.assertEqual(parser.parse_args(['session-token', action]).token_action, action)
 
     def exercise(self, base, action, failure=False):
@@ -109,7 +109,8 @@ class Lifecycle(unittest.TestCase):
         if name:
             runtime.provision.assert_called_once_with(app, desired, name)
             runtime.verify_access.assert_called_once_with(app, desired, runtime.provision.return_value)
-            runtime.disclose.assert_called_once_with(app, runtime.provision.return_value)
+            runtime.disclose.assert_not_called()
+            self.assertIn('session-token show', self.output.getvalue())
         else:
             runtime.provision.assert_not_called()
             runtime.disclose.assert_not_called()

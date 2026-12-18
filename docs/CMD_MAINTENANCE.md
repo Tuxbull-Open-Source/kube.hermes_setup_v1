@@ -33,9 +33,21 @@ leave it off. Neither the installer nor a VPN prevents logging. Restrict Secret,
 ./doctor.sh
 ```
 
-4. Save the once-displayed token in a password manager. On the private network, test your primary browser
+4. Use `./maintenance.sh session-token show` in a private terminal and save the token in a password manager.
+   On the private network, test your primary browser
    login and the client's HTTPS and WebSocket reconnect. Check anonymous access is refused and no credential
    is logged. After rotation or disablement confirm the previous credential fails on a fresh connection.
+
+### Display the existing token
+
+Enablement, upgrades and rotation do **not** print the credential. For an existing managed installation,
+including one using OIDC, run `bash maintenance.sh session-token show` from the checkout. For a custom file,
+use `./maintenance.sh --config PATH session-token show`. Check the target before typing `yes`.
+This reads the active Secret without rotation, restart or a local lock file. It requires read access to
+the managed resources and Secret. It refuses redirected streams, an unverified release or an unsettled rollout.
+Use a private, unrecorded terminal: scrollback, screenshots or session recordings can reveal the token.
+Never paste it in chat or issue reports. If verification fails, inspect `./doctor.sh` and `./maintenance.sh status`
+instead of choosing an old Secret by name. `show-passwords` does not display session tokens.
 
 ### Rotation, revocation and recovery
 
@@ -48,7 +60,7 @@ The gateway mounts one immutable Secret read-only. `HERMES_DASHBOARD_SESSION_TOK
 path, not its contents. Processes in the gateway can still read it. Normal upgrades retain the reference.
 Retired Secrets and policies remain in Kubernetes; never roll back to one containing a revoked credential.
 If rollout, verification or disclosure fails, restrict access, inspect the active policy, readiness and saved
-settings before retrying. Do not assume rollback. Rotate after a lost disclosure. For emergency revocation,
+settings before retrying. Do not assume rollback. Rotate if exposure is suspected. For emergency revocation,
 block network access first. Use `plan` and `upgrade`, not `install.sh`, while tokens are enabled.
 
 **Recovery limitation:** Token Secrets are excluded from installer backups. Automated restore of backups

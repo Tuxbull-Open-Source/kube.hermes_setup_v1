@@ -77,8 +77,9 @@ def parser():
             q.add_argument('--output', help='new protected plan path (default: alongside saved configuration)')
         if name == 'upgrade':
             q.add_argument('plan', metavar='PLAN', help='execute this saved upgrade plan after validation and confirmation')
-    token = sub.add_parser('session-token', help='Rotate or disable private LAN/VPN access (never public Internet).')
-    token.add_argument('token_action', choices=('rotate', 'disable'), help='Interrupts the gateway; primary login is unchanged.')
+    token = sub.add_parser('session-token', help='Show, rotate or disable private LAN/VPN access (never public Internet).')
+    token.add_argument('token_action', choices=('show', 'rotate', 'disable'),
+                       help='show: confirmed private terminal, read-only. rotate/disable: restart the gateway.')
     extensions = {}
     for name in ('maintenance_backup', 'maintenance_credentials'):
         if importlib.util.find_spec(name) is not None:
@@ -114,10 +115,16 @@ def main(argv=None):
     app.require(not any(x.is_symlink() for x in (path, *path.parents)) and path.is_file()
                 and path.stat().st_mode & 0o7777 == 0o600, 'Use a regular protected mode-600 configuration, without symlinks.')
     c = app.validate(app.load(path))
+    showing = args.command == 'session-token' and args.token_action == 'show'
+    if showing:
+        app.require(path.stat().st_uid == os.getuid() and path.parent.stat().st_mode & 0o7777 == 0o700,
+                    'Use your own configuration in a private mode-700 directory.')
+        import session_token
+        session_token.require_terminal(app)
     app.require_single_layout(c)
     from maintenance_core import run
     # Inspection/disclosure must not create even a local lock file.
-    read_only = (args.command in ('status', 'show-passwords') or
+    read_only = (showing or args.command in ('status', 'show-passwords') or
                  args.command == 'backup' and args.backup_command == 'list')
     if read_only:
         if args.command in extensions:
