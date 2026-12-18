@@ -23,19 +23,38 @@ class TokenConfigure(unittest.TestCase):
                        'maintenance.sh plan', 'maintenance.sh upgrade'):
             self.assertIn(phrase, text)
 
-    def test_flag_and_help_warn_without_changing_legacy_prompts(self):
+    def test_environment_and_interactive_precedence(self):
         cli = self.cli
-        result = cli.run_configure('--from', cli.source, '--session-token-auth', '--non-interactive')
+        cli.run_configure('--from', cli.source, '--non-interactive').check_returncode()
+        cli.source.write_text(json.dumps({'session_token_auth': False}))
+        env = {'HERMES_SETUP_SESSION_TOKEN_AUTH': 'true'}
+        result = cli.run_configure('--from', cli.source, '--non-interactive', env=env)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assert_warning(result.stdout)
         self.assertIs(cli.saved()['session_token_auth'], True)
-        self.assert_warning(cli.run_configure('--help').stdout)
-        result = cli.run_configure(data='\n' * 13 + 'yes\n')
+        result = cli.run_configure(data='\n' * 13 + 'no\nyes\n', env=env)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assert_warning(result.stdout.split('Save desired configuration?')[0])
-        result = cli.run_configure('--no-session-token-auth', '--non-interactive')
-        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assert_warning(result.stdout.split('Session token access:')[0])
         self.assertNotIn('session_token_auth', cli.saved())
+        result = cli.run_configure(data='\n' * 13 + 'yes\nyes\n')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assert_warning(result.stdout.split('Session token access:')[0])
+        self.assertTrue(cli.saved()['session_token_auth'])
+        cli.run_configure('--non-interactive', env={'HERMES_SETUP_SESSION_TOKEN_AUTH': 'false'}).check_returncode()
+        self.assertNotIn('session_token_auth', cli.saved())
+        cli.source.write_text(json.dumps({'session_token_auth': True}))
+        cli.run_configure('--from', cli.source, '--non-interactive').check_returncode()
+        self.assertTrue(cli.saved()['session_token_auth'])
+
+    def test_no_dedicated_switches_or_loose_env_values(self):
+        cli = self.cli
+        self.assertNotIn('session-token-auth', cli.run_configure('--help').stdout)
+        for value in ('yes', '1', 'True'):
+            result = cli.run_configure('--from', cli.source, '--non-interactive',
+                                       env={'HERMES_SETUP_SESSION_TOKEN_AUTH': value})
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn('HERMES_SETUP_SESSION_TOKEN_AUTH', result.stderr)
+            self.assertFalse(cli.config.exists())
 
     def test_strict_optional_boolean(self):
         for value in (True, False):

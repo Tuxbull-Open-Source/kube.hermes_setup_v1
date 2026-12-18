@@ -20,7 +20,10 @@ def overview(c, labels, required):
         groups['Authentication / SSO'] += [('Issuer', 'issuer'), ('Client', 'client_id'), ('Registration', 'oidc_registration')]
     elif c.get('mode') == 'username-password':
         groups['Authentication / SSO'].append(('Username', 'username'))
-    defaults = {'ssh_target': 'local', 'trusted_proxies': 'loopback only', 'starter_role': 'none'}
+    if c.get('installation_id') or c.get('session_token_auth'):
+        groups['Authentication / SSO'].append(('Session token (LAN/VPN only)', 'session_token_auth'))
+    defaults = {'ssh_target': 'local', 'trusted_proxies': 'loopback only', 'starter_role': 'none',
+                'session_token_auth': False}
     result = {}
     for group, fields in groups.items():
         parts = []

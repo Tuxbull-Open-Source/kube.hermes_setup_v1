@@ -78,7 +78,8 @@ class Walkthrough(unittest.TestCase):
         for answer in ('', 'yes'):
             with self.subTest(answer=answer):
                 prompts = 14 if self.config.exists() else 15  # only fresh instances choose a starter
-                p = self.run_walk('\n' * prompts + answer + '\nyes\n', ('--from', str(source)))
+                token = '\n' if self.config.exists() else ''
+                p = self.run_walk('\n' * prompts + answer + '\n' + token + 'yes\n', ('--from', str(source)))
                 self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
                 self.assertIn('SSO provider URL (required, e.g. https://sso.example.com)', p.stdout)
                 self.assertIn('SSO application ID (required, e.g. hermes-test)', p.stdout)
@@ -148,7 +149,7 @@ class Walkthrough(unittest.TestCase):
         self.config.write_text(json.dumps(legacy))
         self.config.chmod(0o600)
         before = self.config.read_bytes()
-        p = self.run_walk('\n' * 13 + 'yes\n')
+        p = self.run_walk('\n' * 14 + 'yes\n')
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
         self.assertEqual(self.config.read_bytes(), before)
         self.assertEqual(len(self.log.read_text().splitlines()), 3)

@@ -193,7 +193,7 @@ def validate(c, *, configured=True):
 
 # Only these non-secret operator fields are accepted from preseed/ENV.
 OPERATOR_FIELDS = tuple(FIELDS + ["trusted_proxies",
-    "ansible_bootstrap", "ssh_keygen", "skills_write_approval", "starter_role", "username", "issuer", "client_id", "oidc_registration", "ssh_target", "ssh_identity"])
+    "ansible_bootstrap", "ssh_keygen", *BOOLEAN_FIELDS, "starter_role", "username", "issuer", "client_id", "oidc_registration", "ssh_target", "ssh_identity"])
 CONFIG_ENV = {key: "HERMES_SETUP_" + key.upper() for key in OPERATOR_FIELDS}
 TOKEN_WARNING = ('Session token: a single shared bearer string bypasses SSO/MFA. Use only on a trusted LAN '
                  'or behind a VPN, never on the public Internet. Enable after base install with maintenance.sh plan '
@@ -222,7 +222,7 @@ def configure(a):
     if a.source:
         source = load(a.source)
         validate_types(source)
-        require(set(source) <= set(OPERATOR_FIELDS) | {"installation_id", "session_token_auth"},
+        require(set(source) <= set(OPERATOR_FIELDS) | {"installation_id"},
                 "Unexpected input fields; never put passwords or secrets in answers.")
         # Legacy full-config fixtures are accepted, but cannot select instance identity.
         if "installation_id" in source:
@@ -235,13 +235,6 @@ def configure(a):
                 "Blank input values are invalid; omit fields to retain saved settings.")
         explicit_tools.update(source.keys() & {"ansible_bootstrap", "ssh_keygen"})
         c.update(source)
-    if getattr(a, 'session_token_auth', None) is not None:
-        c['session_token_auth'] = a.session_token_auth
-    token_review = c.get('session_token_auth') or (old and old.get('session_token_auth'))
-    next_step = 'Use maintenance.sh plan and maintenance.sh upgrade.' if token_review else 'Run install.sh separately.'
-    if token_review:
-        print(TOKEN_WARNING)
-        print('Desired session token access:', 'enabled' if c.get('session_token_auth') else 'disabled')
     # Never inspect arbitrary environment values, and never apply ENV in install/doctor.
     for key, name in CONFIG_ENV.items():
         value = os.environ.get(name, "")
@@ -250,7 +243,7 @@ def configure(a):
                     "Invalid configuration ENV value; use nonblank printable text.")
             if key in ('ansible_bootstrap', 'ssh_keygen'):
                 explicit_tools.add(key)
-            if key == 'skills_write_approval':
+            if key in BOOLEAN_FIELDS:
                 require(value in ('true', 'false'), name + ' must be exactly true or false.')
                 c[key] = value == 'true'
             else:
@@ -287,12 +280,18 @@ def configure(a):
             preflight(sys.modules[__name__], c)
         return c
 
+    def token_review(c):
+        return c.get('session_token_auth') or (old and old.get('session_token_auth'))
+
+    def next_step(c):
+        return 'Use maintenance.sh plan and maintenance.sh upgrade.' if token_review(c) else 'Run install.sh separately.'
+
     def summary(c, title):
         print('\n' + title + '\n' + '-' * len(title))
-        print('Desired configuration (non-secret operator fields):')
-        print(json.dumps({key: c[key] for key in (*OPERATOR_FIELDS, 'session_token_auth') if key in c}, indent=2))
-        if token_review:
+        if token_review(c):
             print(TOKEN_WARNING)
+        print('Desired configuration (non-secret operator fields):')
+        print(json.dumps({key: c[key] for key in OPERATOR_FIELDS if key in c}, indent=2))
 
     if not a.non_interactive:
         from choice_menu import choose
@@ -349,7 +348,7 @@ def configure(a):
             if hint:
                 print(hint)
             proposed = suggestion(c, key, legacy=bool(old))
-            default = c.get(key, proposed)
+            default = c.get(key, False if key == 'session_token_auth' else proposed)
             display = ('yes' if default else 'no') if isinstance(default, bool) else default
             if key in ("public_url", "issuer") and any(ch in default for ch in "@?#"):
                 display = "<invalid URL hidden; replace with a non-secret HTTPS URL>"
@@ -373,8 +372,8 @@ def configure(a):
             if answer and key in ('ansible_bootstrap', 'ssh_keygen'):
                 explicit_tools.add(key)
             if answer:
-                if key == 'skills_write_approval':
-                    require(answer in ('yes', 'no'), 'Skill write approval: answer yes or no.')
+                if key in BOOLEAN_FIELDS:
+                    require(answer in ('yes', 'no'), label.split(':', 1)[0] + ': answer yes or no.')
                     c[key] = answer == 'yes'
                 else:
                     c[key] = answer
@@ -451,6 +450,8 @@ def configure(a):
                         c["oidc_registration"] = registration
                 else:
                     print('Matching registration acknowledgment retained.')
+            if old or c.get('session_token_auth'):
+                auth_field('session_token_auth', 'Session token access: yes/no (default no)', TOKEN_WARNING)
 
         sections = ([] if old else ['Starter']) + ['Context', 'Kubernetes', 'Application', 'Options', 'Authentication / SSO']
         if menu:
@@ -511,7 +512,7 @@ def configure(a):
                 edit_section(title)
             c = prepare(c)
             summary(c, 'Summary')
-            print('Saving does not deploy.', next_step)
+            print('Saving does not deploy.', next_step(c))
             require(input('\nSave desired configuration? Type yes: ').strip() == 'yes',
                     'Save cancelled; configuration unchanged.')
     else:
@@ -544,7 +545,7 @@ def configure(a):
     saved = load(path)
     require(saved == c, 'Saved configuration readback mismatch.')
     summary(saved, 'Saved configuration')
-    print("Configuration saved. No cluster changes made.", next_step, flush=True)
+    print("Configuration saved. No cluster changes made.", next_step(saved), flush=True)
 
 
 def latest_stable_tag(tags):
@@ -1610,10 +1611,6 @@ def main():
         help="local non-secret installation configuration",
     )
     if action == "configure":
-        token = parser.add_mutually_exclusive_group()
-        token.add_argument('--session-token-auth', action='store_true', default=None, help=TOKEN_WARNING)
-        token.add_argument('--no-session-token-auth', dest='session_token_auth', action='store_false', default=None,
-                           help='Save the default off setting; apply the plan to revoke access.')
         parser.epilog = ("Interactive walkthrough: bounded read-only discovery through your chosen local/SSH transport. "
                          "Confirm context, class and unique Pod-CIDR suggestions; explicit ENV/file/saved values win. "
                          "Noninteractive configuration is offline and never guesses targets or proxy networks. "

@@ -21,11 +21,13 @@ leave it off. Neither the installer nor a VPN prevents logging. Restrict Secret,
    deployment session token. Use a private, unrecorded terminal and plan for a gateway restart.
 3. In the existing checkout run the commands below. Replace `v1.0.6` with the running version and `PLAN`
    with the protected plan path printed by `plan`. Check the image digest is unchanged and review every
-   other change before confirming. The configure flag sets `"session_token_auth": true` in the saved
-   settings; it does not change Kubernetes. Use the same `--config` path throughout if not using the default.
+   other change before confirming. In `./configure.sh`, choose **Authentication / SSO → Session token (LAN/VPN only)**
+   and answer `yes`. Alternatively seed `HERMES_SETUP_SESSION_TOKEN_AUTH=true ./configure.sh` or provide
+   `{"session_token_auth": true}` via `./configure.sh --from answers.json`. These are boolean settings,
+   not credentials. Use the same `--config` path throughout if not using the default.
 
 ```sh
-./configure.sh --session-token-auth
+./configure.sh
 ./maintenance.sh plan --version v1.0.6
 ./maintenance.sh upgrade PLAN
 ./doctor.sh
@@ -39,7 +41,7 @@ leave it off. Neither the installer nor a VPN prevents logging. Restrict Secret,
 
 `./maintenance.sh session-token rotate` issues a replacement. `./maintenance.sh session-token disable`
 revokes access and saves the off state. Both require confirmation and interrupt the gateway. Use them on a
-reconciled installation. If settings are pending, review and reconcile first. Saving `--no-session-token-auth`
+reconciled installation. If settings are pending, review and reconcile first. Saving `session_token_auth: false`
 alone **does not revoke** a live credential: apply the reviewed plan. Re-enabling creates a fresh token.
 
 The gateway mounts one immutable Secret read-only. `HERMES_DASHBOARD_SESSION_TOKEN` contains a `file:`
