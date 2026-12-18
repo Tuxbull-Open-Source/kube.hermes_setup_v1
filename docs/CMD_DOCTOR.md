@@ -48,6 +48,7 @@ Only normal `install.sh`, after separate review/approval, can apply supported ed
 | `ansible_bootstrap` | Enabled only: addon Python and all pinned distribution versions, uv version, bounded Ansible executable `--version` checks, wrapper access/Python separation, workspace/config and README/AGENTS.md/tbo-ansible file metadata. Disabled or absent means skip. |
 | `ssh_keygen` | Enabled only: canonical SSH directory, default pair metadata if present, agent-home link. Unknown/custom identities or SSH config are preserved with a warning instead of requiring a generated default pair. Disabled or absent never requires keys. |
 | `skills_write_approval` | Deployed managed boolean equals saved effective value (default true); explicit false is valid. A genuinely old policy lacking the key is incomplete, not evidence that the upstream effective value is true. No skill mutation is attempted. |
+| `session_token_auth` | Default off. When enabled, verify the managed Secret reference, ownership, immutability, backup exclusion and key presence without displaying the credential. |
 
 Deployment verification includes current observed generation, ready/updated/total
 replicas, projected managed fields, and source-matched immutable policy/addon
@@ -55,7 +56,10 @@ ConfigMaps. A missing, foreign, unready or mismatched workload blocks runtime ex
 probes. Public HTTPS diagnostics remain independent of API access.
 
 **HTTP 401 is success** for the anonymous `/api/auth/me` rejection check. Internal
-loopback status and public status must advertise only the selected login provider.
+loopback status and public status must advertise the selected login provider (`basic` or `self-hosted`)
+and, only when enabled, `session-token`. Missing, duplicate or unexpected providers fail verification.
+This checks provider registration, not a mobile login. To [retrieve an already active token](CMD_MAINTENANCE.md#display-the-existing-token),
+use `./maintenance.sh session-token show` privately. Never include the output in a diagnostic report.
 For OIDC, doctor checks the discovered authorization endpoint and returned client,
 exact callback, code flow, scopes, state presence and PKCE S256 structure. It never
 follows the authorization redirect or prints its state/challenge/cookies. Complete

@@ -49,6 +49,7 @@ class TokenConfigure(unittest.TestCase):
                 return picker(title, *args, **kwargs)
 
             with patch('setup_screen.session', return_value=nullcontext(screen)), \
+                    patch('configure_guidance.observe', return_value=('Namespace absent', None)), \
                     patch.object(screen, 'choose', side_effect=choose), \
                     patch.object(screen, 'input', side_effect=AssertionError('unexpected text prompt')), \
                     patch.object(screen, 'decision', return_value=True), \

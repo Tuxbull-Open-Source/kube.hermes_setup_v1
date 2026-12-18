@@ -201,6 +201,8 @@ TOKEN_WARNING = ('Session token: a single shared bearer string bypasses SSO/MFA.
 
 
 def configure(a):
+    import configure_guidance as guidance
+
     path = Path(a.config)
     require(not any(p.is_symlink() for p in (path, *path.parents)),
             "Refusing symlinked configuration path.")
@@ -283,8 +285,19 @@ def configure(a):
     def token_review(c):
         return c.get('session_token_auth') or (old and old.get('session_token_auth'))
 
+    observations = {}
+
+    def target_state(c):
+        if a.non_interactive:
+            return 'Offline', None
+        key = tuple(c.get(k) for k in guidance.TARGET)
+        if key not in observations:
+            observations[key] = guidance.observe(sys.modules[__name__], c, old)
+        return observations[key]
+
     def next_step(c):
-        return 'Use maintenance.sh plan and maintenance.sh upgrade.' if token_review(c) else 'Run install.sh separately.'
+        target = target_state(c)
+        return '\nNext steps (' + target[0] + '):\n' + guidance.advice(c, old, target, path)
 
     def summary(c, title):
         print('\n' + title + '\n' + '-' * len(title))
@@ -462,10 +475,13 @@ def configure(a):
             with session() as screen:
                 actions = sections + ['Review and save', 'Cancel']
                 current = actions[0]
+                context_reviewed = bool(old)
                 while True:
                     options = [(x, x.lower(), x) for x in actions]
                     if screen:
                         screen.clear_notes()
+                        screen.target_state = target_state(c)[0] if context_reviewed else 'Select target'
+                        screen.saved_identity = bool(old)
                         selected = screen.choose('Setup menu', options, current, overview(c, labels, FIELDS + EXTRA.get(c.get('mode'), [])))
                         screen.section = selected[0] if isinstance(selected, tuple) else selected
                     else:
@@ -492,6 +508,8 @@ def configure(a):
                             edit_section(*selected)
                         else:
                             edit_section(selected)
+                        if selected == 'Context' or selected == ('Context', 'context'):
+                            context_reviewed = True
                         # Field-level edits invalidate acknowledgment for the old registration.
                         if 'oidc_registration' in c and c['oidc_registration'] != (
                                 c.get('issuer', '')+'|'+c.get('client_id', '')+'|'+c.get('public_url', '')+'/auth/callback'):
@@ -512,7 +530,7 @@ def configure(a):
                 edit_section(title)
             c = prepare(c)
             summary(c, 'Summary')
-            print('Saving does not deploy.', next_step(c))
+            print('Saving does not deploy.')
             require(input('\nSave desired configuration? Type yes: ').strip() == 'yes',
                     'Save cancelled; configuration unchanged.')
     else:
@@ -521,7 +539,7 @@ def configure(a):
             "Configuration changed during review; rerun configure.sh.")
     if old == c:
         summary(c, 'Saved configuration')
-        print('Configuration unchanged. No cluster changes made.')
+        print('Configuration unchanged. No cluster changes made.', next_step(c))
         return
     if not path.parent.exists():
         path.parent.mkdir(mode=0o700, parents=True)

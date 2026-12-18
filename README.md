@@ -8,10 +8,15 @@ A lightweight Kubernetes installer for the official Hermes Agent 1.x image and i
 Anyone who has the single token string and can reach the Webapp can sign in without a password, SSO or MFA.
 Access is off by default. [Existing installations, prerequisites and recovery](docs/CMD_MAINTENANCE.md#private-session-tokens).
 
-**[v0.4.2 — Canonical Ansible role guidance](CHANGELOG.md#v042--canonical-ansible-role-guidance--2026-12-15)** corrects the role-development skill to use the external Tuxbull template instead of bundled example code. Develop and test roles in the Ansible workspace before transferring reviewed work to the final repository. Starter delivery remains first-install-only; existing agents are not reseeded. Runtime implementation and dependency pins are unchanged from v0.4.1. Start from the release checkout:
+**[v0.5.0 — Private session tokens and setup guidance](CHANGELOG.md#v050--private-session-tokens-and-setup-guidance)**
+adds optional token access alongside native login or OIDC, field colors and suggested next steps.
+Existing installations need no configuration change. **Before opting in, keep a verified token-off backup:**
+automated restore refuses backups captured with token access enabled.
+
+For a new installation, once the v0.5.0 tag is published:
 
 ```sh
-git clone --branch v0.4.2 --depth 1 https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1.git
+git clone --branch v0.5.0 --depth 1 https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1.git
 cd kube.hermes_setup_v1
 ./configure.sh
 ```
@@ -42,6 +47,8 @@ Saving configuration does not deploy. The [MS4 QA report](steering/MS4_QA.md) re
 | --- | --- |
 | **`doctor.sh`** | Configuration-aware health checks for deployment, storage, routing, authentication and optional tooling, with OK/WARN/FAIL/SKIP results. |
 | **`maintenance.sh status`** | Readiness, running image, home PVC and managed running-versus-saved settings. |
+| **`maintenance.sh session-token show`** | [Display the active credential](docs/CMD_MAINTENANCE.md#display-the-existing-token) in a private terminal after confirmation. No restart or rotation. |
+| **`maintenance.sh session-token rotate` / `disable`** | Replace or revoke the shared token. Both restart the gateway. Rotation does not print the replacement. |
 | **`maintenance.sh restart`** | A confirmed gateway restart without applying pending configuration or upgrading the application. |
 | **`maintenance.sh plan`** | Review an application upgrade against the installer-tested baseline, `--latest-stable`, or an explicit `--version`; save a protected plan. |
 | **`maintenance.sh upgrade PLAN`** | Apply the reviewed plan with stale-state guards, rollout verification and authentication checks. |
@@ -111,8 +118,9 @@ supported ENV over partial JSON over saved settings over safe defaults; missing
 required target/auth facts fail without saving. **Noninteractive configuration is offline.**
 In the Context section, choose where kubectl runs: local or a remote SSH target.
 Enter uses local execution unless an explicit remote target is already configured.
-It then offers bounded read-only context/class/Pod-CIDR discovery through that transport;
-cluster reads always use your confirmed context. Suggestions never deploy anything.
+It then offers bounded read-only context/class/Pod-CIDR discovery and checks the named namespace
+and, if owned, gateway Deployment. [Field colors and next steps](docs/CMD_CONFIGURE.md#colors-and-next-steps)
+distinguish a missing namespace from a running installation or an inconclusive lookup. Suggestions never deploy anything.
 See [input fields and precedence](docs/CMD_CONFIGURE.md#configure-inputs-and-desired-state).
 Saving edits does not deploy them. Normal install reviews supported auth, public-URL,
 proxy and optional-feature changes; unsupported/destructive drift still stops.
@@ -172,7 +180,13 @@ settings and read-only bounded probes, including optional tooling as runtime UID
 checks in your browser. Effective agent PATH/aliases are explicitly unverified
 without running user startup scripts. See [Doctor checks and limits](docs/CMD_DOCTOR.md).
 
-Repeat installation verifies existing owned resources without changing passwords, provider settings, user data or Pods. Foreign resources and drift are rejected; there is no automatic upgrade, reset or uninstall.
+With token access off, repeating an unchanged installation verifies owned resources without restarting the gateway.
+With token access on, use `./maintenance.sh status` and `./doctor.sh`, not `./install.sh`.
+Foreign resources and unexpected drift are rejected; there is no automatic upgrade, reset or uninstall.
+
+**Adding a mobile client?** After the primary login works, follow the [opt-in procedure](docs/CMD_MAINTENANCE.md#adding-the-setting-to-an-older-installation).
+If the token is already active, run `bash maintenance.sh session-token show` in a private, unrecorded terminal.
+Check the context, namespace and URL before typing `yes`. You do not need to rotate a working token to see it again.
 
 Optional [Ansible bootstrap](docs/MANUAL_ANSIBLE.md) is disabled by default. It uses a separate
 pinned addon environment on the home PVC, create-missing-only Ansible workspace

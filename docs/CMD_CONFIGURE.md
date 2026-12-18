@@ -25,28 +25,29 @@ qa_dir=$(mktemp -d)
 Illustrative existing OIDC installation, with example values. Fresh installations have a **Starter** section first; saved installations do not offer to reseed. On a short terminal the list scrolls.
 
 ```text
-Setup menu
-* required   <missing> = not set
+Existing gateway | Setup menu
+* required | ready: editable | review: check | locked: fixed | ?: unknown
 1. Context
-   Execution: local
-   *Context: default
+   [locked] Execution: local
+   [locked] *Context: default
 2. Kubernetes
-   *Namespace: example-lab
-   *Storage: local-path
-   *Ingress: traefik
+   [locked] *Namespace: example-lab
+   [locked] *Storage: local-path
+   [locked] *Ingress: traefik
 3. Application
-   *URL: https://agent.example.org
-   *Capacity: 10Gi
-   Trusted proxies: loopback only
+   [review] *URL: https://agent.example.org
+   [locked] *Capacity: 10Gi
+   [review] Trusted proxies: loopback only
 4. Options
-   Ansible: enabled
-   SSH keys: enabled
-   Skill approval: True
+   [review] Ansible: enabled
+   [review] SSH keys: enabled
+   [ready] Skill approval: True
 5. Authentication / SSO
-   *Mode: oidc
-   *Issuer: https://login.example.org
-   *Client: example-agent
-   Registration: acknowledged
+   [review] *Mode: oidc
+   [review] *Issuer: https://login.example.org
+   [review] *Client: example-agent
+   [review] Registration: acknowledged
+   [ready] Session token (LAN/VPN only): False
 6. Review and save
 7. Cancel
 
@@ -58,6 +59,31 @@ For example, press **5**, move down to **Client**, then press **Enter** to edit 
 On first setup, **Stock** adds no role files. **Architect** and **Administrator** suggest Ansible and SSH; either can be disabled. An explicit answer-file or environment setting takes precedence over that suggestion. See the [profile catalog](../examples/profiles/bootstrap-profiles.json) and [Ansible add-on](MANUAL_ANSIBLE.md).
 
 Choose **Review and save → Save configuration** to validate and write the file. The wizard prints the saved non-secret settings. Incomplete or inconsistent settings are not saved. Installation is a separate command.
+
+## Colors and next steps
+
+The full-screen menu describes **how to apply a setting**, not whether a value is secure or a change is approved.
+`NO_COLOR=1 ./configure.sh` keeps the labels without color. Plain line mode also prints next steps on exit.
+
+| Label | Meaning |
+|---|---|
+| Green `[ready]` | Available on a fresh install or through a supported update. A restart may still be necessary. |
+| Orange `[review]` (yellow on basic terminals) | Check prerequisites or one-way effects. Disabling bootstrap does not uninstall Ansible or revoke SSH keys. Check DNS, TLS and provider registration before login or route changes. |
+| Red `[locked]` | Not a normal in-place change. Use a separate configuration/target or a reviewed migration. This label is advisory; it does not change validation. |
+| `[?]` | Target not selected or state unverified. Do not infer a fresh install from an error. |
+
+After saving, even if the file did not change, follow **Next steps** for the selected target:
+
+- **Namespace absent:** New install settings are green. An existing file still binds its target and starter.
+  Deleting a namespace does not recover its data. Stop if you need a restore. Otherwise run `./install.sh`,
+  then `./doctor.sh`. If tokens were enabled, save **No** first, install the base, then follow
+  [private session tokens](CMD_MAINTENANCE.md#private-session-tokens). Do not plan against a missing gateway.
+- **Existing gateway:** Run `./maintenance.sh status`. If settings match, verify with `./doctor.sh` and stop.
+  For supported changes, use the displayed `plan --version` for the running image, not `--latest-stable`.
+  Verify backups, review the plan, then use `upgrade` with the printed plan path. Check `./doctor.sh` and login.
+  Storage/class edits and login-mode or username transitions are separate procedures, not routine upgrades.
+- **Unknown, foreign, terminating or incomplete:** Check the target and ownership before acting. Rerun configure
+  to refresh its per-target snapshot. **Offline** means no cluster check was attempted.
 
 ## Supply answers from a file
 
@@ -105,9 +131,11 @@ This transport is unrelated to Webapp login or generated outgoing agent keys.
 SSH uses batch mode and strict known-host checking; host-key enrollment and unlocking
 keys remain operator tasks. A failed connection does not relax these protections.
 
-Discovery is restricted to context names (`kubectl config get-contexts -o name`),
-StorageClass/IngressClass names and default annotations, and node Pod CIDRs. It does
-not fetch kubeconfig contents, Secrets, ConfigMaps, workloads or provider configuration.
+Discovery uses context names (`kubectl config get-contexts -o name`), StorageClass/IngressClass names and
+default annotations, and node Pod CIDRs. For guidance it checks the named namespace's name, ownership label
+and phase once per target per run. Only for a matching active namespace does it also check the named gateway
+Deployment's name, ownership label and requested image. This is not a readiness test. It does not display raw
+responses or request Secrets, ConfigMaps, kubeconfig contents or provider configuration.
 Context-name listing uses the chosen local/remote kubeconfig; cluster reads occur only
 after confirming a syntactically valid context and always pass `--context` explicitly.
 Each subprocess has an 8-second wall-clock and 64-KiB stdout limit, with a 5-second API

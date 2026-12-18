@@ -65,14 +65,8 @@ def discover(c, kind):
         else:
             resource, columns = projections[kind]
             command += [resource, '--no-headers', '-o', 'custom-columns=' + columns]
-    if c.get('ssh_target'):
-        if not re.fullmatch(SSH_TARGET, c['ssh_target']) or not usable_key(c.get('ssh_identity', '')):
-            return []
-        command = ['ssh', '-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=yes',
-                   '-o', 'ConnectTimeout=5', '-o', 'ConnectionAttempts=1',
-                   '-i', c['ssh_identity'], c['ssh_target'], shlex.join(command)]
     try:
-        text = bounded_read(command)
+        text = read_projection(c, command)
         # Do not echo raw tool output, stderr, malformed values or terminal controls.
         if any(not ch.isprintable() and ch not in '\n\t\r' for ch in text):
             raise ValueError('Invalid discovery output')
@@ -80,6 +74,17 @@ def discover(c, kind):
     except (OSError, ValueError, subprocess.SubprocessError):
         print('Discovery unavailable; enter a reviewed value manually (lookup hint below).')
         return []
+
+
+def read_projection(c, command):
+    """Use the walkthrough transport without turning a failed read into an empty result."""
+    if c.get('ssh_target'):
+        if not re.fullmatch(SSH_TARGET, c['ssh_target']) or not usable_key(c.get('ssh_identity', '')):
+            raise ValueError('SSH discovery unavailable')
+        command = ['ssh', '-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=yes',
+                   '-o', 'ConnectTimeout=5', '-o', 'ConnectionAttempts=1',
+                   '-i', c['ssh_identity'], c['ssh_target'], shlex.join(command)]
+    return bounded_read(command)
 
 
 def suggestion(c, key, legacy=False):

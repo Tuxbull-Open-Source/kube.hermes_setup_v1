@@ -6,6 +6,15 @@
 shared string. Anyone who can reach the Webapp and has that string can use the gateway without a password,
 SSO or MFA. Disabling an OIDC account does not revoke the token. This is not a per-device login.
 
+| Goal | Command | Gateway restart |
+|---|---|---|
+| Connect another client with the current token | `bash maintenance.sh session-token show` | No |
+| Replace a potentially exposed token | `bash maintenance.sh session-token rotate`, then `show` in a private terminal | Yes |
+| Revoke token access for all clients | `bash maintenance.sh session-token disable` | Yes |
+
+**Recovery prerequisite:** Keep a verified backup taken with token access off. Automated restore rejects
+token-enabled archives. See [rotation, revocation and recovery](#rotation-revocation-and-recovery).
+
 Before enabling, check from outside the LAN/VPN that **all** routes to the gateway are blocked. Use HTTPS.
 Require redaction of authorization headers and WebSocket URL query strings (including `?token=`) at the
 Ingress, proxies, access logs and telemetry. Test with a harmless marker, never the real token. If unsure,
@@ -34,7 +43,8 @@ leave it off. Neither the installer nor a VPN prevents logging. Restrict Secret,
 ```
 
 4. Use `./maintenance.sh session-token show` in a private terminal and save the token in a password manager.
-   On the private network, test your primary browser
+   For a token-capable client, use the same HTTPS Webapp URL and select token authentication. Enter the
+   token in the credential field, never in the server URL. On the private network, test your primary browser
    login and the client's HTTPS and WebSocket reconnect. Check anonymous access is refused and no credential
    is logged. After rotation or disablement confirm the previous credential fails on a fresh connection.
 
@@ -274,11 +284,13 @@ point until operator acceptance.
 
 ## Credentials
 
+The following password commands are separate from [session-token management](#private-session-tokens).
+
 `show-passwords` prints non-secret OIDC registration guidance. In native mode it
 requires private terminal confirmation and explains that stored passwords are hash-only
 and unrecoverable. It does not reveal signing keys, provider credentials or private keys.
 
-Rotation is restricted to the tested v1.0.2 image digest. Default `--prompt` uses hidden
+Native password rotation is restricted to the tested v1.0.2 image digest. Default `--prompt` uses hidden
 double entry; `--generate` reveals once after success; `--from-env` consumes
 `HERMES_SETUP_NEW_PASSWORD` without printing/inheriting it into cluster subprocesses.
 Modes are mutually exclusive. Immutable old revisions and signing material are retained;
