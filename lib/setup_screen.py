@@ -1,8 +1,27 @@
 """One terminal session for overview, edits and review; no configuration writes."""
 import io
+import os
 import textwrap
 import unicodedata
 from contextlib import contextmanager, redirect_stdout
+
+from configure_guidance import category
+
+
+def palette(curses):
+    if 'NO_COLOR' in os.environ or not getattr(curses, 'has_colors', lambda: False)():
+        return {}
+    try:
+        curses.start_color()
+        curses.use_default_colors()
+        orange = 208 if curses.COLORS >= 256 else curses.COLOR_YELLOW
+        colors = {'ready': curses.COLOR_GREEN, 'review': orange, 'locked': curses.COLOR_RED}
+        for index, (tag, color) in enumerate(colors.items(), 1):
+            curses.init_pair(index, color, -1)
+            colors[tag] = curses.color_pair(index)
+        return colors
+    except (AttributeError, curses.error, ValueError):
+        return {}
 
 
 def overview(c, labels, required):
@@ -46,6 +65,9 @@ class Screen:
         self.win, self.c = window, curses
         self.notes = io.StringIO()
         self.section = 'Setup'
+        self.colors = palette(curses)
+        self.target_state = 'Select target'
+        self.saved_identity = False
 
     def clear_notes(self):
         self.notes.seek(0)
@@ -80,12 +102,18 @@ class Screen:
                 if i == pos:
                     selected = len(blocks)
                 style = self.c.A_REVERSE if i == pos else self.c.A_BOLD if text.lstrip().startswith('*') else 0
+                if details and isinstance(key, tuple):
+                    tag = category(key[1], self.target_state, self.saved_identity)
+                    text = f'   [{tag}] {text.lstrip()}'
+                    style |= self.colors.get(tag, 0)
                 blocks.extend((line, style) for line in textwrap.wrap(text, w-2, subsequent_indent='     '))
             header = [(title, self.c.A_BOLD)]
+            if details:
+                header[0] = (self.target_state + ' | ' + title, self.c.A_BOLD)
             if hint:
                 header.extend((line, 0) for line in textwrap.wrap(hint, w-2))
             else:
-                header.append(('* required   <missing> = not set' if details else '', 0))
+                header.append(('* required | ready: editable | review: check | locked: fixed | ?: unknown' if details else '', 0))
             room = h - len(header) - 2
             if room < 2:
                 raise ValueError('Enlarge the terminal to see the warning and choices, or use TERM=dumb.')

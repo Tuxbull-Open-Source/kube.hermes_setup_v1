@@ -62,9 +62,11 @@ class Walkthrough(unittest.TestCase):
             self.assertIn(hint, p.stdout)
         self.assertNotIn('["', p.stdout)
         calls = [json.loads(line) for line in self.log.read_text().splitlines()]
-        self.assertEqual(len(calls), 4)
+        self.assertEqual(len(calls), 5)
         self.assertIn('get-contexts', calls[0])
-        for call in calls[1:]:
+        self.assertEqual(calls[-1][1:5], ['--context', 'lab', '--namespace', 'hermes-lab'])
+        self.assertIn('--ignore-not-found', calls[-1])
+        for call in calls[1:-1]:
             self.assertEqual(call[1:4], ['--context', 'lab', '--request-timeout=5s'])
             self.assertIn('get', call)
             self.assertFalse(any(arg in ('-o=json', '-o=yaml', 'secrets', 'configmaps') for arg in call))
@@ -128,7 +130,7 @@ class Walkthrough(unittest.TestCase):
         self.assertEqual(saved['storage_class'], 'fast')
         self.assertEqual(saved['ingress_class'], 'explicit')
         self.assertIn('two (cluster default)', p.stdout)
-        self.assertEqual(len(self.log.read_text().splitlines()), 3)  # explicit proxy: no nodes read
+        self.assertEqual(len(self.log.read_text().splitlines()), 4)  # namespace check, no nodes read
 
     def test_noninteractive_is_offline_even_with_tools_and_remote_inputs(self):
         from test_cli import BASE
@@ -152,7 +154,7 @@ class Walkthrough(unittest.TestCase):
         p = self.run_walk('\n' * 14 + 'yes\n')
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
         self.assertEqual(self.config.read_bytes(), before)
-        self.assertEqual(len(self.log.read_text().splitlines()), 3)
+        self.assertEqual(len(self.log.read_text().splitlines()), 4)
 
     def test_remote_key_selection_metadata_only_and_explicit_path_preferred(self):
         import contextlib

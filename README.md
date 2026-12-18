@@ -111,8 +111,9 @@ supported ENV over partial JSON over saved settings over safe defaults; missing
 required target/auth facts fail without saving. **Noninteractive configuration is offline.**
 In the Context section, choose where kubectl runs: local or a remote SSH target.
 Enter uses local execution unless an explicit remote target is already configured.
-It then offers bounded read-only context/class/Pod-CIDR discovery through that transport;
-cluster reads always use your confirmed context. Suggestions never deploy anything.
+It then offers bounded read-only context/class/Pod-CIDR discovery and checks the named namespace
+and, if owned, gateway Deployment. [Field colors and next steps](docs/CMD_CONFIGURE.md#colors-and-next-steps)
+distinguish a missing namespace from a running installation or an inconclusive lookup. Suggestions never deploy anything.
 See [input fields and precedence](docs/CMD_CONFIGURE.md#configure-inputs-and-desired-state).
 Saving edits does not deploy them. Normal install reviews supported auth, public-URL,
 proxy and optional-feature changes; unsupported/destructive drift still stops.

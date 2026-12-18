@@ -2,6 +2,8 @@
 
 ## v0.5.0 — Optional private Webapp session tokens (proposed)
 
+- Show field lifecycle labels and colors in the setup menu and suggest the next commands after saving.
+  Interactive checks distinguish absent, owned and uncertain targets. Noninteractive configuration stays offline.
 - Add opt-in session tokens alongside native or OIDC login for trusted LAN/VPN use only.
   Missing and false keep the original policy. See [older installations and recovery limits](docs/CMD_MAINTENANCE.md#private-session-tokens).
 
