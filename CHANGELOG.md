@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Add a screenshot of the color-coded `configure.sh` menu to the README quickstart.
+
 ## v0.5.0 — Private session tokens and setup guidance
 
 - Show field lifecycle labels and colors in the setup menu and suggest the next commands after saving.

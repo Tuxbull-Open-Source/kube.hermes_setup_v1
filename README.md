@@ -108,6 +108,10 @@ Run the scripts from the repository directory.
 ./configure.sh
 ```
 
+![The configure.sh setup menu with Review and save selected. Green marks editable settings, orange flags settings to review, and red marks locked fields.](docs/images/configure-sh.png)
+
+*Example: the namespace is absent, but the saved configuration still locks the context and namespace.*
+
 Every run opens the walkthrough; Enter keeps suggested values, then an explicit
 save confirmation is required. Choose `username-password` or `oidc` and bounded
 Ingress proxy IPs/CIDRs for Secure cookies. Settings are retained in
