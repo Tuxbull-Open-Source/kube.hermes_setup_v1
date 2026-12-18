@@ -1,11 +1,19 @@
 # Changelog
 
-## v0.5.0 — Optional private Webapp session tokens (proposed)
+## v0.5.0 — Private session tokens and setup guidance
 
 - Show field lifecycle labels and colors in the setup menu and suggest the next commands after saving.
   Interactive checks distinguish absent, owned and uncertain targets. Noninteractive configuration stays offline.
 - Add opt-in session tokens alongside native or OIDC login for trusted LAN/VPN use only.
   Missing and false keep the original policy. See [older installations and recovery limits](docs/CMD_MAINTENANCE.md#private-session-tokens).
+- Display the active credential only through `maintenance.sh session-token show` with private-terminal
+  confirmation. Enabling or rotating no longer prints the token automatically. `show` is read-only;
+  `rotate` and `disable` restart the gateway. The primary login remains configured.
+- Check the exact expected authentication providers in readiness and doctor. A mounted immutable Secret
+  supplies the credential; normal upgrades preserve the active reference.
+- **Before enabling:** install the base first and keep a verified token-off backup. Token Secrets are
+  excluded from installer backups, and automated restore rejects token-enabled archives. A deleted
+  namespace requires a fresh install or recovery, not an upgrade plan.
 
 ## v0.4.3 — Grouped installer release commands — 2026-12-16
 

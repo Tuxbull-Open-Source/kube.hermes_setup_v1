@@ -4,6 +4,12 @@ Run from the checkout as the installation operator, without sudo. Start with a v
 
 ## First install
 
+Leave `session_token_auth` off for the first install, including `--render`. If you deleted the namespace
+but kept an enabled configuration, first decide whether to **restore data** or **start with new storage**.
+For a fresh start only, run `HERMES_SETUP_SESSION_TOKEN_AUTH=false ./configure.sh`, review the target and
+save **No**. Keep the original installation identity. A maintenance plan needs an existing gateway.
+After the base is healthy, [enable private access separately](CMD_MAINTENANCE.md#adding-the-setting-to-an-older-installation).
+
 ```sh
 ./install.sh --render   # Offline preview; no cluster reads or writes
 ./install.sh            # Inspect the target, review the plan, then confirm
@@ -13,6 +19,10 @@ Run from the checkout as the installation operator, without sudo. Start with a v
 If you configured a nondefault file, supply the same `--config PATH` to all three commands. Check the context and namespace before confirming. For native login, enter the new password at the hidden prompt or supply it through a private pipe with `--password-stdin`, never in an argument. For OIDC, register the client with the provider first. `--confirm CONTEXT/NAMESPACE` can replace interactive target confirmation; it does not skip validation.
 
 ## Subsequent runs
+
+The instructions below apply with session tokens **off**. With tokens enabled, use `./maintenance.sh status`
+and `./doctor.sh` for inspection, and the [maintenance workflow](CMD_MAINTENANCE.md#private-session-tokens)
+for reviewed changes. `install.sh` refuses an enabled token setting; this is not evidence that a Secret is missing.
 
 Rerun `./install.sh` against the same saved configuration. An unchanged, healthy installation needs no writes or restart. For supported changes, review the displayed plan before applying it. Keep authentication/exposure edits separate from optional-feature changes. An interrupted fresh install can resume missing owned resources; missing credentials or storage for an existing deployment require recovery, not deletion and recreation. To change the running image, use the [maintenance plan and upgrade workflow](CMD_MAINTENANCE.md), not a fresh install.
 
@@ -99,13 +109,13 @@ an independent acceptance check.
 The exact image independently registers auth plugins: `oauth.provider` alone does
 **not** disable a stale native login in home config or `.env`. Revision policy
 therefore owns the effective `plugins.disabled` list for bundled dashboard auth,
-disables inactive login/session-token/drain/Nous providers (the provider key is
-`nous`), and overlays only selected auth environment names through the managed
+disables inactive login providers, drain and Nous (`nous`), and permits `session_token`
+only after explicit opt-in. It overlays only selected auth environment names through the managed
 `.env`. This leaves user files untouched, including model-provider configuration.
 **Limitation:** upstream merges `plugins.disabled` as a replacement list, not a
 union. Existing custom plugin-disable preferences are not merged by this installer;
 review that policy ownership before confirming a transition. Custom auth plugins
-are not supported; readiness requires exactly the selected provider. The native
+are not supported; readiness requires exactly the primary provider plus `session-token` only when enabled. The native
 hash/signing aliases use upstream-blocklisted numbered credential names; neither
 secrets nor password hashes are embedded in ConfigMaps.
 
