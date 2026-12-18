@@ -1,4 +1,5 @@
 """Private-network Desktop credential lifecycle; never persist or log token values."""
+import base64
 import json
 import re
 import secrets
@@ -39,26 +40,43 @@ def provision(app, c, name):
                              'Raw details suppressed.') from None
 
 
-def _private_terminal(app):
+def require_terminal(app):
     app.require(sys.stdin.isatty() and sys.stdout.isatty() and sys.stderr.isatty(),
                 'Use a private terminal; session-token redirection is refused.')
 
 
-def confirm_private(app, c):
-    _private_terminal(app)
+def confirm_private(app, c, *, show=False):
+    require_terminal(app)
     print('Target:', c.get('ssh_target') or 'local', '/', c['context'], '/', c['namespace'], '/', c['public_url'])
     print('Trusted LAN/VPN only; never expose this gateway to the Internet. This single string bypasses SSO/MFA '
           'and grants full access until rotated or disabled. Terminal recording can capture it.')
     try:
-        confirmed = input('Type yes to confirm private access and proceed: ') == 'yes'
+        prompt = 'display the active token on this terminal' if show else 'confirm private access and proceed'
+        confirmed = input('Type yes to ' + prompt + ': ') == 'yes'
     except (KeyboardInterrupt, EOFError):
         confirmed = False
-    app.require(confirmed, 'Session-token change cancelled.')
+    app.require(confirmed, 'Session-token operation cancelled.')
+
+
+def read_active(app, c, name, stamp):
+    """Explicit show only. Bind the projected key to the verified immutable revision."""
+    _validate_name(app, name)
+    require_terminal(app)
+    try:
+        projection = 'jsonpath={.metadata.uid}|{.metadata.resourceVersion}|{.data.SESSION_TOKEN}'
+        uid, revision, encoded = app.kube(c, 'get', 'secret', name, '-o', projection).split('|')
+        if [uid, revision] == stamp:
+            value = base64.b64decode(encoded, validate=True).decode('ascii')
+            if re.fullmatch('[0-9a-f]{64}', value):
+                return value
+    except Exception:
+        pass  # Never include kubectl, base64 or decoding errors in diagnostics.
+    raise app.InputError('Active credential unavailable, invalid or changed; token withheld.')
 
 
 def disclose(app, token):
-    _private_terminal(app)
-    print('Session token (shown once): ' + token, flush=True)
+    require_terminal(app)
+    print('Active session token: ' + token, flush=True)
 
 
 _GATEWAY = ('exec', '-i', 'deployment/gateway', '-c', 'gateway', '--', '/opt/hermes/.venv/bin/python', '-I', '-B')

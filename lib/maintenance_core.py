@@ -2,6 +2,7 @@
 import hashlib
 import json
 import os
+import shlex
 import sys
 import time
 import uuid
@@ -353,16 +354,39 @@ def apply_revision(app, c, args, *, payload=None, token_action=None):
                 now=reconcile.stamp(app,c,*key.split('/',1))
                 app.require(now==before if key.startswith('secret/') else now[0]==before[0], 'Protected resource changed during upgrade.')
         app.save_image_selection(args.config,c,desired)
-        if issue:
-            session_token.disclose(app, token)
     except BaseException:
         print('Upgrade incomplete. Changed/requested resources: '+(', '.join(changed) or 'none recorded')+'. Saved settings not advanced unless final persistence completed. Inspect gateway, retained policies and doctor.sh; no automatic image rollback or data restore.',flush=True)
         raise
     print('Planned upgrade verified; saved settings updated. Complete browser login; full restore remains a separate destructive operation.')
+    if desired.get('session_token_auth'):
+        command = './maintenance.sh'
+        if config_path != Path(__file__).resolve().parents[1] / '.state/instance.json':
+            command += ' --config ' + shlex.quote(str(config_path))
+        print('Primary login:', desired['mode'], '| Session token:', 'verified' if issue else 'enabled (retained)')
+        print('Display privately:', command, 'session-token show')
+        print('Replace (restart):', command, 'session-token rotate')
+        print('Revoke (restart):', command, 'session-token disable')
     return 0
 
 
 def run(app,c,args):
+    if args.command == 'session-token' and args.token_action == 'show':
+        session_token.confirm_private(app, c, show=True)
+        observed = snapshot(app, c)
+        active = observed['config']
+        app.require(active.get('session_token_auth'), 'No session token enabled on the deployed gateway.')
+        app.require(active['public_url'] == c['public_url'], 'Deployed URL differs from confirmed target; token withheld.')
+        name = app.token_reference(observed['objects'])
+        app.require(name and 'secret/' + name in observed['stamps'], 'Active session-token reference not verified.')
+        fields = ['metadata.generation', 'status.observedGeneration', 'spec.replicas', 'status.replicas',
+                  'status.readyReplicas', 'status.updatedReplicas']
+        state = app.lookup(c, 'deployment', 'gateway', fields).split('|')
+        app.require(len(state) == 6 and state[0].isdigit() and state[0] == state[1] and state[2:] == ['1'] * 4,
+                    'Gateway rollout not settled; token withheld.')
+        token = session_token.read_active(app, active, name, observed['stamps']['secret/' + name])
+        guard_revision(app, c, observed['stamps'])
+        session_token.disclose(app, token)
+        return 0
     if args.command=='session-token': return apply_revision(app, c, args, token_action=args.token_action)
     if args.command=='status': return status(app,c)
     if args.command=='restart': return restart(app,c)
