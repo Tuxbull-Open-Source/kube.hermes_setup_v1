@@ -77,6 +77,8 @@ def parser():
             q.add_argument('--output', help='new protected plan path (default: alongside saved configuration)')
         if name == 'upgrade':
             q.add_argument('plan', metavar='PLAN', help='execute this saved upgrade plan after validation and confirmation')
+    token = sub.add_parser('session-token', help='Rotate or disable private LAN/VPN access (never public Internet).')
+    token.add_argument('token_action', choices=('rotate', 'disable'), help='Interrupts the gateway; primary login is unchanged.')
     extensions = {}
     for name in ('maintenance_backup', 'maintenance_credentials'):
         if importlib.util.find_spec(name) is not None:
@@ -132,7 +134,7 @@ def main(argv=None):
                     and path.stat().st_mode & 0o7777 == 0o600
                     and app.validate(app.load(path)) == c,
                     'Saved configuration changed while acquiring the operation lock; rerun.')
-        if args.command in ('restart', 'upgrade', 'rotate-passwords'):
+        if args.command in ('restart', 'upgrade', 'rotate-passwords', 'session-token'):
             from maintenance_backup import require_no_restore_lock
             require_no_restore_lock(app, c)
         if args.command in extensions:

@@ -1,5 +1,11 @@
 # configure.sh — choose and save installation settings
 
+**Never enable session tokens on an Internet-facing Webapp. Use a trusted LAN or require a VPN.**
+A single bearer string grants access without SSO or MFA, even if OIDC is your primary login.
+These flags do not install a firewall, check your VPN or redact proxy logs. Keep HTTPS enabled.
+Install the base first. For older setups no migration is required: missing means off.
+See [private session tokens](CMD_MAINTENANCE.md#private-session-tokens) before opting in.
+
 Run from the checkout as the installation operator. Configure writes local settings, not Kubernetes resources. Interactive discovery may read the selected cluster; unattended mode does not contact it.
 
 ```sh
@@ -164,6 +170,7 @@ This schema has no version field; unsupported inputs fail validation.
 | `skills_write_approval` | `HERMES_SETUP_SKILLS_WRITE_APPROVAL` | **true**, also for legacy absence; JSON boolean, interactive yes/no, ENV exactly true/false. See [runtime enforcement and limits](MANUAL_SKILLS.md). |
 | `trusted_proxies` | `HERMES_SETUP_TRUSTED_PROXIES` | Fresh interactive unique Pod-CIDR suggestion only (verify before accepting); absent in saved/unattended settings trusts only `127.0.0.1/32`. See [discovery and trust boundary](../README.md#trusted-proxy-network). |
 | `mode` | `HERMES_SETUP_MODE` | Required `username-password` or `oidc` |
+| `session_token_auth` | `--session-token-auth` / `--no-session-token-auth` | Optional JSON boolean, default `false`. Never put the token itself in the answers. Saving a change does not activate or revoke access. |
 | `username` | `HERMES_SETUP_USERNAME` | Required for native form login |
 | `issuer` | `HERMES_SETUP_ISSUER` | Required for OIDC; HTTPS, port 443, optional path |
 | `client_id` | `HERMES_SETUP_CLIENT_ID` | Required for OIDC public client |

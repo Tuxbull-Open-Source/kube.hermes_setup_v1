@@ -8,6 +8,7 @@ import uuid
 from pathlib import Path
 
 import reconcile
+import session_token
 from maintenance_images import TESTED_IMAGE, resolve
 from maintenance_release import version
 
@@ -88,6 +89,8 @@ def snapshot(app,c):
     for item in pod['containers'][0]['env']:
         if 'valueFrom' in item:
             secrets.add(item['valueFrom']['secretKeyRef']['name'])
+    if old.get('session_token_auth'):
+        secrets.add(app.token_reference(objects))
     for name in secrets:
         app.require(app.lookup(c,'secret',name,['metadata.labels.'+app.OWNER,'immutable']) == c['installation_id']+'|true', 'Secret ownership/immutability mismatch; values not read.')
         stamps['secret/'+name] = reconcile.stamp(app,c,'secret',name)
@@ -99,6 +102,7 @@ def snapshot(app,c):
 def status(app,c):
     target(c)
     print('Saved selections: auth='+c['mode']+', Ansible='+c.get('ansible_bootstrap','disabled')+', SSH generation='+c.get('ssh_keygen','disabled')+', skill approval='+str(c.get('skills_write_approval',True)))
+    print('Saved private session-token access:', 'enabled' if c.get('session_token_auth') else 'disabled')
     ownership(app,c)
     fields = ['status.readyReplicas','status.updatedReplicas','spec.replicas','spec.template.spec.containers[0].image']
     values = app.lookup(c,'deployment','gateway',fields).split('|')
@@ -152,7 +156,11 @@ def candidate(app,c,observed,selected,selection='recorded-plan'):
     desired=app.validate(dict(c,**selected))
     old=observed['config']
     immutable=set(c)|set(old)
-    mutable=reconcile.FIELDS|{'starter_role','image','image_amd64_digest','image_arm64_digest','ansible_bootstrap','ssh_keygen'}
+    mutable=reconcile.FIELDS|{'starter_role','image','image_amd64_digest','image_arm64_digest','ansible_bootstrap','ssh_keygen','session_token_auth'}
+    app.require(set(selected) <= {'image','image_amd64_digest','image_arm64_digest'}, 'Unexpected image selection fields.')
+    if desired.get('session_token_auth') and not old.get('session_token_auth'):
+        app.require(selected['image'] == old.get('image', app.IMAGE),
+                    'Enable tokens separately with --version matching the running image. Upgrade the image first if needed.')
     app.require(all(c.get(k)==old.get(k) for k in immutable-mutable),'Unsupported target/storage/class change; no upgrade plan created.')
     app.require(c['mode']==old['mode'] and c.get('username')==old.get('username'), 'Apply login-mode/username transitions with install.sh before planning an image upgrade; credentials are never included in plans.')
     running=old.get('image',app.IMAGE)
@@ -170,11 +178,23 @@ def describe(payload):
     print('Running: '+payload['running_image'])
     print('Selected ('+payload['selection']+'): '+payload['selected']['image'])
     print('Affected: gateway Deployment, immutable managed policies and namespace fingerprint; Ingress only if planned settings differ.')
-    print('One gateway interruption; home PVC, credentials and unrelated configuration preserved.')
+    print('One gateway interruption; home PVC and primary credentials preserved.')
+    if 'session_token_auth' in payload['changes']:
+        print('Session token: ' + ('create once; trusted LAN/VPN only, never public Internet; bypasses SSO/MFA'
+                                   if payload['desired'].get('session_token_auth') else 'disable and revoke access'))
     print('Prerequisites: verified complete backup of the home PVC and owned resources; review upstream migration compatibility. Image rollback cannot reverse data migrations.')
     if payload['selected']['image'] != TESTED_IMAGE:
         print('Compatibility: selected stable 1.x is NOT this installer release\'s tested application baseline; runtime compatibility remains operator responsibility.')
     print('Planned managed fields: '+(', '.join(payload['changes']) or 'none'))
+
+
+def planned_objects(app, desired, observed):
+    # Bind the plan to the complete template, without minting a credential during planning.
+    name = None
+    if desired.get('session_token_auth'):
+        name = (app.token_reference(observed['objects']) if observed['config'].get('session_token_auth')
+                else 'gateway-session-token-' + '0' * 24)
+    return app.revision_objects(desired, observed['password'], session_token_secret=name)
 
 
 def plan(app,c,args):
@@ -191,7 +211,7 @@ def plan(app,c,args):
     # Reviewed predecessor bootstrap sources/launchers may differ even when
     # all saved selections match. Compare against today's source for the OLD
     # settings, so legacy auth-policy representation alone stays a no-op.
-    source = app.revision_objects(observed['config'], observed['password'])
+    source = planned_objects(app, observed['config'], observed)
     def bootstrap_state(objects):
         pod = next(o for o in objects if o['kind'] == 'Deployment')['spec']['template']['spec']
         policies = [o for o in objects if o['kind'] == 'ConfigMap'
@@ -204,7 +224,7 @@ def plan(app,c,args):
         return 0
     payload={'schema':1,'config':c,'selected':selected,'desired':desired,'stamps':observed['stamps'],
              'running_image':observed['config'].get('image',app.IMAGE),'baseline_hash':digest(observed['objects']),
-             'desired_objects_hash':digest(app.revision_objects(desired,observed['password'])),
+             'desired_objects_hash':digest(planned_objects(app,desired,observed)),
              'selection':selection,
              'changes':effective}
     describe(payload)
@@ -232,6 +252,10 @@ def upgrade(app,c,args):
     print(reconcile.ALIGNMENT_NOTICE)
     payload=read_plan(app,args.plan)
     app.require(payload.get('schema')==1 and payload.get('config')==c,'Plan configuration/installation identity is stale; recreate it.')
+    return apply_revision(app, c, args, payload=payload)
+
+
+def apply_revision(app, c, args, *, payload=None, token_action=None):
     config_path=Path(args.config)
     app.require(not any(p.is_symlink() for p in (config_path,*config_path.parents))
                 and config_path.is_file() and config_path.stat().st_mode & 0o7777 == 0o600
@@ -239,17 +263,35 @@ def upgrade(app,c,args):
                 and config_path.stat().st_uid == os.getuid()
                 and os.access(config_path.parent,os.W_OK), 'Upgrade requires an operator-owned mode-600 config in a writable mode-700 directory before any cluster changes.')
     observed=snapshot(app,c)
-    app.require(payload.get('stamps')==observed['stamps'] and payload.get('baseline_hash')==digest(observed['objects']), 'Plan deployment revision is stale; recreate it.')
-    desired=candidate(app,c,observed,payload['selected'],payload.get('selection','recorded-plan'))
-    app.require(desired==payload.get('desired'),'Plan desired configuration mismatch.')
-    objects=app.revision_objects(desired,observed['password'])
-    app.require(digest(objects)==payload.get('desired_objects_hash'),'Installer policy/renderer changed since planning; recreate the plan.')
-    describe(payload)
-    confirm(app,c,'Confirm planned upgrade only after verifying backup coverage and release compatibility.')
+    baseline = digest(observed['objects'])
+    if token_action:
+        app.require(token_action in ('rotate', 'disable') and observed['config'].get('session_token_auth'),
+                    'No active session token. Enable via configure.sh and a reviewed upgrade plan.')
+        app.require(digest(planned_objects(app, c, observed)) == baseline,
+                    'Pending settings or policy changes: reconcile before changing credentials.')
+        desired = dict(c)
+        if token_action == 'disable':
+            desired.pop('session_token_auth')
+        objects = planned_objects(app, desired, observed)
+        confirm(app, c, 'Session-token ' + token_action + ': gateway restart; existing token will stop working.')
+    elif payload is not None:
+        app.require(payload.get('stamps')==observed['stamps'] and payload.get('baseline_hash')==baseline, 'Plan deployment revision is stale; recreate it.')
+        desired=candidate(app,c,observed,payload['selected'],payload.get('selection','recorded-plan'))
+        app.require(desired==payload.get('desired'),'Plan desired configuration mismatch.')
+        objects=planned_objects(app,desired,observed)
+        app.require(digest(objects)==payload.get('desired_objects_hash'),'Installer policy/renderer changed since planning; recreate the plan.')
+        describe(payload)
+        confirm(app,c,'Confirm planned upgrade only after verifying backup coverage and release compatibility.')
+    else:
+        raise app.InputError('Missing upgrade plan or token action.')
+    issue = desired.get('session_token_auth') and (token_action == 'rotate' or not observed['config'].get('session_token_auth'))
+    if issue:
+        session_token.confirm_private(app, desired)
+        session_token.check_support(app, desired)
     # No resolver is called here: recorded immutable digest only.
-    app.require(app.load(args.config)==c,'Saved configuration changed during review.')
+    app.require(app.validate(app.load(args.config))==c,'Saved configuration changed during review.')
     current=snapshot(app,c)
-    app.require(current['stamps']==observed['stamps'] and digest(current['objects'])==payload['baseline_hash'], 'Resources changed during review; no changes made.')
+    app.require(current['stamps']==observed['stamps'] and digest(current['objects'])==baseline, 'Resources changed during review; no changes made.')
     app.feature_preflight(desired)
     if desired['mode']=='oidc':
         reconcile.discovery(app,desired)
@@ -258,6 +300,12 @@ def upgrade(app,c,args):
     changed=[]
     guard_revision(app,c,observed['stamps'])
     try:
+        if issue:
+            name = 'gateway-session-token-' + uuid.uuid4().hex[:24]
+            objects = app.revision_objects(desired, observed['password'], session_token_secret=name)
+            changed.append('Secret/' + name)
+            token = session_token.provision(app, desired, name)
+            final_stamps['secret/' + name] = session_token.verify(app, desired, name).split('|')
         for obj in objects:
             if obj['kind']!='ConfigMap':
                 continue
@@ -266,7 +314,7 @@ def upgrade(app,c,args):
                 app.kube(c,'create','-f','-','-o','name',data=json.dumps(obj))
             app.require(app.lookup(c,'configmap',obj['metadata']['name'],['metadata.labels.'+app.OWNER,'immutable']) == c['installation_id']+'|true' and json.loads(app.lookup(c,'configmap',obj['metadata']['name'],['data']))==obj['data'],'Planned policy verification failed.')
         # Immutable new policy creation is not authorization to overwrite a raced deployment.
-        for key,before in observed['stamps'].items():
+        for key,before in final_stamps.items():
             app.require(reconcile.stamp(app,c,*key.split('/',1))==before,'Resource changed before patch; inspect retained policies and recreate plan.')
         for kind,path in [('Deployment','/spec/template/spec'),('Ingress','/spec')]:
             old=next(o for o in previous if o['kind']==kind)
@@ -292,6 +340,8 @@ def upgrade(app,c,args):
         app.kube(c,'rollout','status','deployment/gateway','--timeout=300s')
         app.require(app.contains(app.deployment_spec(desired,objects),next(o for o in objects if o['kind']=='Deployment')['spec']['template']['spec']),'Post-upgrade template verification failed.')
         wait_https(app, desired)
+        if issue:
+            session_token.verify_access(app, desired, token)
         guard_revision(app,c,final_stamps,allow_rollout=True)
         ns=next(o for o in objects if o['kind']=='Namespace')
         changed.append('Namespace fingerprint')
@@ -303,6 +353,8 @@ def upgrade(app,c,args):
                 now=reconcile.stamp(app,c,*key.split('/',1))
                 app.require(now==before if key.startswith('secret/') else now[0]==before[0], 'Protected resource changed during upgrade.')
         app.save_image_selection(args.config,c,desired)
+        if issue:
+            session_token.disclose(app, token)
     except BaseException:
         print('Upgrade incomplete. Changed/requested resources: '+(', '.join(changed) or 'none recorded')+'. Saved settings not advanced unless final persistence completed. Inspect gateway, retained policies and doctor.sh; no automatic image rollback or data restore.',flush=True)
         raise
@@ -311,6 +363,7 @@ def upgrade(app,c,args):
 
 
 def run(app,c,args):
+    if args.command=='session-token': return apply_revision(app, c, args, token_action=args.token_action)
     if args.command=='status': return status(app,c)
     if args.command=='restart': return restart(app,c)
     if args.command=='plan': return plan(app,c,args)

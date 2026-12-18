@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.5.0 — Optional private Webapp session tokens (proposed)
+
+- Add opt-in session tokens alongside native or OIDC login for trusted LAN/VPN use only.
+  Missing and false keep the original policy. See [older installations and recovery limits](docs/CMD_MAINTENANCE.md#private-session-tokens).
+
 ## v0.4.3 — Grouped installer release commands — 2026-12-16
 
 - Group installer source commands under `maintenance.sh release`: use `release check`

@@ -485,6 +485,12 @@ def inventory(client, identity, *, online=False):
                 rows = selected
         for row in rows.splitlines():
             name, uid, excluded = row.split('\t')
+            # Retired credentials remain owned even after disabling token auth.
+            # Omitting them from our inventory alone would NOT exclude them from Velero.
+            if kind == 'secrets' and re.fullmatch(r'gateway-session-token-[a-f0-9]{24}', name):
+                if excluded != 'true':
+                    raise client.app.InputError('Session-token Secret requires velero.io/exclude-from-backup=true; refusing capture.')
+                continue
             if excluded == 'true':
                 raise client.app.InputError(kind+'/'+name+': excluded from backup; full capture impossible.')
             result.append({'resource': kind, 'name': name, 'uid': uid})
@@ -656,6 +662,9 @@ def create_backup(velero, c, storage, offline, *, confirm_namespace=None, ttl=DE
     print('  Application: '+('stopped during capture' if offline else 'stays running'), flush=True)
     print('  Staging: read-only source PVC; separate disk emptyDir ('+saved['storage_size']+')', flush=True)
     print('  Scope: includes tagged caches, credentials and SSH identities. Sparse files expand to logical bytes; capacity/read/storage failures remain errors. No global Velero policy is changed.', flush=True)
+    if saved.get('session_token_auth', False):
+        print('  WARNING: session-token Secrets are excluded. Automated restore of this backup is blocked. '
+              'For a restorable backup, disable session-token authentication, reconcile and back up again.', flush=True)
     if note is None and sys.stdin.isatty():
         while True:
             answer = input('Backup note (optional; Enter leaves it empty): ')
