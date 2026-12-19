@@ -63,6 +63,15 @@ Hermes version cannot provide them, it reports the limitation instead of
 assuming there is nothing to review. Neither reviewer approves changes for you.
 Stock Hermes and previously seeded installations receive no new files.
 
+## Git previews and shared checkouts
+
+Both specialist starters include `tbo-workspace-git`. Ask it to compare the
+commit in a preview with the current PR head. If they differ, the newer commit
+has not been verified by that test. Updating a shared branch is a separate
+operation: the [Git guide](../examples/skills/tbo-workspace-git/references/safe-previews.md)
+explains when to stop instead of overwriting local work. No checkout, fetch or
+test runs during skill installation. Existing installations are not reseeded.
+
 ## Linux operations (Systems Administrator only)
 
 For an unexplained outage, use `tbo-linux-triage` to reconstruct the
