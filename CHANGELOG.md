@@ -7,6 +7,10 @@
 - Add read-only memory review and improve review of duplicate rules and mixed
   skill proposals for fresh Systems Architect and Systems Administrator installs.
 
+- Verify managed ConfigMap contents and file projections during backup capture
+  and restore preflight. Nonstandard file selections or mounts require review
+  before a backup can be accepted for recovery.
+
 - Add a screenshot of the color-coded `configure.sh` menu to the README quickstart.
 
 ## v0.5.0 — Private session tokens and setup guidance

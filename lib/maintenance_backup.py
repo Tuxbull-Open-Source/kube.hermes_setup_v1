@@ -610,6 +610,37 @@ def recover_before_backup(velero, c, stopped, helper, replicas):
     cold_finish(velero, c, stopped, helper, replicas)
 
 
+def matches_managed_configuration(app, actual, expected):
+    """Allow Kubernetes defaults, but require the complete rendered ConfigMap files."""
+    if not app.contains(actual, expected):
+        return False
+    if expected['kind'] == 'ConfigMap':
+        return (actual.get('data') == expected.get('data') and
+                actual.get('binaryData', {}) == expected.get('binaryData', {}))
+    if expected['kind'] != 'Deployment':
+        return True
+
+    # contains() already checked volume order, names, mounts and required fields.
+    pod = actual['spec']['template']['spec']
+    desired = expected['spec']['template']['spec']
+    managed = set()
+    for wanted, volume in zip(desired.get('volumes', []), pod.get('volumes', [])):
+        if 'configMap' not in wanted:
+            continue
+        managed.add(wanted['name'])
+        source = volume['configMap']
+        if (set(volume) != set(wanted) or source.get('optional', False) is not False or
+                source.get('defaultMode', 0o644) != 0o644 or
+                set(source) - {'name', 'optional', 'defaultMode'}):
+            return False
+    for group in ('containers', 'initContainers'):
+        for container in pod.get(group, []):
+            for mount in container.get('volumeMounts', []):
+                if mount['name'] in managed and ('subPath' in mount or 'subPathExpr' in mount):
+                    return False
+    return True
+
+
 def capture_configuration(app, c):
     """Record verified deployed settings, not pending saved desired settings."""
     import copy
@@ -643,7 +674,7 @@ def capture_configuration(app, c):
                     for entry in container.get('env', []):
                         if 'value' not in entry and 'valueFrom' not in entry:
                             entry['value'] = ''
-        if not app.contains(actual, expected):
+        if not matches_managed_configuration(app, actual, expected):
             raise app.InputError('Deployed configuration drift; full recoverable capture cannot be established.')
     return old
 
