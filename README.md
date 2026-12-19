@@ -33,13 +33,46 @@ Saving configuration does not deploy. The [MS4 QA report](steering/MS4_QA.md) re
 | --- | --- |
 | **Interactive instance configuration** | Guided `configure.sh` setup with field editing, validation and review; JSON and environment inputs for unattended configuration. |
 | **Built-in starter profiles** | Stock Hermes, Systems Architect or Systems Administrator, selected for a fresh installation. |
-| **Built-in skill seeding** | Deliver selected starter skills once; preserve later operator edits, memory and intentionally deleted skills.<br>**Both specialist starters:**<br>↳ [`tbo-workspace-manager`](examples/skills/tbo-workspace-manager/SKILL.md) — Organize task files and cleanup.<br>↳ [`tbo-workspace-git`](examples/skills/tbo-workspace-git/SKILL.md) — Place repositories and preserve active work.<br>↳ [`tbo-ansible-role-template`](examples/skills/tbo-ansible-role-template/SKILL.md) — Develop and test roles from the canonical Tuxbull template.<br>↳ [`tbo-hetzner-ansible-lab`](examples/skills/tbo-hetzner-ansible-lab/SKILL.md) — Plan and verify disposable cloud labs.<br>↳ [`tbo-markdown-pdf`](examples/skills/tbo-markdown-pdf/SKILL.md) — Create text-first PDF reports.<br>↳ [`tbo-skill-reviewer`](examples/skills/tbo-skill-reviewer/SKILL.md) — Review proposed skill edits, spot duplicate rules and decide what to keep.<br>↳ [`tbo-memory-reviewer`](examples/skills/tbo-memory-reviewer/SKILL.md) — See what proposed memory changes would add, overwrite or remove before you decide.<br>↳ [`tbo-linux-package-verification`](examples/skills/tbo-linux-package-verification/SKILL.md) — Verify package availability and provenance.<br>↳ [`tbo-security-standards-verification`](examples/skills/tbo-security-standards-verification/SKILL.md) — Check security requirements against evidence.<br>**Architect only:**<br>↳ [`tbo-architecture-decision`](examples/skills/tbo-architecture-decision/SKILL.md) — Compare designs and record decisions.<br>↳ [`tbo-cross-component-configuration`](examples/skills/tbo-cross-component-configuration/SKILL.md) — Align settings across services.<br>**Administrator only:**<br>↳ [`tbo-linux-triage`](examples/skills/tbo-linux-triage/SKILL.md) — Investigate Linux outages and distinguish confirmed restart causes from hypotheses.<br>↳ [`tbo-linux-change-safety`](examples/skills/tbo-linux-change-safety/SKILL.md) — Check recovery options before a change and verify afterwards that users can still access the service.<br>↳ [`tbo-backup-recovery-verification`](examples/skills/tbo-... [truncated]
+| **[Built-in skill seeding](#starter-skills)** | Deliver selected starter skills once; preserve later operator edits, memory and intentionally deleted skills. |
 | **Optional Ansible development environment** | A dedicated pinned Python/Ansible environment, prepared workspace, templates and `tbo-ansible` guidance for agents; separate from Hermes' own Python environment. |
 | **[Local Chromium](https://github.com/NousResearch/hermes-agent/blob/v1.0.3/Dockerfile)** | The official Hermes runtime image supplies local Chromium for browser automation; no separate browser container is required. Browser availability is an upstream image capability, not starter seeding. |
 | **Native login or OIDC SSO** | Native username/password authentication or integration with an existing identity provider; TLS and provider configuration remain operator-owned. |
 | **Persistent agent data and workspace** | One home PVC contains configuration, skills, agent data and the ordinary workspace directory. |
 | **Optional outgoing SSH identity** | Create-only persistent SSH keys; existing identities are preserved. |
 | **Local or SSH-based management** | Run kubectl locally or on a selected SSH administration host, without installer-side sudo. |
+
+### Starter skills
+
+Stock Hermes has no specialist skills. The Ansible option is independent of the starter profile.
+
+#### Both specialist starters
+
+- [`tbo-workspace-manager`](examples/skills/tbo-workspace-manager/SKILL.md) — Organize task files and cleanup.
+- [`tbo-workspace-git`](examples/skills/tbo-workspace-git/SKILL.md) — Place repositories and preserve active work.
+- [`tbo-ansible-role-template`](examples/skills/tbo-ansible-role-template/SKILL.md) — Develop and test roles from the canonical Tuxbull template.
+- [`tbo-hetzner-ansible-lab`](examples/skills/tbo-hetzner-ansible-lab/SKILL.md) — Plan temporary Hetzner labs, verify which role was tested and check for billable resources after cleanup.
+- [`tbo-markdown-pdf`](examples/skills/tbo-markdown-pdf/SKILL.md) — Create text-first PDF reports.
+- [`tbo-skill-reviewer`](examples/skills/tbo-skill-reviewer/SKILL.md) — Review proposed skill edits, spot duplicate rules and decide what to keep.
+- [`tbo-memory-reviewer`](examples/skills/tbo-memory-reviewer/SKILL.md) — See what proposed memory changes would add, overwrite or remove before you decide.
+- [`tbo-linux-package-verification`](examples/skills/tbo-linux-package-verification/SKILL.md) — Verify package availability and provenance.
+- [`tbo-security-standards-verification`](examples/skills/tbo-security-standards-verification/SKILL.md) — Check security requirements against evidence.
+
+#### Architect only
+
+- [`tbo-architecture-decision`](examples/skills/tbo-architecture-decision/SKILL.md) — Compare designs and record decisions.
+- [`tbo-cross-component-configuration`](examples/skills/tbo-cross-component-configuration/SKILL.md) — Align settings across services.
+
+#### Administrator only
+
+- [`tbo-linux-triage`](examples/skills/tbo-linux-triage/SKILL.md) — Investigate Linux outages and distinguish confirmed restart causes from hypotheses.
+- [`tbo-linux-change-safety`](examples/skills/tbo-linux-change-safety/SKILL.md) — Check recovery options before a change and verify afterwards that users can still access the service.
+- [`tbo-backup-recovery-verification`](examples/skills/tbo-backup-recovery-verification/SKILL.md) — Assess backups and test recoverability.
+
+#### Ansible option
+
+- [`tbo-ansible`](examples/skills/tbo-ansible/SKILL.md) — Verify inventory targets, plan reversible playbook changes and check results across hosts.
+
+See the [skills manual](docs/MANUAL_SKILLS.md) for examples and installation behavior.
 
 ### Health checks, maintenance and recovery
 

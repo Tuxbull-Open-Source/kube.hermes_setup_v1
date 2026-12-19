@@ -1309,8 +1309,11 @@ def verify_release(c, objects):
 def reviewed_feature_baseline(c, previous, actual, *, read_policy=None):
     """Only exact reviewed predecessor policies/launcher, followed by full release verification."""
     digests = {
-        # v0.3.6: only the option-owned Ansible skill text changed in MS4.
-        'ansible-bootstrap': ('912e96263d2f76b874315f9a89ec7cfa79bec0ca880d68e2d311cfbd4ae82703',),
+        # v0.3.6 and MS4: only the option-owned Ansible skill text differs.
+        'ansible-bootstrap': (
+            '912e96263d2f76b874315f9a89ec7cfa79bec0ca880d68e2d311cfbd4ae82703',
+            '3da59bcd471c9fcdcd3994d9f60ef14b627e478e7e8c9a78a5e815504d13d39c',
+        ),
         'ssh-bootstrap': (
             'a59c2d0b33dbf9f30b909c08adf7fe9339b393db8d689ff82243e84acbaff8f9',
             '6e46f3bdf5e83b93843f234a1bb093fe70da055f0d84b530e954dbea67f9a71c',
@@ -1319,7 +1322,7 @@ def reviewed_feature_baseline(c, previous, actual, *, read_policy=None):
     pod = next(o for o in previous if o['kind'] == 'Deployment')['spec']['template']['spec']
     for feature, reviewed in digests.items():
         if read_policy is not None and feature != 'ansible-bootstrap':
-            continue  # Archive compatibility extends only to the MS4 Ansible text revision.
+            continue  # Archive compatibility covers only reviewed Ansible revisions.
         prefix = 'gateway-' + feature.split('-')[0] + '-'
         mounted = [v['configMap']['name'] for v in actual['volumes']
                    if v['name'] == feature and 'configMap' in v]
