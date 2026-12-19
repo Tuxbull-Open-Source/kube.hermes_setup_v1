@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Add read-only memory review and improve review of duplicate rules and mixed
+  skill proposals for fresh Systems Architect and Systems Administrator installs.
+
 - Add a screenshot of the color-coded `configure.sh` menu to the README quickstart.
 
 ## v0.5.0 — Private session tokens and setup guidance

@@ -42,6 +42,27 @@ Existing installations are not reseeded by an installer update. Adding the skill
 to an existing agent requires a separately requested profile-local installation;
 do not reset the starter receipt or overwrite customized skills to obtain it.
 
+## Reviewing skills and memory (Unreleased)
+
+On fresh Systems Architect and Systems Administrator installations, use
+`/tbo-skill-reviewer` to check whether a proposed rule would have changed the
+original decision. It flags duplicate guidance and accounts for unrelated edits
+before recommending that a mixed batch be discarded.
+
+To review proposed changes to persistent facts or preferences, invoke
+[`tbo-memory-reviewer`](../examples/skills/tbo-memory-reviewer/SKILL.md):
+
+```text
+/tbo-memory-reviewer
+```
+
+The memory reviewer summarizes what would be added, overwritten or lost.
+It does not write memory or enable memory approvals. It needs read-only access
+to the active profile's pending proposals and current entries. If the installed
+Hermes version cannot provide them, it reports the limitation instead of
+assuming there is nothing to review. Neither reviewer approves changes for you.
+Stock Hermes and previously seeded installations receive no new files.
+
 ## Package verification skill (v0.4.1)
 
 Both specialist starters also select
