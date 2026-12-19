@@ -14,6 +14,7 @@ ARCH = 'universal-system-architect'
 ADMIN = 'universal-system-administrator'
 COMMON = {'tbo-workspace-manager', 'tbo-workspace-git', 'tbo-ansible-role-template',
           'tbo-hetzner-ansible-lab', 'tbo-markdown-pdf', 'tbo-skill-reviewer',
+          'tbo-memory-reviewer',
           'tbo-linux-package-verification', 'tbo-security-standards-verification'}
 
 
@@ -40,7 +41,11 @@ class Selection(unittest.TestCase):
         self.assert_skill_delivery('tbo-ansible-role-template')
 
     def test_reviewer_delivery_preserves_operator_edits_and_deletion(self):
-        self.assert_skill_delivery('tbo-skill-reviewer')
+        readme = (ROOT / 'README.md').read_text()
+        for name in ('tbo-skill-reviewer', 'tbo-memory-reviewer'):
+            with self.subTest(skill=name):
+                self.assert_skill_delivery(name)
+                self.assertIn(f'[`{name}`](examples/skills/{name}/SKILL.md)', readme)
 
     def test_package_verification_delivery_preserves_operator_edits_and_deletion(self):
         self.assert_skill_delivery('tbo-linux-package-verification')
