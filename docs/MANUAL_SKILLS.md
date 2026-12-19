@@ -166,6 +166,21 @@ and runs no backups or restores. Architect and Stock are unchanged. Delivery is
 first-install-only, preserves operator edits/deletions and does not update existing
 deployments. This addition is not part of the published v0.4.0 tag.
 
+## Ansible and temporary labs
+
+The [Ansible skill](../examples/skills/tbo-ansible/SKILL.md) belongs to the
+optional Ansible bootstrap, not the specialist profiles. Use the supplied
+localhost example only after reviewing its inputs. For a customized inventory,
+verify the actual host set and delegated tasks before a rollout. Disabling a
+managed policy is not permission to delete previously provisioned assets.
+
+Both specialist profiles include the
+[Hetzner lab guide](../examples/skills/tbo-hetzner-ansible-lab/SKILL.md).
+Start offline. A successful role test and a completed teardown are separate
+results: an allocated primary IP may still incur charges after server deletion.
+Neither skill grants remote access or permission to create or delete resources.
+Existing customized skills are not overwritten by these template changes.
+
 ## Canonical Ansible role development (v0.4.2)
 
 Both specialist starters retain `tbo-ansible-role-template`, now a guidance-only

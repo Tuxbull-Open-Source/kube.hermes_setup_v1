@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Clarify Ansible inventory and rollout checks, Hetzner lab verification and
+  cleanup. Restore the README skill links and group them by profile and option.
+  Keep the previous Ansible bootstrap compatible with configuration verification
+  and restore using its exact content digest.
+
 - Add outage, reboot, sign-in, log delivery and desktop session checks to the Systems Administrator starter.
 
 - Add read-only memory review and improve review of duplicate rules and mixed

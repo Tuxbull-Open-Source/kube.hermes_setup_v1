@@ -32,6 +32,31 @@ class Selection(unittest.TestCase):
             self.assertTrue(all(isinstance(value, str) for value in plan.values()))
         self.assertNotEqual(starter.resolve(ROOT, ARCH)['SOUL.md'], starter.resolve(ROOT, ADMIN)['SOUL.md'])
 
+    def test_readme_skill_groups_match_delivery(self):
+        import starter
+        readme = (ROOT / 'README.md').read_text()
+        groups = {}
+        current = None
+        for line in readme.splitlines():
+            if line.startswith('#'):
+                current = line if line.startswith('#### ') else None
+            elif current and line.startswith('- [`tbo-'):
+                name = line.split('`')[1]
+                self.assertTrue(line.startswith(f'- [`{name}`](examples/skills/{name}/SKILL.md) — '))
+                self.assertTrue((ROOT / 'examples' / 'skills' / name / 'SKILL.md').is_file())
+                groups.setdefault(current, []).append(name)
+
+        def selected(role):
+            return {key.split('/')[1] for key in starter.resolve(ROOT, role)
+                    if key.startswith('skills/') and key.endswith('/SKILL.md')}
+
+        arch, admin = selected(ARCH), selected(ADMIN)
+        for heading, expected in [('Both specialist starters', arch & admin),
+                                  ('Architect only', arch - admin),
+                                  ('Administrator only', admin - arch),
+                                  ('Ansible option', {'tbo-ansible'})]:
+            self.assertCountEqual(groups.get('#### ' + heading, []), expected, heading)
+
     def test_role_template_seeds_only_guidance_and_preserves_operator_changes(self):
         import starter
         prefix = 'skills/tbo-ansible-role-template/'

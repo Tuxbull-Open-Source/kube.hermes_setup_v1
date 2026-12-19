@@ -183,28 +183,92 @@ class StarterLifecycle(unittest.TestCase):
             self.assertEqual((h/'SOUL.md').read_text(),'kept')
             self.assertFalse((h/'workspace/AGENTS.md').exists())
 
-    def test_pre_ms4_ansible_archive_remains_restorable(self):
-        import hashlib
+    def test_reviewed_ansible_archives_remain_restorable(self):
         import re
 
+        # Freeze the previous public skill instead of deriving it from today's seed.
+        skill = (Path(__file__).parent / 'fixtures' / 'ansible-skill-ms4.txt').read_text()
+        earlier = re.sub(r'## Placement and closeout\n.*?(?=## Missing modules)', '', skill, flags=re.DOTALL)
+        for content, suffix in [(earlier, '912e96263d2f76b8'), (skill, '3da59bcd471c9fcd')]:
+            with self.subTest(revision=suffix):
+                self.assert_reviewed_archive(content, suffix)
+
+    def previous_ansible_objects(self, objects, content, suffix):
+        import hashlib
+        addon = next(o for o in objects if o['kind'] == 'ConfigMap' and 'templates.json' in o['data'])
+        templates = json.loads(addon['data']['templates.json'])
+        key = 'skills/tbo-ansible/SKILL.md'
+        templates[key] = content
+        addon['data']['templates.json'] = json.dumps(templates, sort_keys=True)
+        name = 'gateway-ansible-' + hashlib.sha256(json.dumps(addon['data'], sort_keys=True).encode()).hexdigest()[:16]
+        self.assertEqual(name, 'gateway-ansible-' + suffix)
+        addon['metadata']['name'] = name
+        pod = next(o for o in objects if o['kind'] == 'Deployment')['spec']['template']['spec']
+        next(v['configMap'] for v in pod['volumes'] if v['name']=='ansible-bootstrap')['name'] = name
+        return addon, pod
+
+    def assert_reviewed_archive(self, content, suffix):
         import maintenance_backup_restore as restore
         c = dict(CONFIG, ansible_bootstrap='enabled')
         objects = app.render(c)
-        addon = objects[-1]
-        templates = json.loads(addon['data']['templates.json'])
-        key = 'skills/tbo-ansible/SKILL.md'
-        templates[key] = re.sub(r'## Placement and closeout\n.*?(?=## Missing modules)', '', templates[key], flags=re.DOTALL)
-        addon['data']['templates.json'] = json.dumps(templates, sort_keys=True)
-        name = 'gateway-ansible-' + hashlib.sha256(json.dumps(addon['data'], sort_keys=True).encode()).hexdigest()[:16]
-        self.assertEqual(name, 'gateway-ansible-912e96263d2f76b8')
-        addon['metadata']['name'] = name
-        pod = objects[3]['spec']['template']['spec']
-        next(v['configMap'] for v in pod['volumes'] if v['name']=='ansible-bootstrap')['name'] = name
+        addon, _ = self.previous_ansible_objects(objects, content, suffix)
         inventory = {(('deployments.apps' if o['kind']=='Deployment' else o['kind'].lower()+'s'),o['metadata']['name']):o for o in objects}
         self.assertEqual(restore.verify_config_objects(app, c, inventory)[0], c)
         addon['data']['templates.json'] += ' '
         with self.assertRaises(ValueError):
             restore.verify_config_objects(app, c, inventory)
+
+    def test_ms4_backup_reconciliation_and_upgrade_plan(self):
+        import maintenance_backup as backup
+        import maintenance_core as maintenance
+        import reconcile
+
+        c = dict(CONFIG, ansible_bootstrap='enabled', ssh_keygen='disabled')
+        skill = (Path(__file__).parent / 'fixtures' / 'ansible-skill-ms4.txt').read_text()
+        deployed = app.revision_objects(c)
+        addon, pod = self.previous_ansible_objects(deployed, skill, '3da59bcd471c9fcd')
+        resources = {(o['kind'], o['metadata']['name']): o for o in deployed}
+
+        def lookup(config, kind, name, fields):
+            if kind == 'configmap':
+                self.assertEqual(name, addon['metadata']['name'])
+                return json.dumps(addon['data'])
+            if kind == 'secret':
+                return c['installation_id'] + '|true'
+            self.assertEqual(kind, 'deployment')
+            return 'uid|version' if 'metadata.uid' in fields else 'gateway-policy'
+
+        def baseline(*args):
+            return dict(c), 'gateway-basic', app.revision_objects(c)
+
+        def kube(config, action, kind, name, *args):
+            self.assertEqual(action, 'get')
+            return json.dumps(resources[kind, name])
+
+        selected = {'image': app.IMAGE, 'image_amd64_digest': 'sha256:' + 'a' * 64,
+                    'image_arm64_digest': 'sha256:' + 'b' * 64}
+        with (patch.object(app, 'lookup', side_effect=lookup), patch.object(app, 'kube', side_effect=kube),
+              patch.object(app, 'deployment_spec', return_value=pod),
+              patch.object(reconcile, 'baseline', side_effect=baseline),
+              patch.object(app, 'verify_release') as verify,
+              patch.object(app, 'approve', side_effect=app.InputError('approval boundary')),
+              patch.object(maintenance, 'ownership', return_value={}),
+              patch.object(reconcile, 'stamp', return_value='unchanged'),
+              patch.object(maintenance, 'resolve', return_value=selected),
+              tempfile.TemporaryDirectory() as td, contextlib.redirect_stdout(io.StringIO())):
+            self.assertEqual(backup.capture_configuration(app, c), c)
+            with self.assertRaisesRegex(app.InputError, 'approval boundary'):
+                app.reconcile_features(c, app.revision_objects(c), SimpleNamespace(),
+                                       render_fn=app.revision_objects)
+            verify.assert_called_once_with(c, deployed)
+            path = Path(td) / 'plan.json'
+            args = SimpleNamespace(version=None, latest_stable=False, output=str(path),
+                                   config=str(Path(td) / 'instance.json'))
+            maintenance.plan(app, c, args)
+            self.assertIn('bootstrap/source policy', maintenance.read_plan(app, path)['changes'])
+            addon['data']['templates.json'] += ' '
+            with self.assertRaisesRegex(app.InputError, 'Unrecognized previous feature policy'):
+                backup.capture_configuration(app, c)
 
     def test_role_alone_cannot_trigger_maintenance_upgrade(self):
         import maintenance_core as maintenance
