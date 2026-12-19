@@ -67,10 +67,32 @@ class Selection(unittest.TestCase):
             self.assertFalse(key in starter.resolve(ROOT, role), role)
         self.assert_skill_delivery('tbo-backup-recovery-verification', roles=(ADMIN,))
 
-    def assert_skill_delivery(self, name, roles=(ARCH, ADMIN)):
+    def test_linux_guides_are_linked_admin_only_and_preserved(self):
+        import starter
+        guides = {
+            'tbo-linux-triage': ['host-outage-restart'],
+            'tbo-linux-change-safety': ['oidc-client-preflight', 'log-forwarder-rollout',
+                                        'desktop-session-hooks'],
+        }
+        readme = (ROOT / 'README.md').read_text()
+        manual = (ROOT / 'docs/MANUAL_SKILLS.md').read_text()
+        for name, topics in guides.items():
+            self.assertIn(f'[`{name}`](examples/skills/{name}/SKILL.md)', readme)
+            skill = (ROOT / 'examples' / 'skills' / name / 'SKILL.md').read_text()
+            for topic in topics:
+                with self.subTest(topic=topic):
+                    relative = f'references/{topic}.md'
+                    key = f'skills/{name}/{relative}'
+                    self.assertIn(f']({relative})', skill)
+                    self.assertIn(f'](../examples/{key})', manual)
+                    for role in (ARCH, 'none'):
+                        self.assertNotIn(key, starter.resolve(ROOT, role))
+                    self.assert_skill_delivery(name, roles=(ADMIN,), relative=relative)
+
+    def assert_skill_delivery(self, name, roles=(ARCH, ADMIN), relative='SKILL.md'):
         import starter
         import starter_copy
-        key = f'skills/{name}/SKILL.md'
+        key = f'skills/{name}/{relative}'
         for role in roles:
             with self.subTest(role=role), tempfile.TemporaryDirectory() as tmp:
                 files = starter.resolve(ROOT, role)

@@ -63,6 +63,21 @@ Hermes version cannot provide them, it reports the limitation instead of
 assuming there is nothing to review. Neither reviewer approves changes for you.
 Stock Hermes and previously seeded installations receive no new files.
 
+## Linux operations (Systems Administrator only)
+
+For an unexplained outage, use `tbo-linux-triage` to reconstruct the
+[host timeline](../examples/skills/tbo-linux-triage/references/host-outage-restart.md)
+without attempting a repair. An enabled watchdog alone cannot explain a reset.
+
+For planned work, `tbo-linux-change-safety` checks recovery coverage per system
+and compares actual service behavior after a reboot with the agreed baseline.
+Choose additional checks for
+[OIDC sign-in](../examples/skills/tbo-linux-change-safety/references/oidc-client-preflight.md),
+[log delivery](../examples/skills/tbo-linux-change-safety/references/log-forwarder-rollout.md) or
+[desktop triggers](../examples/skills/tbo-linux-change-safety/references/desktop-session-hooks.md).
+These guides run no commands at installation and grant no operational access.
+Existing installations are not reseeded.
+
 ## Package verification skill (v0.4.1)
 
 Both specialist starters also select

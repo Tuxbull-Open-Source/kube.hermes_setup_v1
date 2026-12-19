@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add outage, reboot, sign-in, log delivery and desktop session checks to the Systems Administrator starter.
+
 - Add read-only memory review and improve review of duplicate rules and mixed
   skill proposals for fresh Systems Architect and Systems Administrator installs.
 
