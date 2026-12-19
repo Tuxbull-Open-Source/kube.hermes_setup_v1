@@ -633,6 +633,8 @@ def restore_modifiers(c, namespace, name):
 
 def verify_config_objects(app, saved, objects):
     """Prove restored non-secret configuration against the installed renderer."""
+    from maintenance_backup import matches_managed_configuration
+
     saved = app.validate(saved)
     deployment = objects[('deployments.apps', 'gateway')]
     volumes = deployment['spec']['template']['spec']['volumes']
@@ -665,7 +667,7 @@ def verify_config_objects(app, saved, objects):
                     for entry in container.get('env', []):
                         if 'value' not in entry and 'valueFrom' not in entry:
                             entry['value'] = ''
-        if not app.contains(actual, wanted):
+        if not matches_managed_configuration(app, actual, wanted):
             raise ValueError('Backed-up objects do not reproduce the recorded configuration.')
     return saved, expected
 

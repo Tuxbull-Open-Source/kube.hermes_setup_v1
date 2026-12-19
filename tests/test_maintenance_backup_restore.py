@@ -92,6 +92,62 @@ class ConfigurationTests(unittest.TestCase):
                 return '[{"name":"gateway","uid":"u","resourceVersion":"1"}]'
         self.assertEqual(set(r.metadata_inventory(Target())), {('pods', 'gateway')})
 
+    def test_managed_configmap_files_at_capture_and_restore(self):
+        import installer as app
+        import maintenance_backup as backup
+        import reconcile
+        from test_ms1 import CONFIG
+
+        c = app.validate(dict(CONFIG, ansible_bootstrap='enabled', ssh_keygen='enabled'))
+        for render in (app.render, app.revision_objects):
+            expected = render(c)
+            live = {(o['kind'], o['metadata']['name']): copy.deepcopy(o) for o in expected}
+            pod = live['Deployment', 'gateway']['spec']['template']['spec']
+            volumes = [v for v in pod['volumes'] if 'configMap' in v]
+            self.assertEqual({v['name'] for v in volumes}, {'policy', 'ansible-bootstrap', 'ssh-bootstrap'})
+            for volume in volumes:
+                volume['configMap'].update(defaultMode=0o644, optional=False)
+            archive = {(resource, name): obj for (kind, name), obj in live.items()
+                       for resource, (_, resource_kind) in r.RESOURCES.items() if kind == resource_kind}
+
+            def kube(config, action, kind, name, *args):
+                self.assertEqual(action, 'get')
+                return json.dumps(live[kind, name])
+
+            with (patch.object(app, 'lookup', return_value='gateway-policy'),
+                  patch.object(app, 'deployment_spec', return_value=pod),
+                  patch.object(app, 'kube', side_effect=kube),
+                  patch.object(reconcile, 'baseline', return_value=(dict(c), 'gateway-basic', expected))):
+                self.assertEqual(backup.capture_configuration(app, c), c)
+                self.assertEqual(r.verify_config_objects(app, c, archive)[0], c)
+                # The ConfigMap can be intact while the init container sees only the templates.
+                ansible = next(v['configMap'] for v in volumes if v['name'] == 'ansible-bootstrap')
+                data = live['ConfigMap', ansible['name']]['data']
+                self.assertIn('ansible_bootstrap.py', data)
+                self.assertIn('templates.json', data)
+                with patch.dict(ansible, items=[{'key': 'templates.json', 'path': 'templates.json'}]):
+                    with self.assertRaisesRegex(app.InputError, 'configuration drift'):
+                        backup.capture_configuration(app, c)
+                    with self.assertRaisesRegex(ValueError, 'recorded configuration'):
+                        r.verify_config_objects(app, c, archive)
+
+                for volume in volumes:
+                    source = volume['configMap']
+                    config = live['ConfigMap', source['name']]
+                    mount = next(m for m in pod['containers'][0]['volumeMounts'] if m['name'] == volume['name'])
+                    init_mount = next(m for m in pod['initContainers'][0]['volumeMounts'] if m['name'] == volume['name'])
+                    for target, change in [(config, {'binaryData': {'extra': 'YQ=='}}),
+                                           (config['data'], {'unexpected': 'extra'}),
+                                           (source, {'items': [{'key': 'one', 'path': 'one'}]}),
+                                           (source, {'optional': True}), (source, {'defaultMode': 0}),
+                                           (mount, {'subPath': 'one'}), (init_mount, {'subPathExpr': 'one'})]:
+                        with self.subTest(renderer=render.__name__, volume=volume['name'], field=next(iter(change))), \
+                                patch.dict(target, change):
+                            with self.assertRaises(app.InputError):
+                                backup.capture_configuration(app, c)
+                            with self.assertRaises(ValueError):
+                                r.verify_config_objects(app, c, archive)
+
     def test_capture_normalizes_only_omitted_literal_env_values(self):
         from types import SimpleNamespace
 
