@@ -10,6 +10,7 @@ files or install their referenced skill collections automatically.
 ## Local catalog
 
 - [`tbo-ansible-galaxy-publishing`](optional/tbo-ansible-galaxy-publishing/SKILL.md) — Review and verify publication of a standalone role, not an Ansible collection.
+- [`tbo-installer-testing`](optional/tbo-installer-testing/SKILL.md) — Select checks from the [scenario matrix](optional/tbo-installer-testing/references/scenario-matrix.md). Compare [delivery](optional/tbo-installer-testing/references/worked-example.md) and [recovery](optional/tbo-installer-testing/references/recovery-example.md) examples. Install the complete directory with all three references.
 
 No starter profile or Ansible bootstrap installs these skills. To add one manually:
 

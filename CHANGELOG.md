@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Add an optional installer testing skill with a risk-based scenario matrix,
+  delivery and recovery examples, retry decisions and a handoff template. No changes to automatic installation.
+
 - Add an optional standalone Ansible Galaxy role publishing guide and check
   the manual skill catalog in the offline test suite. Starter profiles are unchanged.
 

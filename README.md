@@ -82,6 +82,7 @@ These skills are not installed by any starter or by the Ansible option.
 See [how to add an optional skill](post-setup/skills/README.md#local-catalog).
 
 - [`tbo-ansible-galaxy-publishing`](post-setup/skills/optional/tbo-ansible-galaxy-publishing/SKILL.md) — Verify the release source, track the Galaxy import and test the version users actually download.
+- [`tbo-installer-testing`](post-setup/skills/optional/tbo-installer-testing/SKILL.md) — Test fresh installs, upgrades and recovery. Check what users receive and what must stay unchanged.
 
 ### Health checks, maintenance and recovery
 
