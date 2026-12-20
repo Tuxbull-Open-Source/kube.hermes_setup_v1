@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Add an optional technical documentation workflow for authors, editors and
+  independent readers. No changes to automatic installation.
+
 - Add an optional security report verification skill with coverage checks,
   evidence limits and worked examples. No automatic installation or collection.
 
