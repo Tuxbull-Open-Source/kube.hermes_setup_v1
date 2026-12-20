@@ -92,6 +92,16 @@ class Selection(unittest.TestCase):
             self.assertFalse(key in starter.resolve(ROOT, role), role)
         self.assert_skill_delivery('tbo-backup-recovery-verification', roles=(ADMIN,))
 
+    def test_git_preview_guide_is_linked_and_preserved(self):
+        import starter
+        name = 'tbo-workspace-git'
+        relative = 'references/safe-previews.md'
+        key = f'skills/{name}/{relative}'
+        self.assertNotIn(key, starter.resolve(ROOT, 'none'))
+        self.assertIn(f']({relative})', (ROOT / 'examples' / 'skills' / name / 'SKILL.md').read_text())
+        self.assertIn(f'](../examples/{key})', (ROOT / 'docs/MANUAL_SKILLS.md').read_text())
+        self.assert_skill_delivery(name, relative=relative)
+
     def test_linux_guides_are_linked_admin_only_and_preserved(self):
         import starter
         guides = {

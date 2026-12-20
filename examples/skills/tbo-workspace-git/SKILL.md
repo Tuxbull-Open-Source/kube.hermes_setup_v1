@@ -1,6 +1,6 @@
 ---
 name: tbo-workspace-git
-description: Place repositories and protect active review worktrees.
+description: Protect Git worktrees, preview commits and update safely.
 version: 0.1.0
 author: Hermes Agent
 license: MIT
@@ -26,6 +26,10 @@ git log --branches --not --remotes --oneline
 Inspect status separately inside **every** linked worktree, including detached ones. Compare each HEAD and retained local branches to the verified publication/review refs; local tracking refs can be stale. Check open review status through the authorized read-only channel. Offline or unknown is not merged. Never infer publication from a clean worktree, or permission to push from a request for local work.
 
 At handoff distinguish (a) exact task-created disposable outputs, (b) dirty or unknown files, (c) commits not proven preserved elsewhere, (d) open reviews and dependent worktrees. Retain b–d. A throwaway untracked fixture of known origin can go; do not use blanket clean/reset or force-remove a worktree. Ask before removing registered worktrees or branches, even if clean. Name each retained path, reason and release condition.
+
+## Previews and shared checkouts
+
+Follow [Source previews and shared checkout updates](references/safe-previews.md) before checking out a review commit or updating a shared branch. Prefer an isolated checkout for a preview. Record the exact tested commit separately from the latest PR head. A request to inspect source does not authorize running it. For shared updates require a verified fast-forward and preserve local work, including ignored files.
 
 ## Verification
 

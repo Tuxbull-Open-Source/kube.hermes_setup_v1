@@ -48,7 +48,7 @@ Stock Hermes has no specialist skills. The Ansible option is independent of the 
 #### Both specialist starters
 
 - [`tbo-workspace-manager`](examples/skills/tbo-workspace-manager/SKILL.md) — Organize task files and cleanup.
-- [`tbo-workspace-git`](examples/skills/tbo-workspace-git/SKILL.md) — Place repositories and preserve active work.
+- [`tbo-workspace-git`](examples/skills/tbo-workspace-git/SKILL.md) — Protect local work, update shared checkouts safely and verify the exact commit tested in a preview.
 - [`tbo-ansible-role-template`](examples/skills/tbo-ansible-role-template/SKILL.md) — Develop and test roles from the canonical Tuxbull template.
 - [`tbo-hetzner-ansible-lab`](examples/skills/tbo-hetzner-ansible-lab/SKILL.md) — Plan temporary Hetzner labs, verify which role was tested and check for billable resources after cleanup.
 - [`tbo-markdown-pdf`](examples/skills/tbo-markdown-pdf/SKILL.md) — Create text-first PDF reports.

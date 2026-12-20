@@ -1,4 +1,5 @@
 """Offline contracts for the six shared starter procedures; no provisioning."""
+import os
 import re
 import shutil
 import subprocess
@@ -39,6 +40,51 @@ class Catalog(unittest.TestCase):
             scratch.unlink()
             self.assertEqual({p.name: p.read_bytes() for p in topic.iterdir()},
                              {'notes.tmp': b'pre-existing notes', 'report.md': b'final report'})
+
+    @unittest.skipUnless(shutil.which('git'), 'Git not available')
+    def test_pinned_preview_and_guarded_fast_forward(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, preview = Path(tmp) / 'shared', Path(tmp) / 'preview'
+            repo.mkdir()
+            env = {'PATH': os.environ['PATH'], 'HOME': tmp, 'GIT_CONFIG_NOSYSTEM': '1',
+                   'GIT_CONFIG_GLOBAL': os.devnull, 'GIT_ALLOW_PROTOCOL': 'file'}
+
+            def git(*args, cwd=repo):
+                return subprocess.check_output(
+                    ['git', '-c', 'user.name=Fixture', '-c', 'user.email=test@example.invalid', *args],
+                    cwd=cwd, env=env, text=True, stderr=subprocess.STDOUT).strip()
+
+            git('init', '-q', '-b', 'shared')
+            (repo / '.gitignore').write_text('state.local\n')
+            (repo / 'notes').write_text('original')
+            git('add', '.gitignore', 'notes')
+            git('commit', '-qm', 'base')
+            tested = git('rev-parse', 'HEAD')
+            git('worktree', 'add', '--detach', str(preview), tested)
+            git('switch', '-c', 'review')
+            (repo / 'source').write_text('updated')
+            git('add', 'source')
+            git('commit', '-qm', 'review advanced')
+            new = git('rev-parse', 'review')
+            self.assertNotEqual(tested, new)
+            self.assertEqual(git('rev-parse', 'HEAD', cwd=preview), tested)
+
+            git('switch', 'shared')
+            (repo / 'notes').write_text('local edit')
+            (repo / 'state.local').write_text('local state')
+            merge = ('merge', '--ff-only', '--no-autostash', '--no-overwrite-ignore')
+            git(*merge, new)
+            self.assertEqual(git('rev-parse', 'HEAD'), new)
+            git('switch', 'review')
+            git('add', '-f', 'state.local')
+            git('commit', '-qm', 'incoming path collision')
+            git('switch', 'shared')
+            (repo / 'state.local').write_text('private fixture')
+            with self.assertRaises(subprocess.CalledProcessError):
+                git(*merge, git('rev-parse', 'review'))
+            self.assertEqual(git('rev-parse', 'HEAD'), new)
+            self.assertEqual((repo / 'notes').read_text(), 'local edit')
+            self.assertEqual((repo / 'state.local').read_text(), 'private fixture')
 
     @unittest.skipUnless(shutil.which('git'), 'Git not available')
     def test_worktree_inspection_example(self):

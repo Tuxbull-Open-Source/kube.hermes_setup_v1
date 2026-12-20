@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Document pinned Git previews and fast-forward updates that protect local work
+  for the Systems Architect and Systems Administrator starters.
+
 - Clarify Ansible inventory and rollout checks, Hetzner lab verification and
   cleanup. Restore the README skill links and group them by profile and option.
   Keep the previous Ansible bootstrap compatible with configuration verification
