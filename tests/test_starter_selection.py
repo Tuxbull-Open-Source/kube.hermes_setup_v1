@@ -158,6 +158,8 @@ class Selection(unittest.TestCase):
                                            'asset-verification'),
             'tbo-security-report-verification': ('coverage-and-counts', 'claims-and-delivery',
                                                  'worked-examples'),
+            'tbo-documentation-workflow': ('sources-and-versions', 'procedures-and-media',
+                                           'reader-review', 'worked-examples'),
         }
         for name, topics in guides.items():
             self.assertIn(name, names)
