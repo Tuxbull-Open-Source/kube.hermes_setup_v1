@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Add offline privacy, portability and local link checks for starter skill
+  contributions, plus a manual review checklist. No change to skill delivery.
+
 - Document pinned Git previews and fast-forward updates that protect local work
   for the Systems Architect and Systems Administrator starters.
 

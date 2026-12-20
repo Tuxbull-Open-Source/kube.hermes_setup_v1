@@ -20,6 +20,12 @@ HERMES_SETUP_SKILLS_WRITE_APPROVAL=true ./configure.sh --non-interactive
   saved configuration > default. Configure saves the legacy default explicitly once;
   repeat configure with no changes is byte/mtime stable.
 
+## Contributing starter skills
+
+Before pushing a contribution, follow the [offline checks and review checklist](SKILL_CONTRIBUTING.md).
+The checker reads candidate source files, not installed profiles. It does not
+run during installation or change the approval policy.
+
 ## Guided review skill (v0.4.1)
 
 Both Systems Architect and Systems Administrator starter selections include

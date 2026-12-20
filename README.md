@@ -74,6 +74,8 @@ Stock Hermes has no specialist skills. The Ansible option is independent of the 
 
 See the [skills manual](docs/MANUAL_SKILLS.md) for examples and installation behavior.
 
+**Contributing skills:** [Check a skill for private data, portability and safe defaults before publishing.](docs/SKILL_CONTRIBUTING.md)
+
 ### Health checks, maintenance and recovery
 
 | Command | What it provides |
