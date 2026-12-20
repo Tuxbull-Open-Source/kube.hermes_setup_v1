@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Add an optional standalone Ansible Galaxy role publishing guide and check
+  the manual skill catalog in the offline test suite. Starter profiles are unchanged.
+
 - Add offline privacy, portability and local link checks for starter skill
   contributions, plus a manual review checklist. No change to skill delivery.
 

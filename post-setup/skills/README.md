@@ -7,6 +7,28 @@ to the intended Hermes agent as installation prompts.
 These are optional, manual post-setup steps. The installer does not execute these
 files or install their referenced skill collections automatically.
 
+## Local catalog
+
+- [`tbo-ansible-galaxy-publishing`](optional/tbo-ansible-galaxy-publishing/SKILL.md) — Review and verify publication of a standalone role, not an Ansible collection.
+
+No starter profile or Ansible bootstrap installs these skills. To add one manually:
+
+1. Review the chosen directory at a trusted commit. From the repository root run
+   `python3 -I -B tests/check_skill_contributions.py post-setup/skills/optional`
+   using a trusted checker. Follow the [contribution checklist](../../docs/SKILL_CONTRIBUTING.md).
+2. Verify the intended active profile and its actual skill store. Check for an
+   existing skill with the same name in any category. Stop on conflicts or
+   uncertain ownership. Do not change another profile or disable review settings.
+3. After approval, use the profile's supported skill installation or review
+   process to add only the selected directory and its contents. For a profile
+   that explicitly permits manual file installation, copy that directory as
+   real files into a new `<skill-store>/<skill-name>/` without overwriting files.
+   Do not copy the catalog itself. Direct file copies bypass native write review.
+4. Verify the installed files against the reviewed source and confirm that the
+   skill is listed by name in a fresh session. Loading it is not permission to
+   publish. To remove it, confirm ownership and preserve edits before requesting
+   removal of that specific skill.
+
 ## Available guides
 
 | Guide | Purpose |
@@ -23,5 +45,5 @@ files or install their referenced skill collections automatically.
   or introduce symlinks when the guide requires real-file copies.
 - After installation, verify the installed skills and review any skipped items.
 
-Skill collections are maintained externally and may change independently of this
+External skill collections may change independently of this
 installer. Inclusion here is not a security review or a guarantee of compatibility.

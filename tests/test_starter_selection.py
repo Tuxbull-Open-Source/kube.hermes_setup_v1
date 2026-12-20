@@ -145,6 +145,20 @@ class Selection(unittest.TestCase):
                 starter_copy.deliver(*args)
                 self.assertFalse(target.exists())
 
+    def test_optional_skills_are_checked_linked_and_not_seeded(self):
+        import check_skill_contributions as checker
+        import starter
+        catalog = ROOT / 'post-setup/skills/optional'
+        self.assertEqual(checker.check(catalog), [])
+        names = {path.name for path in catalog.iterdir()}
+        self.assertIn('tbo-ansible-galaxy-publishing', names)
+        for name in names:
+            path = f'optional/{name}/SKILL.md'
+            self.assertIn(f'[`{name}`](post-setup/skills/{path})', (ROOT / 'README.md').read_text())
+            self.assertIn(f'[`{name}`]({path})', (catalog.parent / 'README.md').read_text())
+            for role in ('none', ARCH, ADMIN):
+                self.assertNotIn(f'skills/{name}/SKILL.md', starter.resolve(ROOT, role))
+
     def test_catalog_workspace_and_feature_ownership(self):
         import installer
         import starter
@@ -182,7 +196,8 @@ class Selection(unittest.TestCase):
                     if addons:
                         templates = json.loads(addons[0]['data']['templates.json'])
                         self.assertIn('workspace/ansible/README.md', templates)
-                        self.assertIn('skills/tbo-ansible/SKILL.md', templates)
+                        self.assertEqual({key for key in templates if key.startswith('skills/')},
+                                         {'skills/tbo-ansible/SKILL.md'})
 
     def test_menu_revisit_back_and_saved_summary(self):
         import contextlib
