@@ -152,13 +152,19 @@ class Selection(unittest.TestCase):
         self.assertEqual(checker.check(catalog), [])
         names = {path.name for path in catalog.iterdir()}
         self.assertIn('tbo-ansible-galaxy-publishing', names)
-        self.assertIn('tbo-installer-testing', names)
-        guide = catalog / 'tbo-installer-testing'
-        for topic in ('scenario-matrix', 'worked-example', 'recovery-example'):
-            relative = f'references/{topic}.md'
-            self.assertIn(f']({relative})', (guide / 'SKILL.md').read_text())
-            self.assertIn(f'](optional/{guide.name}/{relative})', (catalog.parent / 'README.md').read_text())
-            self.assertTrue((guide / relative).is_file())
+        guides = {
+            'tbo-installer-testing': ('scenario-matrix', 'worked-example', 'recovery-example'),
+            'tbo-git-publication-safety': ('publication-checks', 'reconciliation', 'practice-cases',
+                                           'asset-verification'),
+        }
+        for name, topics in guides.items():
+            self.assertIn(name, names)
+            guide = catalog / name
+            for topic in topics:
+                relative = f'references/{topic}.md'
+                self.assertIn(f']({relative})', (guide / 'SKILL.md').read_text())
+                self.assertIn(f'](optional/{name}/{relative})', (catalog.parent / 'README.md').read_text())
+                self.assertTrue((guide / relative).is_file())
         for name in names:
             path = f'optional/{name}/SKILL.md'
             self.assertIn(f'[`{name}`](post-setup/skills/{path})', (ROOT / 'README.md').read_text())

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Add an optional Git publication guide covering outgoing history, review and
+  merge verification, CI evidence, safe retries and risk-based release asset checks.
+
 - Add an optional installer testing skill with a risk-based scenario matrix,
   delivery and recovery examples, retry decisions and a handoff template. No changes to automatic installation.
 
