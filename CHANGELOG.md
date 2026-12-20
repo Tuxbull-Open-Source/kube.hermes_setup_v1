@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Add an optional security report verification skill with coverage checks,
+  evidence limits and worked examples. No automatic installation or collection.
+
 - Add an optional Git publication guide covering outgoing history, review and
   merge verification, CI evidence, safe retries and risk-based release asset checks.
 

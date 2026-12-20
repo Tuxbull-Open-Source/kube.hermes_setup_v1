@@ -156,6 +156,8 @@ class Selection(unittest.TestCase):
             'tbo-installer-testing': ('scenario-matrix', 'worked-example', 'recovery-example'),
             'tbo-git-publication-safety': ('publication-checks', 'reconciliation', 'practice-cases',
                                            'asset-verification'),
+            'tbo-security-report-verification': ('coverage-and-counts', 'claims-and-delivery',
+                                                 'worked-examples'),
         }
         for name, topics in guides.items():
             self.assertIn(name, names)
