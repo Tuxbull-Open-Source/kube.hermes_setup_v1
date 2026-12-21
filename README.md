@@ -47,13 +47,13 @@ Stock Hermes has no specialist skills. The Ansible option is independent of the 
 
 #### Both specialist starters
 
-- [`tbo-workspace-manager`](examples/skills/tbo-workspace-manager/SKILL.md) — Organize task files and cleanup.
-- [`tbo-workspace-git`](examples/skills/tbo-workspace-git/SKILL.md) — Protect local work, update shared checkouts safely and verify the exact commit tested in a preview.
+- [`tbo-workspace-manager`](examples/skills/tbo-workspace-manager/SKILL.md) — Keep task files together and remove only verified temporary output.
+- [`tbo-workspace-git`](examples/skills/tbo-workspace-git/SKILL.md) — Protect local Git work, preview a specific commit and update shared checkouts safely.
 - [`tbo-ansible-role-template`](examples/skills/tbo-ansible-role-template/SKILL.md) — Develop and test roles from the canonical Tuxbull template.
 - [`tbo-hetzner-ansible-lab`](examples/skills/tbo-hetzner-ansible-lab/SKILL.md) — Plan temporary Hetzner labs, verify which role was tested and check for billable resources after cleanup.
 - [`tbo-markdown-pdf`](examples/skills/tbo-markdown-pdf/SKILL.md) — Create text-first PDF reports.
-- [`tbo-skill-reviewer`](examples/skills/tbo-skill-reviewer/SKILL.md) — Review proposed skill edits, spot duplicate rules and decide what to keep.
-- [`tbo-memory-reviewer`](examples/skills/tbo-memory-reviewer/SKILL.md) — See what proposed memory changes would add, overwrite or remove before you decide.
+- [`tbo-skill-reviewer`](examples/skills/tbo-skill-reviewer/SKILL.md) — Review proposed skill edits for conflicts and useful changes in behavior.
+- [`tbo-memory-reviewer`](examples/skills/tbo-memory-reviewer/SKILL.md) — Preview what a pending memory change would add, overwrite or remove.
 - [`tbo-linux-package-verification`](examples/skills/tbo-linux-package-verification/SKILL.md) — Verify package availability and provenance.
 - [`tbo-security-standards-verification`](examples/skills/tbo-security-standards-verification/SKILL.md) — Check security requirements against evidence.
 

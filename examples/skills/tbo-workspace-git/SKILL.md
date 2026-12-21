@@ -12,9 +12,11 @@ metadata:
 
 # Repository placement and closeout
 
-Use for a repository or linked worktree. Determine its primary purpose from project guidance, not the filename being edited. General repositories live at `<workspace>/git/<repository-name>`; retain established names, including dots or underscores. Ansible-native workload placement belongs to `tbo-ansible` when enabled. Do not silently relocate an explicitly selected checkout.
+Follow project instructions. Place general repositories under `<workspace>/git/<repository-name>` using their established names. Route Ansible-native projects by purpose, not filename, to `tbo-ansible` when enabled. Respect explicit checkout choices. Before cloning, check active and archived locations for the same repository. Never overwrite or expose credentials.
 
-Before cloning, inspect active and archived locations for the same identity; do not overwrite or print credential-bearing remotes. Read repository instructions and determine the intended base. From the selected checkout run these read-only inspections:
+## Inspect before deciding what to keep
+
+Confirm the intended base. From the selected checkout run:
 
 ```sh
 git status --short --branch
@@ -23,16 +25,16 @@ git worktree list --porcelain
 git log --branches --not --remotes --oneline
 ```
 
-Inspect status separately inside **every** linked worktree, including detached ones. Compare each HEAD and retained local branches to the verified publication/review refs; local tracking refs can be stale. Check open review status through the authorized read-only channel. Offline or unknown is not merged. Never infer publication from a clean worktree, or permission to push from a request for local work.
+Check status in every worktree, including detached ones. Compare each HEAD and local branch with verified remote refs and review status through authorized read-only access. Tracking refs can be stale. Clean does not mean published; unknown does not mean merged.
 
-At handoff distinguish (a) exact task-created disposable outputs, (b) dirty or unknown files, (c) commits not proven preserved elsewhere, (d) open reviews and dependent worktrees. Retain b–d. A throwaway untracked fixture of known origin can go; do not use blanket clean/reset or force-remove a worktree. Ask before removing registered worktrees or branches, even if clean. Name each retained path, reason and release condition.
+Remove only verified task-created scratch. Retain dirty or unknown files, unverified commits, open reviews and dependent worktrees. Report paths, reasons and release conditions. Never blanket-clean, reset or force removal. Get approval before removing any branch or worktree. Local work never authorizes a push.
 
 ## Previews and shared checkouts
 
-Follow [Source previews and shared checkout updates](references/safe-previews.md) before checking out a review commit or updating a shared branch. Prefer an isolated checkout for a preview. Record the exact tested commit separately from the latest PR head. A request to inspect source does not authorize running it. For shared updates require a verified fast-forward and preserve local work, including ignored files.
+Follow [the preview and update guide](references/safe-previews.md). Preview in isolation; report the tested commit separately from the PR head. Inspection does not authorize execution. Shared updates require a verified fast-forward preserving local work, including ignored files.
 
-## Verification
+## Verification for approved archival
 
-For approved archival of a standalone repository, record HEAD, status and expected paths; inspect linked worktrees and alternate object-store dependencies first. Stop for a separate migration plan if moving would break them. Move the entire repository including `.git` to a free `<workspace>/git_archive/<repository-name>` destination (choose a unique suffix on collision). Verify source absence, working tree validity, same HEAD, and preserved contents there. No archival on PR creation or merely because the task ended.
+Record HEAD, status and expected paths. Check linked worktrees and alternate object stores; stop for a migration plan if moving would break dependencies. Move a standalone repository including `.git` to a free `<workspace>/git_archive/<repository-name>` path. Verify source absence, working tree validity, unchanged HEAD and preserved contents.
 
 [Source credit and license](references/NOTICE.md).
