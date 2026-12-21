@@ -65,12 +65,12 @@ Stock Hermes has no specialist skills. The Ansible option is independent of the 
 #### Administrator only
 
 - [`tbo-linux-triage`](examples/skills/tbo-linux-triage/SKILL.md) — Investigate Linux outages and distinguish confirmed restart causes from hypotheses.
-- [`tbo-linux-change-safety`](examples/skills/tbo-linux-change-safety/SKILL.md) — Check recovery options before a change and verify afterwards that users can still access the service.
-- [`tbo-backup-recovery-verification`](examples/skills/tbo-backup-recovery-verification/SKILL.md) — Assess backups and test recoverability.
+- [`tbo-linux-change-safety`](examples/skills/tbo-linux-change-safety/SKILL.md) — Define a Linux change for approval, control rollout and verify service from the user’s perspective.
+- [`tbo-backup-recovery-verification`](examples/skills/tbo-backup-recovery-verification/SKILL.md) — Check which data can be recovered and verify authorized restores with application-level tests.
 
 #### Ansible option
 
-- [`tbo-ansible`](examples/skills/tbo-ansible/SKILL.md) — Verify inventory targets, plan reversible playbook changes and check results across hosts.
+- [`tbo-ansible`](examples/skills/tbo-ansible/SKILL.md) — Resolve inventory targets, diagnose dependencies and test reversible playbooks.
 
 See the [skills manual](docs/MANUAL_SKILLS.md) for examples and installation behavior.
 
