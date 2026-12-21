@@ -83,10 +83,10 @@ See [how to add an optional skill](post-setup/skills/README.md#local-catalog).
 
 - [`tbo-ansible-galaxy-publishing`](post-setup/skills/optional/tbo-ansible-galaxy-publishing/SKILL.md) — Verify the release source, track the Galaxy import and test the version users actually download.
 - [`tbo-installer-testing`](post-setup/skills/optional/tbo-installer-testing/SKILL.md) — Test fresh installs, upgrades and recovery. Check what users receive and what must stay unchanged.
-- [`tbo-git-publication-safety`](post-setup/skills/optional/tbo-git-publication-safety/SKILL.md) — Check outgoing changes, confirm merges and verify release assets without unnecessary downloads.
+- [`tbo-git-publication-safety`](post-setup/skills/optional/tbo-git-publication-safety/SKILL.md) — Verify what leaves Git, confirm pushes, PRs and merges, and check release assets.
 - [`tbo-security-report-verification`](post-setup/skills/optional/tbo-security-report-verification/SKILL.md) — Check security report totals, spot missing data sources and distinguish reported actions from verified outcomes.
 - [`tbo-documentation-workflow`](post-setup/skills/optional/tbo-documentation-workflow/SKILL.md) — Write and review technical guides so readers can check prerequisites, follow the steps and verify the result.
-- [`tbo-skill-upstream-reviewer`](post-setup/skills/optional/tbo-skill-upstream-reviewer/SKILL.md) — Compare local skill improvements with upstream, remove private assumptions and prepare a contribution for review.
+- [`tbo-skill-upstream-reviewer`](post-setup/skills/optional/tbo-skill-upstream-reviewer/SKILL.md) — Decide which local improvements to share and prepare a sanitized skill diff for review.
 
 ### Health checks, maintenance and recovery
 

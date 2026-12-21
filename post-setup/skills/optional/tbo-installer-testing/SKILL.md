@@ -58,7 +58,7 @@ Use the operator's language. For a plan-only request, return a plan, not a readi
 | **NOT RUN** | Not yet exercised; no known blocker or explicit skip. |
 | **SKIPPED** | The runner or reviewer explicitly omitted this case. Record why and whether it was mandatory. Never count it as passed. |
 
-List **NOT APPLICABLE** separately, with the reason the case lies outside the contract. Do not count it as a pass or reclassify a failed or skipped requirement as optional. Keep the runner's original counts. For example, if it skipped a mandatory test for lack of a library, report the case once as **SKIPPED** and the missing prerequisite as a blocker for the overall verdict.
+Keep original counts. List **NOT APPLICABLE** separately with reasons. Never downgrade a requirement after testing. A mandatory skip for a missing library counts once as **SKIPPED** and blocks the overall assessment.
 
 Choose the first matching overall verdict. List all remaining gaps even when an earlier rule wins.
 
@@ -67,10 +67,8 @@ Choose the first matching overall verdict. List all remaining gaps even when an 
 3. **PARTIALLY VERIFIED** — mandatory checks remain unexercised without a known blocker, including runnable checks deliberately skipped. State explicitly if none ran.
 4. **READY FOR REVIEW** — all required checks in the stated scope passed. This is not permission to release.
 
-Report offline, integration, live and recovery evidence separately. A missing optional tool is not a blocker unless the requested claim depends on it. If required live qualification is unavailable, report **BLOCKED** unless **NOT READY** takes precedence. If only offline validation was requested, report live readiness as unverified, not failed. Never infer production readiness from a simulated consumer.
+- **Scope:** revision, local changes, environment, real components, substitutes and untested platforms.
+- **Evidence:** expected vs observed effects and verdict per case. Include sanitized commands or test names, totals, skips with reasons and cleanup.
+- **Decision:** separate offline, integration, recovery and live evidence. Missing optional tools matter only for claims that need them. Offline success leaves live readiness unverified; unavailable mandatory live checks block readiness. Name the next check and permission needed.
 
-- **Scope:** revision and local changes, environment, real components, substitutes and untested platforms.
-- **Evidence:** case → expected vs observed → state and side effects → verdict. Include reproducible sanitized commands or test names, totals, skips with reasons and cleanup status.
-- **Decision:** distinguish offline confidence from live readiness. State the next discriminating check and any permission it needs. Never promote a plan, dry run, simulated restore or successful render to a live result.
-
-See the [delivery example](references/worked-example.md) and [historical recovery example](references/recovery-example.md). Installation of this skill grants no operational permissions.
+See the [delivery example](references/worked-example.md) and [historical recovery example](references/recovery-example.md).

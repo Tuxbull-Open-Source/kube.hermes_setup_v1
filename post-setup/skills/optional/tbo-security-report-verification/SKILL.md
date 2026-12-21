@@ -23,7 +23,7 @@ Use for a disputed figure, a trend, a report acceptance review or a claim that a
 
 ## 3. Decide and communicate
 
-Use the operator's language. Lead with the decision affected, not with a list of tools. Define the outcome first: an execution receipt and effective protection are separate claims. Apply the first matching verdict below to each claim. Comparable counterevidence takes precedence over coverage gaps. If sources conflict, check identity, time, definitions and authority before deciding; an unresolved conflict is not a verified counterexample.
+Lead with the affected decision in the operator's language. Resolve conflicts by identity, time, definitions and authority. Unresolved disagreement is not a counterexample. Apply the first matching verdict per claim.
 
 | Verdict | Use when |
 | --- | --- |
@@ -32,8 +32,8 @@ Use the operator's language. Lead with the decision affected, not with a list of
 | **PARTIAL** | A defined subset or bound for the same outcome, unit and time basis is supported, but not the full claim. State the narrower result explicitly. |
 | **UNVERIFIABLE** | Evidence is absent, incomparable or too ambiguous to support even a meaningful subset. Name the missing evidence. |
 
-Evidence of an earlier stage is not a subset of a later outcome. If only a relay receipt exists, acceptance may be **VERIFIED** but inbox delivery is **UNVERIFIABLE**, not **PARTIAL**. If delivery is independently confirmed for some intended recipients and unknown for the rest, the all-recipient claim is **PARTIAL**. A confirmed final non-delivery for one intended recipient contradicts that claim at the stated deadline, even when other receipts are missing.
+A prior stage is not a subset of the outcome. For delivery to everyone by a deadline: relay acceptance alone leaves delivery **UNVERIFIABLE**; confirmed delivery to some with the rest unknown is **PARTIAL**; one confirmed missed delivery means **CONTRADICTED**.
 
-Do not label an unexamined section verified. Record it as outside scope or not assessed, with the reason. Do not average verdicts. For a required discrepancy recommend correction; for a material gap withhold the affected conclusion. Preserve valid narrower findings. Separate an urgent observation needing escalation under the operator's policy from a reporting defect. Never initiate remediation or distribution as part of this review.
+Mark unexamined sections and explain why. Never average verdicts. Request corrections for discrepancies, withhold unsupported conclusions and retain narrower findings. Flag urgent observations separately under operator policy. No remediation or distribution.
 
 **Handoff:** claim and scope → reported vs independently observed value → evidence basis and coverage → verdict → impact and next authorized check. Identify whether the result concerns the original artifact, a reconstruction or current state. Use [worked examples](references/worked-examples.md) for sample decisions and a reusable output format.

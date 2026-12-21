@@ -6,15 +6,16 @@ description: Write, edit and independently review technical guides.
 
 Use for a README, wiki page, runbook, tutorial, technical article or reference card. Start with one sentence: who needs to do what, on which version, and how will they know it worked? Preserve the author's language, regional spelling and technical level unless asked to change them.
 
-## Choose the assignment
+## Choose the deliverable
 
-| Request | Deliver | Boundary |
+| Request | Return | Boundary |
 | --- | --- | --- |
-| Edit or format | A focused revision and a readable diff | Preserve meaning, quoted text, identifiers, commands, conditions and attribution. Flag suspected errors separately. |
-| Write or update | A usable draft for the intended reader | Verify the relevant sources and examples. Do not silently expand the target, supported versions or audience. |
-| Review only | Findings in order of impact, with locations, evidence and suggested corrections | Do not modify the source. Reading a procedure is not permission to run it. |
+| Edit or format | Focused diff, checks and concerns | Preserve meaning, quotes, identifiers, commands, conditions and attribution. Flag errors separately. A prose typo needs text and rendering checks, not whole-guide validation. |
+| Outline | Structure, source coverage, gaps and open decisions | Stop before drafting entries. |
+| Write or update | Draft, source revision, audience, versions, checks, recovery limits and blockers | Verify sources and examples within the agreed scope. |
+| Review only | Findings by impact, location, evidence and smallest correction or next check; note review limits | Neither edit nor execute the procedure. |
 
-A request for an outline stops at the outline. If a missing decision affects safety, accuracy, visibility or the destination, ask one focused question. Otherwise state a reasonable assumption and proceed. Use the smallest review that covers the consequences: a typo outside a command needs a text and rendering check, not a deployment rehearsal.
+Ask about missing decisions affecting safety, accuracy, visibility or destination. Otherwise state a reasonable assumption and proceed.
 
 ## 1. Find the right page and evidence
 
@@ -37,13 +38,6 @@ Follow [procedures and media](references/procedures-and-media.md) for command ch
 
 For a new or materially changed procedure, use the [reader review](references/reader-review.md) before recommending publication. A successful reader walkthrough is evidence of comprehension, not proof the commands work. See the [worked examples](references/worked-examples.md) for editing boundaries and failure cases.
 
-## 4. Hand off at the agreed boundary
+## 4. Verify publication separately
 
-Match the handoff to the assignment. Keep private evidence out of the public copy.
-
-- **Small edit:** show the changed passage or diff, the focused check and any material concern. Do not imply the rest of the page was verified.
-- **Outline only:** provide the structure, source coverage, gaps and open decisions. Stop before writing full entries.
-- **New or revised procedure:** give the draft, source revision, reader and versions, actual checks, recovery limits and unresolved blockers.
-- **Review only:** give prioritized findings with locations, evidence, impact and the smallest correction or next check. If none were found, state the limits of the review.
-
-A local draft, remote branch, review request, merge, site synchronization and verified reader access are separate states. Uploading media or opening a public review may expose content before merge. Obtain explicit authority for the intended destination and action. Never force synchronization, change navigation or access, execute a documented operation, or publish merely to confirm the instructions.
+Keep private evidence out of the public copy. Media uploads and public reviews can expose content before merge. Require approval for each destination and action. Distinguish draft, push, review, merge, site sync and reader access. Never force sync, change navigation or access, execute steps or publish just to check the guide.
