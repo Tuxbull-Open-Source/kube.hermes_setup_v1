@@ -76,6 +76,10 @@ See the [skills manual](docs/MANUAL_SKILLS.md) for examples and installation beh
 
 **Contributing skills:** [Check a skill for private data, portability and safe defaults before publishing.](docs/SKILL_CONTRIBUTING.md)
 
+### Optional model provider (manual setup)
+
+[Use a Claude subscription with Hermes](post-setup/CLAUDE_SUBSCRIPTION_PLAN.md) — Install the experimental Claude Code provider after deployment, sign in and verify access from a Webapp chat. The installer does not change your model.
+
 ### Optional skills (manual installation)
 
 These skills are not installed by any starter or by the Ansible option.
