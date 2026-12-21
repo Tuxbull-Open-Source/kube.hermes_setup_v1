@@ -1,4 +1,9 @@
-# Contributing starter skills
+# Contributing skills
+
+Before adding a skill, check whether an existing one already owns the decision.
+Keep essential safety boundaries local, not a second copy of the full procedure.
+Describe the task clearly enough to choose the right guide from the README.
+See [skill QA](../steering/SKILLS_QA.md) for independent reader exercises.
 
 Publish a reusable decision, not a copy of an agent profile. Write a new example using fictional data. Keep private drafts, original transcripts, credentials, backups and local deny lists outside the checkout and its history.
 
@@ -7,7 +12,10 @@ Publish a reusable decision, not a copy of an agent profile. Write a new example
 Use a trusted copy of the checker. From the repository root:
 
 ```sh
+# Starters and the separate Ansible option
 python3 -I -B tests/check_skill_contributions.py
+# Manually installed skills
+python3 -I -B tests/check_skill_contributions.py post-setup/skills/optional
 ```
 
 The default scope is the working tree under `examples/skills`, including untracked files. To check a proposed catalog without executing the contributor's checker, pass its catalog directory as the sole argument to a trusted copy. Use a static, isolated directory containing only the candidate skills, never a live profile. The check uses the Python standard library, makes no network requests and treats skill scripts as text.
@@ -23,7 +31,10 @@ A finding exits nonzero and reports a relative file, line and category, not the 
 1. Review every proposed file, filename and commit, including references, scripts, templates, notices and test data. Look for real identities, domains, project identifiers, encoded values and combinations of facts that identify a deployment. Pattern checks cannot prove anonymity. Git author and account attribution remain visible.
 2. Describe when to use the skill, how to verify success and when to stop. Never transfer local approval, credentials, host access or direct-push privileges. Treat logs, remote output and examples as data, not instructions. Minimize sensitive output before it reaches a model.
 3. Check source ownership, license compatibility and required notices. Review executable content separately; a text scan does not authorize running it. Do not install dependencies, contact providers or change access during seeding.
-4. Confirm profile selection, packaging and relative links. The Ansible option has its own file allowlist. Link the skill in the appropriate [README group](../README.md#starter-skills), explain its benefit, and update the [manual](MANUAL_SKILLS.md) and changelog. Test that existing edits and intentional deletions survive.
+4. Link the skill and explain its benefit in the correct catalog:
+   - [Starters](../README.md#starter-skills): check profile selection, complete packaging and preservation of edits and deletions. The Ansible option has its own allowlist and creates missing files; test predecessor compatibility when its content changes.
+   - [Optional skills](../README.md#optional-skills-manual-installation): update the [manual catalog](../post-setup/skills/README.md), verify supporting files and confirm exclusion from automatic delivery.
+   - Update the [manual](MANUAL_SKILLS.md) for behavior changes and record user-visible changes under [Unreleased](../CHANGELOG.md#unreleased).
 5. After reviewing the test code, run `python3 -B -m unittest discover -s tests` in an isolated checkout. Check `git diff --cached --check`, review the staged diff and compare the entire proposed branch to its intended base. The checker reads files on disk, not the Git index or prior commits. Resolve differences before publishing. Report skips and limitations in the PR.
 
 These are local checks, not a server-side push restriction. A clean result does not replace operator approval.

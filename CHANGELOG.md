@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+## v0.5.1 — Skills and recovery checks
+
+**Lab use only.** A successful backup is not proof of recoverability. With some
+older SSH bootstrap policies, backup capture can accept a configuration that
+restore preflight rejects. Upgrade checks do not enforce every backup check.
+Keep a known recoverable copy and verify recovery on an isolated target before
+relying on a backup. Automated restore still rejects token-enabled backups.
+
+### Skills and documentation
+
+- Document the experimental Claude subscription setup after deployment (#23).
+  The installer does not change the selected model.
+- Clarify skill delivery, separate the two contribution checks and document
+  cross-skill review scenarios. Limit the Ansible manual's example to the
+  reviewed local inventory and localhost.
+- Shorten optional guides and separate local draft approval from Git staging
+  (#21). Simplify workspace handoff and pending skill and memory reviews for
+  new specialist installations (#22).
+- Separate Ansible execution, Linux change approval and recovery verification
+  (#24). Recognize the exact pre-consolidation Ansible bootstrap policy during
+  configuration checks and restore preflight. Existing skill edits are retained.
+
 - Add an optional upstream skill reviewer for comparing installed guidance,
   protecting private information and preparing a contribution for approval.
 
@@ -36,11 +58,13 @@
 - Add read-only memory review and improve review of duplicate rules and mixed
   skill proposals for fresh Systems Architect and Systems Administrator installs.
 
+- Add a screenshot of the color-coded `configure.sh` menu to the README quickstart.
+
+### Backup and restore
+
 - Verify managed ConfigMap contents and file projections during backup capture
   and restore preflight. Nonstandard file selections or mounts require review
   before a backup can be accepted for recovery.
-
-- Add a screenshot of the color-coded `configure.sh` menu to the README quickstart.
 
 ## v0.5.0 — Private session tokens and setup guidance
 

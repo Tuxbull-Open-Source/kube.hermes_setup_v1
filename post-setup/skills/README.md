@@ -16,11 +16,13 @@ files or install their referenced skill collections automatically.
 - [`tbo-documentation-workflow`](optional/tbo-documentation-workflow/SKILL.md) — Check [sources and versions](optional/tbo-documentation-workflow/references/sources-and-versions.md), [procedures and media](optional/tbo-documentation-workflow/references/procedures-and-media.md) and [reader comprehension](optional/tbo-documentation-workflow/references/reader-review.md). See the [worked examples](optional/tbo-documentation-workflow/references/worked-examples.md). Include all four references.
 - [`tbo-skill-upstream-reviewer`](optional/tbo-skill-upstream-reviewer/SKILL.md) — Start read-only. See [comparison](optional/tbo-skill-upstream-reviewer/references/comparison.md), [privacy](optional/tbo-skill-upstream-reviewer/references/privacy.md), [review and approval](optional/tbo-skill-upstream-reviewer/references/review-and-approval.md) and [worked examples](optional/tbo-skill-upstream-reviewer/references/worked-examples.md). Include all four references. No automatic synchronization or publication.
 
+## Install a catalog skill
+
 No starter profile or Ansible bootstrap installs these skills. To add one manually:
 
 1. Review the chosen directory at a trusted commit. From the repository root run
    `python3 -I -B tests/check_skill_contributions.py post-setup/skills/optional`
-   using a trusted checker. Follow the [contribution checklist](../../docs/SKILL_CONTRIBUTING.md).
+   using a trusted checker. The default check alone excludes this catalog. See the [contribution checklist](../../docs/SKILL_CONTRIBUTING.md) and [skill QA](../../steering/SKILLS_QA.md).
 2. Verify the intended active profile and its actual skill store. Check for an
    existing skill with the same name in any category. Stop on conflicts or
    uncertain ownership. Do not change another profile or disable review settings.

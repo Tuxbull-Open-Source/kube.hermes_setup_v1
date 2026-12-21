@@ -8,15 +8,18 @@ A lightweight Kubernetes installer for the official Hermes Agent 1.x image and i
 Anyone who has the single token string and can reach the Webapp can sign in without a password, SSO or MFA.
 Access is off by default. [Existing installations, prerequisites and recovery](docs/CMD_MAINTENANCE.md#private-session-tokens).
 
-**[v0.5.0 — Private session tokens and setup guidance](CHANGELOG.md#v050--private-session-tokens-and-setup-guidance)**
-adds optional token access alongside native login or OIDC, field colors and suggested next steps.
-Existing installations need no configuration change. **Before opting in, keep a verified token-off backup:**
+**Before opting in, keep a verified token-off backup:**
 automated restore refuses backups captured with token access enabled.
 
-For a new installation, once the v0.5.0 tag is published:
+**[v0.5.1 — Skills and recovery checks](CHANGELOG.md#v051--skills-and-recovery-checks)**
+updates the specialist starters, adds six optional guides and checks managed
+configuration more strictly during backup and restore. Existing starter files
+are not refreshed. Review the recovery limits in the changelog before upgrading.
+
+For a new installation, once the v0.5.1 tag is published:
 
 ```sh
-git clone --branch v0.5.0 --depth 1 https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1.git
+git clone --branch v0.5.1 --depth 1 https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1.git
 cd kube.hermes_setup_v1
 ./configure.sh
 ```
@@ -72,7 +75,7 @@ Stock Hermes has no specialist skills. The Ansible option is independent of the 
 
 - [`tbo-ansible`](examples/skills/tbo-ansible/SKILL.md) — Resolve inventory targets, diagnose dependencies and test reversible playbooks.
 
-See the [skills manual](docs/MANUAL_SKILLS.md) for examples and installation behavior.
+See [what gets installed or recreated](docs/MANUAL_SKILLS.md#delivery-and-updates) and [how skill selection is tested](steering/SKILLS_QA.md).
 
 **Contributing skills:** [Check a skill for private data, portability and safe defaults before publishing.](docs/SKILL_CONTRIBUTING.md)
 
@@ -83,7 +86,7 @@ See the [skills manual](docs/MANUAL_SKILLS.md) for examples and installation beh
 ### Optional skills (manual installation)
 
 These skills are not installed by any starter or by the Ansible option.
-See [how to add an optional skill](post-setup/skills/README.md#local-catalog).
+See [how to add an optional skill](post-setup/skills/README.md#install-a-catalog-skill).
 
 - [`tbo-ansible-galaxy-publishing`](post-setup/skills/optional/tbo-ansible-galaxy-publishing/SKILL.md) — Verify the release source, track the Galaxy import and test the version users actually download.
 - [`tbo-installer-testing`](post-setup/skills/optional/tbo-installer-testing/SKILL.md) — Test fresh installs, upgrades and recovery. Check what users receive and what must stay unchanged.
