@@ -160,6 +160,8 @@ class Selection(unittest.TestCase):
                                                  'worked-examples'),
             'tbo-documentation-workflow': ('sources-and-versions', 'procedures-and-media',
                                            'reader-review', 'worked-examples'),
+            'tbo-skill-upstream-reviewer': ('comparison', 'privacy', 'review-and-approval',
+                                            'worked-examples'),
         }
         for name, topics in guides.items():
             self.assertIn(name, names)

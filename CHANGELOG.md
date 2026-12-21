@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Add an optional upstream skill reviewer for comparing installed guidance,
+  protecting private information and preparing a contribution for approval.
+
 - Add an optional technical documentation workflow for authors, editors and
   independent readers. No changes to automatic installation.
 
