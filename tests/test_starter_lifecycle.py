@@ -218,15 +218,25 @@ class StarterLifecycle(unittest.TestCase):
         with self.assertRaises(ValueError):
             restore.verify_config_objects(app, c, inventory)
 
+    def test_pre_consolidation_ansible_policy(self):
+        # Public source d18db5b, not the current seed.
+        skill = (Path(__file__).parent / 'fixtures' / 'ansible-skill-d18db5b.txt').read_text()
+        suffix = 'd03265fcfbfcd1ec'
+        self.assert_reviewed_archive(skill, suffix)
+        self.assert_backup_reconciliation_and_upgrade_plan(skill, suffix)
+
     def test_ms4_backup_reconciliation_and_upgrade_plan(self):
+        skill = (Path(__file__).parent / 'fixtures' / 'ansible-skill-ms4.txt').read_text()
+        self.assert_backup_reconciliation_and_upgrade_plan(skill, '3da59bcd471c9fcd')
+
+    def assert_backup_reconciliation_and_upgrade_plan(self, skill, suffix):
         import maintenance_backup as backup
         import maintenance_core as maintenance
         import reconcile
 
         c = dict(CONFIG, ansible_bootstrap='enabled', ssh_keygen='disabled')
-        skill = (Path(__file__).parent / 'fixtures' / 'ansible-skill-ms4.txt').read_text()
         deployed = app.revision_objects(c)
-        addon, pod = self.previous_ansible_objects(deployed, skill, '3da59bcd471c9fcd')
+        addon, pod = self.previous_ansible_objects(deployed, skill, suffix)
         resources = {(o['kind'], o['metadata']['name']): o for o in deployed}
 
         def lookup(config, kind, name, fields):
