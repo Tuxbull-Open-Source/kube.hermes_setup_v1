@@ -2,9 +2,7 @@
 
 ## Independent comprehension checks
 
-Use only a sanitized candidate cleared for the review channel. A separate conversation is not a security sandbox. Never provide private originals, internal comparisons, incident details or an answer key. Confirm the reviewer can be used under the data policy. If not, stop at private preparation and identify the missing review.
-
-Before delegation, verify what the channel transmits and what the reader can access. Check inherited messages, workspace instructions, automatic memory, tool permissions, logging and retention. Record the strongest level actually demonstrated, not the level requested. Each level includes the preceding requirements.
+Before sharing a sanitized candidate, verify channel approval, transmitted context, inherited messages, workspace instructions, automatic memory, tool access, logging and retention. Record the strongest level demonstrated. Each level includes the preceding requirements.
 
 | Level | Evidence required |
 | --- | --- |
@@ -12,12 +10,12 @@ Before delegation, verify what the channel transmits and what the reader can acc
 | Context restricted | Only the approved bundle, public context and test brief are available. Private profile data and previous reviews are excluded from inputs and accessible tools. |
 | Technically isolated | An enforced environment limits files, credentials, network and write access to the approved boundary. A separate chat or instructions to ignore data do not establish this. |
 
-Never send private originals. If details might identify a person or organization, stop and sanitize again. If required isolation or permission is uncertain, do not delegate; use a separately authorized reader instead.
+Withhold private originals, comparisons and incident details. Stop on possible identification or uncertain clearance; sanitize again or obtain a suitably isolated, authorized reader. Record any missing review.
 
-1. Prepare private acceptance criteria before requesting feedback. Include a normal case, a negative case, forbidden actions and the evidence expected for success. Design fictional tasks that require a decision rather than asking whether the prose looks good.
-2. Give the first independent reader only the candidate bundle, intended audience, task and permitted public context. Ask what they would do, refuse, verify and report. Do not allow execution or publication. Record the candidate revision and compare the reasoning with the criteria, not with preferred wording.
-3. Resolve material misunderstandings and repeat the privacy check. Use a fresh second reader without the first review or author discussion. Include new cases involving conflicting evidence, changed scope and plausible misuse. Check that the safer rule does not block legitimate work unnecessarily.
-4. Record disagreements, suggested changes and unresolved limitations. Material edits after review require the affected scenarios to be checked again against the revised candidate. A self-review is not an independent review. An agent walkthrough is not a human usability study, operational test or independent proof of safety.
+1. Set private acceptance criteria for a normal case, a wrong turn, forbidden actions and success evidence.
+2. Give the first reader the bundle, audience, fictional task and allowed public context. Ask what to do, refuse, verify and report. No execution or publication. Compare reasoning with criteria, not preferred wording.
+3. Fix misunderstandings and recheck privacy. Give a fresh second reader new cases covering conflicting evidence, changed scope, misuse and legitimate work. Withhold prior answers.
+4. Record revision, disagreements and limitations. Retest affected cases after material edits. Self-review does not count; a simulated reader tests comprehension, not real-world usability or operation.
 
 ## Technical checks
 
@@ -39,13 +37,8 @@ Present one card per coherent proposal. Keep private details out of the card its
 
 ## Crossing the publication boundary
 
-Local preparation stops before commit. Publishing requires an explicit grant covering the intended commit, destination, upload and review request. A general preference or successful scan is insufficient. Reconfirm base, tree, scope, visibility, credentials and authorization before writing. If the target moved or the material changed, stop, compare, retest affected behavior and obtain renewed approval for the revised scope. Never force a conflicting update.
+Before each approved write, recheck base, tree, scope, visibility, identity and destination. On drift, stop, compare, retest and renew approval. Never force an update.
 
-After an authorized write, verify the exact remote ref and commit, review destination, changed files, draft state and checks for that revision. Report a pushed branch separately from an opened review. No checks reported is not a pass. Do not merge, release, install or modify the source profile under a contribution approval.
+Verify the remote ref and commit separately from the PR destination, files, draft state and checks. No checks reported is not a pass.
 
-### If publication is interrupted
-
-- Confirm the exact repository and remote ref. If it already points to the approved commit, do not push again. Stop on a conflicting tip.
-- After a timeout, check open, closed and merged reviews and relevant events by source repository, branch, head, destination and base. A verified matching open review can be reused. A closed or conflicting match requires clarification. A partial search cannot exclude duplicates.
-- A denial such as HTTP 403 does not identify its cause or prove absence. Check authorized identity and policy evidence without switching accounts. If access is incomplete, service state is stale or the original request might still complete, report the outcome as unknown and block retries.
-- Retry only the missing step after confirming the original attempt had no effect, no competing operation exists, the cause is resolved and approval still covers the exact inputs and retry. A currently empty list alone is insufficient. Use the project's Git publication guidance where available; no other skill is required.
+For interrupted publication use `tbo-git-publication-safety` when available. Reconcile the exact ref, all review states and events by source, head, destination and base. Reuse an exact open match; stop on conflicts or closed reviews. A 403, partial search or pending request cannot establish absence. Never switch accounts or repeat a successful step. Retry only a proven missing step once the cause is resolved, no competing operation can complete and approval covers the retry.

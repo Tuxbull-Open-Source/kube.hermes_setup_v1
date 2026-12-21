@@ -4,7 +4,7 @@ description: Verify Git publication, reviews, merges and releases.
 ---
 # Publish only the reviewed change
 
-Use when preparing a Git contribution, publishing a branch, opening or merging a pull request (PR) or merge request (MR), or publishing a tag or release. A local preview is not a publication. Installing this guide grants no permissions. Use the operator's language.
+Verify Git changes from local preparation through branch, PR/MR, merge, tag and release. A preview is not publication. Report in the operator's language.
 
 ## 1. Identify the operation and stop point
 
@@ -32,8 +32,8 @@ If a request times out, returns an unexpected error or disagrees with a read-bac
 
 ## 4. Hand off verifiable results
 
-Separate the outcome of an attempt from permission to continue. **Verified** requires independent read-back of the intended result. **Failed** means a confirmed rejection or mismatch; **unknown** means the effect cannot be established. **Pending** requires positive evidence of ongoing work. **Blocked** means a prerequisite prevents the next action. Use **not requested** for steps outside scope. For example, a rejected PR request can be failed while a retry is blocked and the earlier push remains verified.
+Report each step as **verified** (independent read-back), **failed** (confirmed rejection or mismatch), **pending** (observed in progress), **unknown** (effect unclear) or **not requested**. Mark the next action **blocked** if a prerequisite is missing. A failed PR request can leave a verified push and a blocked retry.
 
-For each step report **verified**, **pending**, **blocked**, **unknown**, **failed** or **not requested**. State the exact tested and published revisions, destination, safe review link, relevant checks and missing evidence. Distinguish your actions from another actor's. Record any partial exposure, remaining local work and the next authorized check. Do not claim a merge or release solely from a successful command, a closed review or an absent branch. Do not delete branches or worktrees automatically.
+Give tested and published revisions, destination, safe review link, checks, gaps and next authorized check. Identify who acted, partial exposure and remaining local work. Neither a closed review nor an absent branch proves integration. Keep branches and worktrees unless removal is approved.
 
 Use the [practice cases](references/practice-cases.md) to rehearse decisions without real credentials, network requests or publication.
