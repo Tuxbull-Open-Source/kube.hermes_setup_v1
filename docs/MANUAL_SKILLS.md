@@ -1,10 +1,27 @@
-# Skill write approval (MS1)
+# Using and reviewing skills
+
+## Delivery and updates
+
+| Source | When files appear | What happens after an edit or deletion |
+| --- | --- | --- |
+| [Specialist starters](../README.md#starter-skills) | Once on first install. Stock selects no specialist skills. | Completed installs preserve edits and deletions. Only a pending starter transaction requires the original selection and bundle to resume. |
+| [Ansible option](MANUAL_ANSIBLE.md#runtime-contract) | Independently of the starter, when enabled. | Bootstrap preserves edits but can recreate missing managed templates, including the Ansible skill. Disabling it does not uninstall files. |
+| [Optional catalog](../post-setup/skills/README.md#install-a-catalog-skill) | Only by an approved manual installation in the intended profile. | No automatic updates or repairs. Check ownership and preserve local edits before replacing or removing files. |
+
+To add a guide to an existing profile, review and install it separately. Never
+reset the starter receipt to obtain a newer copy. For release history see the
+[changelog](../CHANGELOG.md).
+
+## Skill write approval
 
 The installer defaults **`skills_write_approval: true`**, including when a legacy
 saved configuration omits the field. This deliberately differs from upstream
 v1.0.2's default `skills.write_approval: false`. Existing explicit `false` is honored.
 
-Use the normal configure → install → doctor lifecycle:
+For a **fresh** installation use interactive setup or provide the
+[required configuration and mode-specific answers](CMD_CONFIGURE.md#configure-inputs-and-desired-state).
+The following **update** assumes a complete saved configuration. Review the
+selected target and proposed changes before approving installation:
 
 ```sh
 HERMES_SETUP_SKILLS_WRITE_APPROVAL=true ./configure.sh --non-interactive
@@ -20,54 +37,27 @@ HERMES_SETUP_SKILLS_WRITE_APPROVAL=true ./configure.sh --non-interactive
   saved configuration > default. Configure saves the legacy default explicitly once;
   repeat configure with no changes is byte/mtime stable.
 
-## Contributing starter skills
+## Contributing skills
 
 Before pushing a contribution, follow the [offline checks and review checklist](SKILL_CONTRIBUTING.md).
 The checker reads candidate source files, not installed profiles. It does not
 run during installation or change the approval policy.
 
-## Guided review skill (v0.4.1)
+## Review pending changes
 
-Both Systems Architect and Systems Administrator starter selections include
-[`tbo-skill-reviewer`](../examples/skills/tbo-skill-reviewer/SKILL.md). The supplied
-skill is delivered unchanged during fresh installation; Stock Hermes remains empty.
-This addition is not part of the already published v0.4.0 tag.
+Both specialist starters include these chat commands. Choose the active
+profile's queue by what would change:
 
-Invoke it in the agent chat after installation:
+- [`/tbo-skill-reviewer`](../examples/skills/tbo-skill-reviewer/SKILL.md) checks
+  the actual diff, whether the rule would change a decision, and whether a mixed
+  batch contains independent edits worth preserving.
+- [`/tbo-memory-reviewer`](../examples/skills/tbo-memory-reviewer/SKILL.md)
+  compares proposed facts and preferences with current entries, including
+  what a replacement would lose. It does not enable memory approvals.
 
-```text
-/tbo-skill-reviewer
-```
-
-It inspects the active profile's actual pending queue and diffs, presents one
-entry or related batch at a time, and suggests apply, revise or discard. Each
-approval or rejection still requires the operator's decision. It does not enable
-background monitoring, review another profile, or change the approval policy.
-
-Existing installations are not reseeded by an installer update. Adding the skill
-to an existing agent requires a separately requested profile-local installation;
-do not reset the starter receipt or overwrite customized skills to obtain it.
-
-## Reviewing skills and memory (Unreleased)
-
-On fresh Systems Architect and Systems Administrator installations, use
-`/tbo-skill-reviewer` to check whether a proposed rule would have changed the
-original decision. It flags duplicate guidance and accounts for unrelated edits
-before recommending that a mixed batch be discarded.
-
-To review proposed changes to persistent facts or preferences, invoke
-[`tbo-memory-reviewer`](../examples/skills/tbo-memory-reviewer/SKILL.md):
-
-```text
-/tbo-memory-reviewer
-```
-
-The memory reviewer summarizes what would be added, overwritten or lost.
-It does not write memory or enable memory approvals. It needs read-only access
-to the active profile's pending proposals and current entries. If the installed
-Hermes version cannot provide them, it reports the limitation instead of
-assuming there is nothing to review. Neither reviewer approves changes for you.
-Stock Hermes and previously seeded installations receive no new files.
+Review one decision at a time. Neither reviewer applies decisions for you,
+monitors in the background or inspects another profile. Inaccessible proposals
+are not an empty queue. Verify the resulting files or entries after deciding.
 
 ## Git previews and shared checkouts
 
@@ -76,7 +66,7 @@ commit in a preview with the current PR head. If they differ, the newer commit
 has not been verified by that test. Updating a shared branch is a separate
 operation: the [Git guide](../examples/skills/tbo-workspace-git/references/safe-previews.md)
 explains when to stop instead of overwriting local work. No checkout, fetch or
-test runs during skill installation. Existing installations are not reseeded.
+test runs during skill installation.
 
 ## Linux operations (Systems Administrator only)
 
@@ -91,9 +81,8 @@ Choose additional checks for
 [log delivery](../examples/skills/tbo-linux-change-safety/references/log-forwarder-rollout.md) or
 [desktop triggers](../examples/skills/tbo-linux-change-safety/references/desktop-session-hooks.md).
 These guides run no commands at installation and grant no operational access.
-Existing installations are not reseeded.
 
-## Package verification skill (v0.4.1)
+## Package verification skill
 
 Both specialist starters also select
 [`tbo-linux-package-verification`](../examples/skills/tbo-linux-package-verification/SKILL.md).
@@ -107,10 +96,9 @@ resolution and trusted provenance, with APT and DNF/RPM inspection paths.
 This is guidance, not an automatic package audit or an installation permission.
 Seeding installs no tools and performs no package-manager operations. Metadata
 refreshes, downloads, repository/key changes and installations require separately
-authorized scope. Signature checks must not be silently bypassed. The skill is
-first-install-only, absent from Stock, and not in the published v0.4.0 tag.
+authorized scope. Signature checks must not be silently bypassed.
 
-## Cross-component configuration skill (v0.4.1)
+## Cross-component configuration skill
 
 Only Systems Architect selects
 [`tbo-cross-component-configuration`](../examples/skills/tbo-cross-component-configuration/SKILL.md).
@@ -127,11 +115,7 @@ timeouts, upload limits, retries, retention, authentication, transition risks an
 end-to-end verification. Its output is a design/change plan, not authorization to
 modify services or external providers. No tools are installed by seeding.
 
-Delivery is first-install-only and preserves later edits and intentional deletions.
-Administrator, Stock and existing deployments receive no new skill from this
-change. This addition is not part of the published v0.4.0 tag.
-
-## Security standards verification skill (v0.4.1)
+## Security standards verification skill
 
 Both Systems Architect and Systems Administrator select
 [`tbo-security-standards-verification`](../examples/skills/tbo-security-standards-verification/SKILL.md).
@@ -150,11 +134,7 @@ log/CVE validation remains a separate workflow; an alert is not proof of a
 vulnerability, exploitation or a standards violation. This skill grants no access,
 installs no tools, starts no scans and authorizes no remediation or certification.
 
-Delivery is first-install-only, with operator edits and intentional deletions
-preserved. Stock and existing deployments are unchanged; the published v0.4.0
-tag does not include this addition.
-
-## Backup and recovery verification skill (v0.4.1)
+## Backup and recovery verification skill
 
 Only Systems Administrator selects
 [`tbo-backup-recovery-verification`](../examples/skills/tbo-backup-recovery-verification/SKILL.md).
@@ -175,11 +155,7 @@ decision. A metadata-only mandate or missing recovery objective does not block
 useful authorized checks. Technical recovery evidence remains separate from
 root-cause analysis and compliance judgments.
 
-The skill is now part of the Administrator starter selection, not a separate
-optional installer switch. Seeding installs no backup tools, creates no schedules
-and runs no backups or restores. Architect and Stock are unchanged. Delivery is
-first-install-only, preserves operator edits/deletions and does not update existing
-deployments. This addition is not part of the published v0.4.0 tag.
+Seeding installs no backup tools, creates no schedules and runs no backups or restores.
 
 ## Ansible and temporary labs
 
@@ -196,7 +172,7 @@ results: an allocated primary IP may still incur charges after server deletion.
 Neither skill grants remote access or permission to create or delete resources.
 Existing customized skills are not overwritten by these template changes.
 
-## Canonical Ansible role development (v0.4.2)
+## Canonical Ansible role development
 
 Both specialist starters retain `tbo-ansible-role-template`, now a guidance-only
 skill. The role template lives exclusively at
@@ -211,8 +187,7 @@ local edits belong in application tasks, variables, handlers and supporting file
 RoleName must match actual consumer calls. Existing work and destination Git
 metadata are preserved; publication remains separate from local development.
 
-This correction is not in v0.4.1. Existing agents are not reseeded, and previously
-installed example files are not automatically deleted. Tests verify guidance-only
+Previously installed example files are not automatically deleted. Tests verify guidance-only
 packaging and preservation, not a live implementation of a derived role.
 
 ## Managed ownership and enforcement

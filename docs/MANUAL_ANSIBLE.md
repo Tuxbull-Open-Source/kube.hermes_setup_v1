@@ -9,7 +9,10 @@ It does not activate or modify Hermes' Python environment.
 
 For a new installation, select `enabled` at the configure prompt, or put
 `"ansible_bootstrap": "enabled"` in non-secret preseed answers. The workspace shares the home PVC.
-For an existing installation:
+
+**Existing installation:** use the following only if the matching addon venv
+already exists and works. This procedure cannot install a missing environment
+or repair an incomplete one. Fresh installs create the addon during init.
 
 ```sh
 HERMES_SETUP_ANSIBLE_BOOTSTRAP=enabled ./configure.sh
@@ -21,10 +24,8 @@ Review all suggested values and confirm saving; Enter retains each suggestion. F
 automation use `HERMES_SETUP_ANSIBLE_BOOTSTRAP=enabled ./configure.sh --non-interactive`
 (or a partial `--from` JSON file). With no other overrides, only the saved Ansible
 choice changes. Configuration ENV is not applied by install or doctor. Install checks the base
-release and existing addon **before restarting** the gateway. Existing deployments
-must already have a matching, usable addon venv; a missing, incomplete, incompatible
-or mismatched environment stops reconciliation without repair. Fresh installations
-create the addon during init. Interrupted addon creation is not automatically repaired.
+release and existing addon **before restarting** the gateway. A mismatch stops
+reconciliation without repair.
 
 Reconciliation creates a content-addressed, immutable `gateway-ansible-*` ConfigMap
 and patches only the init command/capabilities/mounts and gateway command/mounts.
@@ -54,7 +55,7 @@ Unchanged repeat install verifies without writes or a restart.
   `/opt/data/workspace/ansible` (the Ansible project, or **ansible-home**).
   The `tbo-ansible` skill is seeded at `/opt/data/skills/tbo-ansible/SKILL.md`,
   the default instance's supported `$HERMES_HOME/skills` location. Named profiles
-  are not changed. The skill links the workspace README. `AGENTS.md` supplies
+  are not changed. A later enabled bootstrap can recreate a deleted skill or template. `AGENTS.md` supplies
   local project context when working in the Ansible directory; existing context
   files are not modified. Start a new session or explicitly load `/tbo-ansible`.
   Existing files, including customized examples and skills, are never overwritten. Symlinked
@@ -219,7 +220,11 @@ Earlier deployments: see [guide](../archive/bevore_v0.3.0_deployment.md).
 
 ## Verify in the main container
 
-First inspect your inventory/playbook changes; never execute unreviewed user examples.
+Use this only for the reviewed starter. Before any Ansible command, check the
+config, inventory sources and scripts, variables, plugins, callbacks and playbook.
+Confirm the effective connection for `localhost` is local, with no delegation,
+remote lookups or other external actions. Stop if uncertain: even listing hosts or
+checking syntax can run code. `local` is a group, not a safety boundary.
 The official wrapper below drops to UID/GID 10000 and restores the gateway's scoped
 PATH without displaying environment variables or credentials. Replace the namespace
 and use your authorized kubectl transport/context.
@@ -234,9 +239,22 @@ kubectl -n NAMESPACE exec deployment/gateway -c gateway -- \
     cd /opt/data/workspace/ansible
     /opt/data/uv/bin/uv --no-cache pip check --python /opt/data/addon-venv/bin/python
     ansible --version
-    ansible-inventory --graph
-    ansible-playbook --syntax-check playbooks/ping-local.yml
-    ansible-playbook playbooks/ping-local.yml -e ansible_python_interpreter=/opt/data/addon-venv/bin/python
+    ansible-inventory -i inventory/hosts.ini --graph
+    ansible-playbook -i inventory/hosts.ini --limit localhost --list-hosts playbooks/ping-local.yml
+    ansible-playbook -i inventory/hosts.ini --limit localhost --syntax-check playbooks/ping-local.yml
+  '
+```
+
+Continue only if the checks passed and the play listed **only** `localhost`.
+Recheck the context and use the same namespace and unchanged inputs:
+
+```sh
+kubectl -n NAMESPACE exec deployment/gateway -c gateway -- \
+  /usr/bin/env PATH=/command:/usr/bin:/bin /command/with-contenv \
+  /opt/hermes/docker/main-wrapper.sh /bin/sh -ec '
+    export PYTHONDONTWRITEBYTECODE=1
+    cd /opt/data/workspace/ansible
+    ansible-playbook -i inventory/hosts.ini --limit localhost playbooks/ping-local.yml -e ansible_python_interpreter=/opt/data/addon-venv/bin/python
   '
 ```
 
@@ -247,7 +265,7 @@ uv dry-run/conflict refusal and repeat preservation; it performs no Galaxy insta
 or remote Ansible execution.
 An existing user's `interpreter_python=auto_silent` is preserved; the explicit
 playbook argument makes this acceptance check use the pinned addon interpreter.
-A second bootstrap can be invoked through the same wrapper with
+A second bootstrap can write missing files. Only in an approved disposable test with all files present, use the same wrapper with
 `/opt/hermes/.venv/bin/python -I -B /opt/ansible-bootstrap/ansible_bootstrap.py`.
 It must report a matching environment and **0 files created**.
 
@@ -263,12 +281,15 @@ Select `disabled` in the walkthrough, or save with
 then run normal `install.sh` and approve its plan. This removes the
 init/PATH integration, **not** installed packages, templates, user data or the
 Ansible ConfigMap. Removal/cleanup is a separate operator decision; there is no
-uninstaller or automatic package upgrade. Normal install also
-accepts the reviewed pre-skill policy `gateway-ansible-925d41c6f39af8cc` and
-pre-AGENTS policy `gateway-ansible-190e41d846b8d1a0`, and pre-dependency policy
-`gateway-ansible-eeedd504835abd5b`, validates the full content
-digest and the existing release, and moves to the new content-addressed seed
-policy with one gateway restart. The old ConfigMap is
-retained; all existing files, auth/provider state and the home PVC are preserved. Unknown
-policy revisions or drift stop without overwrite.
-A repeat reconcile/install is read-only.
+uninstaller or automatic package upgrade.
+
+## Previous bootstrap policies
+
+For the exact accepted Ansible predecessors see `ansible-bootstrap` in
+[`reviewed_feature_baseline`](../lib/installer.py). A ConfigMap name alone is
+not evidence: the full content digest and the release configuration must match.
+This includes the pre-consolidation template from `d18db5b` (PR #24).
+Unknown revisions or drift require investigation, not a relaxed check.
+An approved migration to a new seed policy can restart the gateway. The old
+ConfigMap and existing home files are retained. Configuration acceptance is not
+a test of restored user data. See the [offline coverage](../steering/SKILLS_QA.md).
