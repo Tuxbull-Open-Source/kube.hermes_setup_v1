@@ -24,7 +24,7 @@ Saving the configuration and initial skill selection does not deploy anything. L
 
 For an **existing installation**, use its original checkout and saved configuration. Start with `./maintenance.sh status`. To change skills without reinstalling, [plan and apply changes](#starter-skills).
 
-**Session tokens bypass password, SSO and MFA checks.** Keep them off on public endpoints. On a trusted LAN or behind a VPN, keep a verified token-off backup before opting in: automated restore rejects backups captured with token access enabled. See [private session tokens](docs/CMD_MAINTENANCE.md#private-session-tokens).
+**Session tokens bypass password, SSO and MFA checks.** Keep them off on public endpoints. Use them only on a trusted LAN or behind a VPN. Restoring a compatible backup leaves session-token access off, even if it was enabled at capture. Verify primary login before issuing a fresh token. See [private session tokens](docs/CMD_MAINTENANCE.md#private-session-tokens).
 
 ![Hermes Webapp desktop with chat navigation on the left, an active conversation in the center, and a terminal running an Ansible localhost check on the right.](docs/images/hermes-webapp-desktop.png)
 
@@ -126,7 +126,7 @@ installer's source checkout. `plan` and `upgrade` manage the deployed Hermes ima
 and reviewed settings. Neither release discovery nor source switching upgrades an
 application automatically.
 
-**Recovery:** Online backups are best effort, not application-consistent snapshots. Restore replaces data and requires confirmation. Before upgrading a customized installation, verify that you have a recoverable backup and review the [recovery limits](docs/CMD_MAINTENANCE.md#validation-and-remaining-acceptance).
+**Recovery:** Online backups are best effort, not application-consistent snapshots. Restore replaces data and requires confirmation. For native login, use a private terminal: restore generates a new password and signing key and shows the password once. OIDC stays provider-managed. See [login recovery](docs/CMD_MAINTENANCE.md#clean-restore). Before upgrading a customized installation, verify that you have a recoverable backup and review the [recovery limits](docs/CMD_MAINTENANCE.md#validation-and-remaining-acceptance).
 
 ## Prerequisites
 

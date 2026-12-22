@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Restore compatible installer backups taken with session-token access enabled using only the
+  primary login. Validate the archived configuration first, then verify the token-free policy,
+  stopped gateway and saved settings before resuming. No old token is restored or new token issued.
+  The existing destructive restore confirmation and other recovery limitations still apply.
+- **Native login change:** restore keeps the username, issues a new random password and signing key,
+  and displays the password once on a private terminal. No extra prompt or CLI flag. OIDC login
+  stays with the identity provider. Protect older archives: they may still contain historical keys.
+
 ## v0.6.0 — TBO Skill Manager
 
 **Lab use only.** Choose a starter in `./configure.sh`, refine it with

@@ -1192,6 +1192,11 @@ def basic_secret(c, stdin):
         and all(ch.isprintable() for ch in password),
         "Use 12–1024 bytes of printable password text, one line.",
     )
+    return native_secret(c, password)
+
+
+def native_secret(c, password):
+    """New immutable password hash and signing key for a fresh login boundary."""
     salt = secrets.token_bytes(16)
     dk = hashlib.scrypt(password.encode(), salt=salt, n=16384, r=8, p=1, dklen=32)
     encoded = "$".join(
