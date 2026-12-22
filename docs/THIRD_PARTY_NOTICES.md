@@ -8,8 +8,9 @@ at commit `019b9147e97c12631c25990930dc822abe2b56c7` are covered by the upstream
 MIT license below. Paths, interpreter settings and SSH behavior were adapted;
 see [template provenance](MANUAL_ANSIBLE.md).
 
-This notice preserves the upstream license for copied material; it does not
-assign a new license or copyright ownership to the rest of this repository.
+This notice preserves the upstream license for copied material. The rest of
+this repository is licensed under the MIT License in [LICENSE](../LICENSE),
+unless a file or directory states otherwise.
 
 MIT License
 
