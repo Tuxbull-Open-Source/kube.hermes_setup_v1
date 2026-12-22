@@ -80,6 +80,15 @@ def parser():
     token = sub.add_parser('session-token', help='Show, rotate or disable private LAN/VPN access (never public Internet).')
     token.add_argument('token_action', choices=('show', 'rotate', 'disable'),
                        help='show: confirmed private terminal, read-only. rotate/disable: restart the gateway.')
+    skill = sub.add_parser('skill', help='Select initial skills or plan and apply live changes.')
+    commands = skill.add_subparsers(dest='skill_command', required=True)
+    commands.add_parser('apply', help='Confirm the saved live plan.').add_argument('--config', default=argparse.SUPPRESS)
+    manage = commands.add_parser('manage')
+    manage.add_argument('--config', default=argparse.SUPPRESS, help='protected instance configuration')
+    mode = manage.add_mutually_exclusive_group()
+    mode.add_argument('--initial', action='store_true', help='Offline first-install selection only.')
+    mode.add_argument('--demo', action='store_true',
+                        help='Simulated profiles only. No configuration, cluster or file changes.')
     extensions = {}
     for name in ('maintenance_backup', 'maintenance_credentials'):
         if importlib.util.find_spec(name) is not None:
@@ -104,6 +113,9 @@ def main(argv=None):
     os.umask(0o077)
     p, extensions = parser()
     args = p.parse_args(argv)
+    if args.command == 'skill' and getattr(args, 'demo', False):
+        from skill_screen import demo
+        return demo(ROOT)
     release_command = getattr(args, 'release_command', None)
     if release_command == 'check':
         from maintenance_release import check_release
@@ -115,6 +127,20 @@ def main(argv=None):
     app.require(not any(x.is_symlink() for x in (path, *path.parents)) and path.is_file()
                 and path.stat().st_mode & 0o7777 == 0o600, 'Use a regular protected mode-600 configuration, without symlinks.')
     c = app.validate(app.load(path))
+    if args.command == 'skill':
+        if args.skill_command == 'apply':
+            from skill_apply import apply
+            return apply(app, ROOT, path, c)
+        if not args.initial:
+            from configure_guidance import observe
+            state, _ = observe(app, c, c)
+            if state == 'Existing gateway':
+                from skill_apply import manage_live
+                return manage_live(app, ROOT, path, c)
+            app.require(state == 'Namespace absent',
+                        'Target unavailable or ambiguous. Check status. Use --initial for offline selection only.')
+        from skill_selection import manage
+        return manage(app, ROOT, path, c)
     showing = args.command == 'session-token' and args.token_action == 'show'
     if showing:
         app.require(path.stat().st_uid == os.getuid() and path.parent.stat().st_mode & 0o7777 == 0o700,

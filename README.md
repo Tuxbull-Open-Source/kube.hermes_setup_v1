@@ -11,15 +11,15 @@ Access is off by default. [Existing installations, prerequisites and recovery](d
 **Before opting in, keep a verified token-off backup:**
 automated restore refuses backups captured with token access enabled.
 
-**[v0.5.1 — Skills and recovery checks](CHANGELOG.md#v051--skills-and-recovery-checks)**
-updates the specialist starters, adds six optional guides and checks managed
-configuration more strictly during backup and restore. Existing starter files
-are not refreshed. Review the recovery limits in the changelog before upgrading.
+**[v0.6.0 — TBO Skill Manager](CHANGELOG.md#v060--tbo-skill-manager)**
+customizes starter skills before installation and supports explicitly confirmed changes on a running gateway.
+Try `./maintenance.sh skill manage --demo` without a cluster. Existing skills are not automatically refreshed.
+Review the recovery limits in the changelog before upgrading.
 
-For a new installation, once the v0.5.1 tag is published:
+For a new installation, once the v0.6.0 tag is published:
 
 ```sh
-git clone --branch v0.5.1 --depth 1 https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1.git
+git clone --branch v0.6.0 --depth 1 https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1.git
 cd kube.hermes_setup_v1
 ./configure.sh
 ```
@@ -45,6 +45,14 @@ Saving configuration does not deploy. The [MS4 QA report](steering/MS4_QA.md) re
 | **Local or SSH-based management** | Run kubectl locally or on a selected SSH administration host, without installer-side sudo. |
 
 ### Starter skills
+
+**[TBO Skill Manager](docs/CMD_MAINTENANCE.md#tbo-skill-manager)** — run `./maintenance.sh skill manage`
+after configuration to customize a starter, or later to compare installed skills and plan changes.
+Only `./maintenance.sh skill apply` confirms and writes a live plan.
+
+![Skill Manager demo showing 21 catalog skills, one update and one optional installation selected](docs/images/skill-manage.png)
+
+*Offline demo: press M to switch views. No files are installed or changed.*
 
 Stock Hermes has no specialist skills. The Ansible option is independent of the starter profile.
 
@@ -83,10 +91,14 @@ See [what gets installed or recreated](docs/MANUAL_SKILLS.md#delivery-and-update
 
 [Use a Claude subscription with Hermes](post-setup/CLAUDE_SUBSCRIPTION_PLAN.md) — Install the experimental Claude Code provider after deployment, sign in and verify access from a Webapp chat. The installer does not change your model.
 
-### Optional skills (manual installation)
+<a id="optional-skills-manual-installation"></a>
 
-These skills are not installed by any starter or by the Ansible option.
-See [how to add an optional skill](post-setup/skills/README.md#install-a-catalog-skill).
+### Optional skills
+
+No starter or Ansible option includes these by default. For example, choose Administrator in
+`./configure.sh`, then add two optional skills in `./maintenance.sh skill manage` before `./install.sh`.
+On an existing gateway, save a plan and use `./maintenance.sh skill apply` for the default profile.
+For other profiles see [how to add an optional skill](post-setup/skills/README.md#install-a-catalog-skill).
 
 - [`tbo-ansible-galaxy-publishing`](post-setup/skills/optional/tbo-ansible-galaxy-publishing/SKILL.md) — Verify the release source, track the Galaxy import and test the version users actually download.
 - [`tbo-installer-testing`](post-setup/skills/optional/tbo-installer-testing/SKILL.md) — Test fresh installs, upgrades and recovery. Check what users receive and what must stay unchanged.

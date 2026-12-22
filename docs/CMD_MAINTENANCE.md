@@ -1,5 +1,36 @@
 # maintenance.sh — inspect, back up and recover an installation
 
+## TBO Skill Manager
+
+- New setup: `./configure.sh` → `./maintenance.sh skill manage` → `./install.sh`.
+  Choose a starter in configuration, then add or omit individual skills. With an absent namespace,
+  saving writes only the first-install selection. `manage --initial` selects this offline mode explicitly.
+- Running gateway: `./maintenance.sh skill manage` compares the default profile with this checkout.
+  Filter with `/`, inspect files with Enter, cycle actions with Space or X (including Remove),
+  or use U for unchanged installations with a different catalog. S then Y saves a local plan;
+  R then S and Y clears it. Q leaves the saved plan alone. Try `skill manage --demo` without a cluster.
+- `./maintenance.sh skill apply` shows target and actions. Check Velero coverage before confirming once
+  (default No). This replaces or removes whole directories including local changes. No separate backup,
+  restart or automatic rollback. An enabled Ansible bootstrap may recreate a removed add-on skill.
+  Check discovery in a new session after file verification.
+
+Original means a match to a verified delivery; Matches means catalog equality without that evidence.
+A verified live apply saves hashes for the applied files and verified starter baselines locally.
+Without that history, a changed starter bundle may no longer be reproducible. In that case equality
+is not proof of origin, and U skips unverified files. U adds all eligible updates even when filtered;
+it does not clear other selections. Update means different, not necessarily newer. Modified, Diverged, Unknown and Incomplete need individual
+review. Resolve conflicts or additional untracked entries manually. Only use a trusted checkout.
+Private `*.skill-plan.json` and `*.skill-state.json` alongside the configuration store actions and
+comparison metadata, not copies of skills. A changed target or file invalidates the plan. Avoid concurrent
+edits. Linux atomic directory renames are required; a batch can complete only partly. After interruption,
+open `skill manage` and compare the affected skills with the attempted plan. Never assume a timeout
+means nothing changed. An unresolved `.skill-stage-*` entry in the home volume blocks writes; it may
+contain displaced files. Preserve it and investigate the operation before any manual recovery.
+Once the old operation has stopped, staging is resolved and results are understood, use R, S, Y to
+clear the attempted plan locally. With the same target, the manager rechecks the affected files
+and records matching expected hashes as comparison baselines. This confirms content, not which
+operation wrote it. Clearing neither retries nor undoes writes. Plan remaining work afresh.
+
 ## Private session tokens
 
 **Trusted LAN or behind a VPN only. Never enable on the public Internet.** A session token is a single

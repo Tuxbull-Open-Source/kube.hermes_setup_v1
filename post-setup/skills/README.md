@@ -18,7 +18,9 @@ files or install their referenced skill collections automatically.
 
 ## Install a catalog skill
 
-No starter profile or Ansible bootstrap installs these skills. To add one manually:
+These skills are not selected by default. The [TBO Skill Manager](../../docs/CMD_MAINTENANCE.md#tbo-skill-manager)
+can add a catalog skill at first install or by confirmed apply to a running default profile.
+To add one manually:
 
 1. Review the chosen directory at a trusted commit. From the repository root run
    `python3 -I -B tests/check_skill_contributions.py post-setup/skills/optional`

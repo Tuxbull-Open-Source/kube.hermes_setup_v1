@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+## v0.6.0 — TBO Skill Manager
+
+**Lab use only.** Choose a starter in `./configure.sh`, refine it with
+`./maintenance.sh skill manage`, then run `./install.sh`. Optional catalog skills
+are opt-in. The Ansible bootstrap remains separate. New installations require
+session-token access to be off, including when reusing saved settings.
+
+- Try `./maintenance.sh skill manage --demo` without credentials or a cluster.
+- Compare default-profile files, review local changes and save a local plan.
+  `./maintenance.sh skill apply` confirms the target and actions before writing.
+  No automatic refresh, backup, rollback or gateway restart.
+- Verify Velero coverage before replacing or removing directories. An interrupted
+  batch may be partial. Inspect the result before clearing the plan. See the
+  [operator instructions](docs/CMD_MAINTENANCE.md#tbo-skill-manager).
+- The [v0.5.1 recovery limitations](#v051--skills-and-recovery-checks) still apply.
+  This release does not include the separate recovery-integrity changes.
+- Added the repository MIT license; third-party notices still apply.
+
 ## v0.5.1 — Skills and recovery checks
 
 **Lab use only.** A successful backup is not proof of recoverability. With some

@@ -40,7 +40,11 @@ def observe(app, c, old):
 
 
 def category(key, state, saved):
-    if saved and key in (*TARGET, 'starter_role'):
+    if key == 'session_token_auth' and not saved:
+        return 'locked'
+    if key == 'starter_role':
+        return 'ready' if not saved or state == 'Namespace absent' else 'locked'
+    if saved and key in TARGET:
         return 'locked'
     if state == 'Namespace absent':
         return 'review' if key == 'session_token_auth' else 'ready'
