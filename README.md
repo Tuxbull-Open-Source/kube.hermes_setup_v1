@@ -2,29 +2,29 @@
 
 A lightweight Kubernetes installer for the official Hermes Agent 1.x image and its integrated Webapp, with persistent storage, an Ingress route, and a choice of native username/password login or external OIDC SSO.
 
-**Lab use only. Never use this proof-of-concept installer in production.** Upgrading a customized installation requires familiarity with Kubernetes, Hermes and the recovery procedure.
+[Release v0.6.0](https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1/releases/tag/v0.6.0) · [Prerequisites](#prerequisites) · [Skill catalog](#starter-skills) · [Maintenance](#health-checks-maintenance-and-recovery) · [Command manuals](#scripts)
 
-**Session tokens are for a trusted LAN or behind a VPN only. Never enable them on a public Internet endpoint.**
-Anyone who has the single token string and can reach the Webapp can sign in without a password, SSO or MFA.
-Access is off by default. [Existing installations, prerequisites and recovery](docs/CMD_MAINTENANCE.md#private-session-tokens).
+## Quick start
 
-**Before opting in, keep a verified token-off backup:**
-automated restore refuses backups captured with token access enabled.
-
-**[v0.6.0 — TBO Skill Manager](CHANGELOG.md#v060--tbo-skill-manager)**
-customizes starter skills before installation and supports explicitly confirmed changes on a running gateway.
-Try `./maintenance.sh skill manage --demo` without a cluster. Existing skills are not automatically refreshed.
-Review the recovery limits in the changelog before upgrading.
-
-For a new installation, once the v0.6.0 tag is published:
+For a **new installation**, check the [prerequisites](#prerequisites) first. Run the scripts as your normal user.
 
 ```sh
 git clone --branch v0.6.0 --depth 1 https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1.git
 cd kube.hermes_setup_v1
 ./configure.sh
+./maintenance.sh skill manage  # Optional: customize the starter before installing
 ```
 
-Saving configuration does not deploy. The [MS4 QA report](steering/MS4_QA.md) records operator-confirmed installation and operation, automated evidence, and remaining live qualification limits. This release remains for lab use; it does not claim production certification.
+Saving the configuration and initial skill selection does not deploy anything. Leave session tokens off for the first install, even if you reuse a saved configuration. Review the context and namespace before deploying:
+
+```sh
+./install.sh
+./doctor.sh
+```
+
+For an **existing installation**, use its original checkout and saved configuration. Start with `./maintenance.sh status`. To change skills without reinstalling, [plan and apply changes](#starter-skills).
+
+**Session tokens bypass password, SSO and MFA checks.** Keep them off on public endpoints. On a trusted LAN or behind a VPN, keep a verified token-off backup before opting in: automated restore rejects backups captured with token access enabled. See [private session tokens](docs/CMD_MAINTENANCE.md#private-session-tokens).
 
 ![Hermes Webapp desktop with chat navigation on the left, an active conversation in the center, and a terminal running an Ansible localhost check on the right.](docs/images/hermes-webapp-desktop.png)
 
@@ -38,7 +38,7 @@ Saving configuration does not deploy. The [MS4 QA report](steering/MS4_QA.md) re
 | **Built-in starter profiles** | Stock Hermes, Systems Architect or Systems Administrator, selected for a fresh installation. |
 | **[Built-in skill seeding](#starter-skills)** | Deliver selected starter skills once; preserve later operator edits, memory and intentionally deleted skills. |
 | **Optional Ansible development environment** | A dedicated pinned Python/Ansible environment, prepared workspace, templates and `tbo-ansible` guidance for agents; separate from Hermes' own Python environment. |
-| **[Local Chromium](https://github.com/NousResearch/hermes-agent/blob/v1.0.3/Dockerfile)** | The official Hermes runtime image supplies local Chromium for browser automation; no separate browser container is required. Browser availability is an upstream image capability, not starter seeding. |
+| **[Local Chromium](https://github.com/NousResearch/hermes-agent/blob/v1.0.2/Dockerfile)** | The default Hermes v1.0.2 image includes Chromium for browser automation; no separate browser container is required. Browser availability is an upstream image capability, not starter seeding. |
 | **Native login or OIDC SSO** | Native username/password authentication or integration with an existing identity provider; TLS and provider configuration remain operator-owned. |
 | **Persistent agent data and workspace** | One home PVC contains configuration, skills, agent data and the ordinary workspace directory. |
 | **Optional outgoing SSH identity** | Create-only persistent SSH keys; existing identities are preserved. |
@@ -46,15 +46,15 @@ Saving configuration does not deploy. The [MS4 QA report](steering/MS4_QA.md) re
 
 ### Starter skills
 
-**[TBO Skill Manager](docs/CMD_MAINTENANCE.md#tbo-skill-manager)** — run `./maintenance.sh skill manage`
-after configuration to customize a starter, or later to compare installed skills and plan changes.
-Only `./maintenance.sh skill apply` confirms and writes a live plan.
+Choose a [starter profile](examples/profiles/bootstrap-profiles.json) in `./configure.sh`. Stock Hermes starts without specialist skills. Architect and Administrator include the shared skills below plus their own group. Both suggest Ansible and SSH; you can disable either independently.
 
-![Skill Manager demo showing 21 catalog skills, one update and one optional installation selected](docs/images/skill-manage.png)
+| Goal | What to do |
+| --- | --- |
+| Customize a new installation | After configuration, run `./maintenance.sh skill manage`. For example, start with Administrator and add two [optional skills](#optional-skills). Save with **S**, then **Y**. `./install.sh` delivers the selection once. |
+| Compare a running gateway | Run `./maintenance.sh skill manage` to compare the default profile with this checkout. Use **Enter** for file details, **Space** to cycle actions, then **S** and **Y** to save a local plan. |
+| Apply a saved plan | Check your Velero backup, then run `./maintenance.sh skill apply`. Review the target and actions before confirming. Replacing or removing a directory can discard local edits. There is no automatic backup, rollback or restart. |
 
-*Offline demo: press M to switch views. No files are installed or changed.*
-
-Stock Hermes has no specialist skills. The Ansible option is independent of the starter profile.
+[Skill Manager screenshot](docs/images/skill-manage.png) · [Status meanings and interrupted operations](docs/CMD_MAINTENANCE.md#tbo-skill-manager) · [Delivery and updates](docs/MANUAL_SKILLS.md#delivery-and-updates)
 
 #### Both specialist starters
 
@@ -83,22 +83,11 @@ Stock Hermes has no specialist skills. The Ansible option is independent of the 
 
 - [`tbo-ansible`](examples/skills/tbo-ansible/SKILL.md) — Resolve inventory targets, diagnose dependencies and test reversible playbooks.
 
-See [what gets installed or recreated](docs/MANUAL_SKILLS.md#delivery-and-updates) and [how skill selection is tested](steering/SKILLS_QA.md).
-
-**Contributing skills:** [Check a skill for private data, portability and safe defaults before publishing.](docs/SKILL_CONTRIBUTING.md)
-
-### Optional model provider (manual setup)
-
-[Use a Claude subscription with Hermes](post-setup/CLAUDE_SUBSCRIPTION_PLAN.md) — Install the experimental Claude Code provider after deployment, sign in and verify access from a Webapp chat. The installer does not change your model.
-
 <a id="optional-skills-manual-installation"></a>
 
 ### Optional skills
 
-No starter or Ansible option includes these by default. For example, choose Administrator in
-`./configure.sh`, then add two optional skills in `./maintenance.sh skill manage` before `./install.sh`.
-On an existing gateway, save a plan and use `./maintenance.sh skill apply` for the default profile.
-For other profiles see [how to add an optional skill](post-setup/skills/README.md#install-a-catalog-skill).
+These skills are opt-in. Use the Skill Manager for the default profile or follow the [manual instructions](post-setup/skills/README.md#install-a-catalog-skill) for a named profile.
 
 - [`tbo-ansible-galaxy-publishing`](post-setup/skills/optional/tbo-ansible-galaxy-publishing/SKILL.md) — Verify the release source, track the Galaxy import and test the version users actually download.
 - [`tbo-installer-testing`](post-setup/skills/optional/tbo-installer-testing/SKILL.md) — Test fresh installs, upgrades and recovery. Check what users receive and what must stay unchanged.
@@ -107,12 +96,19 @@ For other profiles see [how to add an optional skill](post-setup/skills/README.m
 - [`tbo-documentation-workflow`](post-setup/skills/optional/tbo-documentation-workflow/SKILL.md) — Write and review technical guides so readers can check prerequisites, follow the steps and verify the result.
 - [`tbo-skill-upstream-reviewer`](post-setup/skills/optional/tbo-skill-upstream-reviewer/SKILL.md) — Decide which local improvements to share and prepare a sanitized skill diff for review.
 
+[Contributing skills](docs/SKILL_CONTRIBUTING.md) · [Skill selection tests](steering/SKILLS_QA.md)
+
+### Optional model provider (manual setup)
+
+[Use a Claude subscription with Hermes](post-setup/CLAUDE_SUBSCRIPTION_PLAN.md) — Install the experimental Claude Code provider after deployment, sign in and verify access from a Webapp chat. The installer does not change your model.
+
 ### Health checks, maintenance and recovery
 
 | Command | What it provides |
 | --- | --- |
 | **`doctor.sh`** | Configuration-aware health checks for deployment, storage, routing, authentication and optional tooling, with OK/WARN/FAIL/SKIP results. |
 | **`maintenance.sh status`** | Readiness, running image, home PVC and managed running-versus-saved settings. |
+| **`maintenance.sh skill manage` / `skill apply`** | [Choose initial skills or plan and confirm live changes](#starter-skills). |
 | **`maintenance.sh session-token show`** | [Display the active credential](docs/CMD_MAINTENANCE.md#display-the-existing-token) in a private terminal after confirmation. No restart or rotation. |
 | **`maintenance.sh session-token rotate` / `disable`** | Replace or revoke the shared token. Both restart the gateway. Rotation does not print the replacement. |
 | **`maintenance.sh restart`** | A confirmed gateway restart without applying pending configuration or upgrading the application. |
@@ -130,11 +126,7 @@ installer's source checkout. `plan` and `upgrade` manage the deployed Hermes ima
 and reviewed settings. Neither release discovery nor source switching upgrades an
 application automatically.
 
-**Scope:** starter delivery is first-install-only; existing installations are not
-reseeded. Ansible and SSH are optional and explicit selections win. Online backups
-are not application-consistent snapshots; restore is destructive and confirmed.
-Velero, TLS and identity providers remain operator-managed. See the [command manuals](#scripts)
-and [MS4 acceptance scope](steering/MS4_QA.md), including the remaining live qualification limits.
+**Recovery:** Online backups are best effort, not application-consistent snapshots. Restore replaces data and requires confirmation. Before upgrading a customized installation, verify that you have a recoverable backup and review the [recovery limits](docs/CMD_MAINTENANCE.md#validation-and-remaining-acceptance).
 
 ## Prerequisites
 
@@ -147,15 +139,9 @@ and [MS4 acceptance scope](steering/MS4_QA.md), including the remaining live qua
 
 Missing local tools are reported with installation commands for you to run. The scripts never install local packages automatically. Username/password means the Webapp's native login form, not HTTP Basic Auth. This mode is intended for trusted LAN/VPN environments.
 
-## Starter roles (MS4)
-
-Start with Stock Hermes or choose Systems Architect or Systems Administrator for a new installation. Specialist profiles suggest tools; your saved choices win. See the [configure manual and example menu](docs/CMD_CONFIGURE.md) and the [Ansible add-on manual](docs/MANUAL_ANSIBLE.md). Existing installations are not reseeded. See [QA scope and limitations](steering/MS4_QA.md).
-
 ## Scripts
 
-The command manuals below describe the operator workflow. For individual features, see [Ansible](docs/MANUAL_ANSIBLE.md), [SSH](docs/MANUAL_SSH.md), and [skills](docs/MANUAL_SKILLS.md). For setup with an external identity provider, see the [Authelia starting point](docs/starting_point_helper_authelia_oicd.md).
-
-Acceptance evidence lives under `steering/`: [maintenance QA](steering/MAINTENANCE_QA.md), [MS4 installer QA](steering/MS4_QA.md), and [starter skill acceptance](steering/MS4_SKILL_ACCEPTANCE.md). The [pre-v0.3.0 deployment guide](archive/bevore_v0.3.0_deployment.md) is archived, not a current install procedure.
+For feature-specific instructions, see [Ansible](docs/MANUAL_ANSIBLE.md), [SSH](docs/MANUAL_SSH.md) and [skills](docs/MANUAL_SKILLS.md).
 
 | Script | Purpose |
 | --- | --- |
@@ -174,12 +160,9 @@ Run the scripts from the repository directory.
 ./configure.sh
 ```
 
-![The configure.sh setup menu with Review and save selected. Green marks editable settings, orange flags settings to review, and red marks locked fields.](docs/images/configure-sh.png)
+The [setup menu](docs/CMD_CONFIGURE.md#what-the-menu-looks-like) shows the starter and initial skill selection. For an existing gateway, the starter is locked. Use `./maintenance.sh skill manage` for live changes instead.
 
-*Example: the namespace is absent, but the saved configuration still locks the context and namespace.*
-
-Every run opens the walkthrough; Enter keeps suggested values, then an explicit
-save confirmation is required. Choose `username-password` or `oidc` and bounded
+Press Enter to keep a suggested value. Confirm explicitly to save. Choose `username-password` or `oidc` and bounded
 Ingress proxy IPs/CIDRs for Secure cookies. Settings are retained in
 `.state/instance.json` (private, Git-ignored); passwords are supplied separately by install.
 
@@ -222,14 +205,15 @@ cluster, not a universal safe default. For multiple nodes, enter only the review
 ranges comma-separated. Do not substitute all private ranges or wildcard trust;
 use narrower peers if other workloads are untrusted (NetworkPolicy can add isolation).
 
-To explicitly save the verified range for an existing instance without changing
-other settings (then review separately with `./install.sh`):
+For an existing instance, set `VERIFIED_PROXY_CIDR` to the verified range. Check that no other `HERMES_SETUP_*` overrides are set. Save locally, then review the change separately with `./install.sh`:
 
 ```bash
-HERMES_SETUP_TRUSTED_PROXIES=10.42.0.0/24 ./configure.sh --non-interactive
+HERMES_SETUP_TRUSTED_PROXIES="${VERIFIED_PROXY_CIDR:?Set VERIFIED_PROXY_CIDR first}" ./configure.sh --non-interactive
 ```
 
 ### 2. Install
+
+If you want to [customize the starter](#starter-skills), save your selection before this step.
 
 ```bash
 ./install.sh
@@ -258,21 +242,15 @@ Foreign resources and unexpected drift are rejected; there is no automatic upgra
 If the token is already active, run `bash maintenance.sh session-token show` in a private, unrecorded terminal.
 Check the context, namespace and URL before typing `yes`. You do not need to rotate a working token to see it again.
 
-Optional [Ansible bootstrap](docs/MANUAL_ANSIBLE.md) is disabled by default. It uses a separate
-pinned addon environment on the home PVC, create-missing-only Ansible workspace
-templates, and the `tbo-ansible` skill for the default instance.
-Enable it through `configure.sh`; normal `install.sh` detects supported feature
-changes, displays the scoped diff and requests confirmation (one gateway restart).
-Optional [outgoing SSH keys](docs/MANUAL_SSH.md) are separate, disabled by default and
-create-only on the persistent runtime home; existing identities are never replaced.
+### Optional tools and skill approvals
 
-**[Skill write approval](docs/MANUAL_SKILLS.md) defaults to true** in MS1; configure can explicitly disable it. The native skill_manage tool stages writes for review; generic file/terminal writes are outside that upstream gate.
+The [Ansible add-on](docs/MANUAL_ANSIBLE.md) uses a separate environment on the home PVC. Bootstrap creates missing templates and can recreate `tbo-ansible` after removal. [Outgoing SSH keys](docs/MANUAL_SSH.md) are created only when missing. Review supported changes with `./install.sh`; applying a feature change restarts the gateway.
 
-The verified single-PVC cold restore preserved addon binaries, workspace data
-and identities; it is not permission to erase any existing installation. See
-[maintenance validation](docs/CMD_MAINTENANCE.md#validation-and-remaining-acceptance).
+[Skill write approval](docs/MANUAL_SKILLS.md#skill-write-approval) is on by default for the agent’s `skill_manage` tool. It does not intercept generic file or terminal writes. The installer’s `skill apply` command has its own confirmation.
 
-See [install manual](docs/CMD_INSTALL.md) for OIDC prerequisites, reconciliation and verification; [PROJECT_DESCRIPTION.md](steering/PROJECT_DESCRIPTION.md) defines the milestones.
+## Verification
+
+See [installation checks](steering/MS4_QA.md), [maintenance and recovery tests](steering/MAINTENANCE_QA.md) and [starter delivery tests](steering/MS4_SKILL_ACCEPTANCE.md) for tested scenarios and limitations.
 
 ## License
 
