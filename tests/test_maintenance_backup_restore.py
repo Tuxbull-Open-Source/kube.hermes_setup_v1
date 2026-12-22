@@ -92,6 +92,155 @@ class ConfigurationTests(unittest.TestCase):
                 return '[{"name":"gateway","uid":"u","resourceVersion":"1"}]'
         self.assertEqual(set(r.metadata_inventory(Target())), {('pods', 'gateway')})
 
+    def test_feature_only_changes_roundtrip_with_original_auth(self):
+        import itertools
+        import installer as app
+        import maintenance_backup as backup
+        import reconcile
+        from test_ms1 import CONFIG
+
+        states = list(itertools.product(('enabled', 'disabled'), repeat=2))
+        for oidc, original, active in itertools.product((False, True), states, states):
+            c = dict(CONFIG, ssh_keygen=original[0], ansible_bootstrap=original[1])
+            if oidc:
+                c.pop('username')
+                c.update(mode='oidc', issuer='https://id.example.test', client_id='hermes')
+            password = 'gateway-basic' if oidc else 'gateway-password-' + 'b' * 24
+            policy = app.revision_objects(c, password)[1]
+            current = dict(c, ssh_keygen=active[0], ansible_bootstrap=active[1])
+            objects = reconcile.feature_objects(app, current, password, policy)
+            live = {(o['kind'], o['metadata']['name']): o for o in objects}
+            pod = live['Deployment', 'gateway']['spec']['template']['spec']
+            archive = {(res, n): obj for (kind, n), obj in live.items()
+                       for res, (_, k) in r.RESOURCES.items() if k == kind}
+
+            def lookup(config, kind, name, fields):
+                if kind == 'deployment':
+                    if fields == ['spec.template.spec.volumes[*].name']:
+                        return ' '.join(v['name'] for v in pod['volumes'])
+                    return policy['metadata']['name']
+                self.assertEqual((kind, name), ('configmap', policy['metadata']['name']))
+                return json.dumps(policy['data']) if fields == ['data'] else c['installation_id'] + '|true'
+
+            def kube(config, action, kind, name, *args):
+                self.assertEqual(action, 'get')
+                return json.dumps(live[kind, name])
+
+            with (self.subTest(oidc=oidc, original=original, active=active),
+                  patch.object(app, 'lookup', side_effect=lookup),
+                  patch.object(app, 'deployment_spec', return_value=pod),
+                  patch.object(app, 'kube', side_effect=kube)):
+                # Local selections may still describe the previous state.
+                local = dict(c, starter_role='universal-system-administrator')
+                if oidc:
+                    local['oidc_registration'] = c['issuer'] + '|' + c['client_id'] + '|' + c['public_url'] + '/auth/callback'
+                saved = backup.capture_configuration(app, local)
+                self.assertEqual(saved['starter_role'], local['starter_role'])
+                self.assertEqual(saved.get('oidc_registration'), local.get('oidc_registration'))
+                self.assertEqual((saved['ssh_keygen'], saved['ansible_bootstrap']), active)
+                with patch.object(app, 'lookup', side_effect=AssertionError('live archive lookup')):
+                    restored, expected = r.verify_config_objects(app, saved, archive)
+                self.assertEqual(restored, saved)
+                self.assertEqual(expected[1], policy)
+                self.assertEqual(next(o for o in expected if o['kind'] == 'Deployment'), live['Deployment', 'gateway'])
+                for delta in ({'storage_size': '20Gi'}, {'skills_write_approval': False},
+                              {'ssh_keygen': 'enabled' if active[0] == 'disabled' else 'disabled'}):
+                    with self.assertRaises(ValueError):
+                        r.verify_config_objects(app, dict(saved, **delta), archive)
+                with patch.dict(policy['data'], {'config.yaml': policy['data']['config.yaml'] + ' '}), \
+                        self.assertRaises(ValueError):
+                    r.verify_config_objects(app, saved, archive)
+
+    def test_stopped_restore_normalizes_only_implicit_modern_approval(self):
+        import installer as app
+        from test_ms1 import CONFIG
+
+        for render in (app.render, app.revision_objects):
+            for flag in (None, True, False, 'legacy'):
+                c = dict(CONFIG)
+                if type(flag) is bool:
+                    c['skills_write_approval'] = flag
+                objects = render(c, legacy_skills_policy=flag == 'legacy')
+                archive = {(res, o['metadata']['name']): o for o in objects
+                           for res, (_, kind) in r.RESOURCES.items() if o['kind'] == kind}
+                archive['deployments.apps', 'gateway']['spec']['replicas'] = 0
+                with self.subTest(render=render.__name__, flag=flag):
+                    saved, expected = r.verify_config_objects(app, c, archive)
+                    self.assertEqual(saved, dict(c, skills_write_approval=True) if flag is None else c)
+                    self.assertEqual(expected[1], objects[1])
+                    if flag is None:
+                        self.assertNotIn('skills_write_approval', c)
+
+    def test_revision_requires_reproduced_policy_even_with_matching_name(self):
+        import hashlib
+        import installer as app
+        import reconcile
+        from test_ms1 import CONFIG
+
+        c = dict(CONFIG, ssh_keygen='enabled')
+        policy = app.revision_objects(CONFIG)[1]
+        policy['data']['config.yaml'] += ' '
+        digest = hashlib.sha256(json.dumps(policy['data'], sort_keys=True).encode()).hexdigest()
+        policy['metadata']['name'] = 'gateway-policy-' + digest[:16]
+        objects = reconcile.feature_objects(app, c, 'gateway-basic', policy)
+        archive = {(res, o['metadata']['name']): o for o in objects
+                   for res, (_, kind) in r.RESOURCES.items() if o['kind'] == kind}
+        with self.assertRaisesRegex(ValueError, 'Unrecognized policy contents'):
+            r.verify_config_objects(app, c, archive)
+
+    def test_migration_only_revisions_stop_before_backup(self):
+        import shlex
+        from types import SimpleNamespace
+        import installer as app
+        import maintenance_backup as backup
+        import reconcile
+        from test_ms1 import CONFIG
+        from test_ssh import SSH
+
+        data, digest = SSH().previous_comment_policy()
+        for render in (app.render, app.revision_objects):
+            for ansible in ('enabled', 'disabled'):
+                for legacy in ('ssh', 'launcher'):
+                    c = app.validate(dict(CONFIG, ansible_bootstrap=ansible, ssh_keygen='enabled'))
+                    objs = render(c)
+                    pod = next(o for o in objs if o['kind'] == 'Deployment')['spec']['template']['spec']
+                    if legacy == 'ssh':
+                        name = 'gateway-ssh-' + digest[:16]
+                        volume = next(v for v in pod['volumes'] if v['name'] == 'ssh-bootstrap')
+                        cm = next(o for o in objs if o['metadata']['name'] == volume['configMap']['name'])
+                        cm['metadata']['name'] = volume['configMap']['name'] = name
+                        cm['data'] = data
+                        command = pod['initContainers'][0]['command']
+                        command[2] = command[2].removesuffix(' ' + shlex.join(['--namespace', c['namespace']]))
+                    elif ansible == 'enabled':
+                        pod['containers'][0]['command'] = ['/bin/sh', '-c',
+                            'export PATH="/opt/data/ansible/bin:$PATH"; exec /opt/hermes/docker/entrypoint-dispatch.sh "$@"', '--']
+                    else:
+                        pod['containers'][0].pop('command')
+                    live = {(o['kind'], o['metadata']['name']): o for o in objs}
+                    archive = {(res, n): obj for (kind, n), obj in live.items()
+                               for res, (_, k) in r.RESOURCES.items() if k == kind}
+
+                    def kube(config, action, kind, name, *args):
+                        self.assertEqual(action, 'get')
+                        return json.dumps(live[kind, name])
+
+                    with (self.subTest(renderer=render.__name__, ansible=ansible, legacy=legacy),
+                          patch.object(app, 'lookup', side_effect=lambda c, k, *a:
+                                       json.dumps(data) if k == 'configmap' else 'gateway-policy'),
+                          patch.object(app, 'deployment_spec', return_value=pod),
+                          patch.object(app, 'kube', side_effect=kube),
+                          patch.object(reconcile, 'baseline', side_effect=lambda *a: (dict(c), None, render(c))),
+                          patch.object(backup, 'preflight') as preflight):
+                        migrated = app.reviewed_feature_baseline(c, render(c), pod)
+                        self.assertEqual(next(o for o in migrated if o['kind'] == 'Deployment')['spec']['template']['spec'], pod)
+                        with self.assertRaises(ValueError):
+                            r.verify_config_objects(app, c, archive)
+                        for offline in (False, True):
+                            with self.assertRaisesRegex(app.InputError, 'restore'):
+                                backup.create_backup(SimpleNamespace(app=app), c, None, offline)
+                        preflight.assert_not_called()
+
     def test_managed_configmap_files_at_capture_and_restore(self):
         import installer as app
         import maintenance_backup as backup
@@ -119,7 +268,12 @@ class ConfigurationTests(unittest.TestCase):
                   patch.object(app, 'kube', side_effect=kube),
                   patch.object(reconcile, 'baseline', return_value=(dict(c), 'gateway-basic', expected))):
                 self.assertEqual(backup.capture_configuration(app, c), c)
-                self.assertEqual(r.verify_config_objects(app, c, archive)[0], c)
+                self.assertEqual(r.verify_config_objects(app, c, archive)[0], dict(c, skills_write_approval=True))
+                with patch.dict(pod['initContainers'][0], args=['unexpected']):
+                    with self.assertRaises(app.InputError):
+                        backup.capture_configuration(app, c)
+                    with self.assertRaises(ValueError):
+                        r.verify_config_objects(app, c, archive)
                 # The ConfigMap can be intact while the init container sees only the templates.
                 ansible = next(v['configMap'] for v in volumes if v['name'] == 'ansible-bootstrap')
                 data = live['ConfigMap', ansible['name']]['data']
@@ -158,8 +312,8 @@ class ConfigurationTests(unittest.TestCase):
             'replicas': 1, 'template': {'spec': {'containers': [{'env': [{'name': 'EMPTY', 'value': ''}]}]}}}}
         live = copy.deepcopy(desired)
         live['spec']['template']['spec']['containers'][0]['env'][0].pop('value')
-        app = SimpleNamespace(lookup=lambda *args: 'policy', deployment_spec=lambda *args: {},
-                              reviewed_feature_baseline=lambda old, objs, actual: objs,
+        app = SimpleNamespace(lookup=lambda *args: 'policy', deployment_spec=lambda *args: desired['spec']['template']['spec'],
+                              matches_managed_pod=installer.matches_managed_pod,
                               kube=lambda *args: json.dumps(live), contains=installer.contains, InputError=ValueError)
         with patch.object(reconcile, 'baseline', return_value=({'namespace': 'test'}, 'secret', [desired])):
             self.assertEqual(b.capture_configuration(app, {'namespace': 'test'}), {'namespace': 'test'})
@@ -188,20 +342,21 @@ class ConfigurationTests(unittest.TestCase):
                             entry.pop('value')
                 with self.subTest(revision=revision, oidc=oidc):
                     saved, _ = r.verify_config_objects(app, c, objects)
-                    self.assertEqual(saved, c)
+                    self.assertEqual(saved, dict(c, skills_write_approval=True))
                     objects[('deployments.apps', 'gateway')]['spec']['template']['spec']['containers'][0]['image'] = 'wrong'
                     with self.assertRaises(ValueError):
                         r.verify_config_objects(app, c, objects)
     def test_capture_accepts_intentionally_stopped_gateway_without_readiness_claim(self):
         from types import SimpleNamespace
 
+        import installer
         import maintenance_backup as b
         import reconcile
         desired = {'kind': 'Deployment', 'metadata': {'name': 'gateway'}, 'spec': {'replicas': 1, 'template': {'spec': {'containers': []}}}}
         live = copy.deepcopy(desired)
         live['spec']['replicas'] = 0
         app = SimpleNamespace(lookup=lambda *args: 'gateway-policy', deployment_spec=lambda *args: {'containers': []},
-                              reviewed_feature_baseline=lambda old, objs, actual: objs,
+                              matches_managed_pod=installer.matches_managed_pod,
                               kube=lambda *args: json.dumps(live), contains=lambda actual, expected: actual['spec']['template'] == expected['spec']['template'],
                               InputError=ValueError)
         with patch.object(reconcile, 'baseline', return_value=({'namespace': 'test'}, 'secret', [desired])):

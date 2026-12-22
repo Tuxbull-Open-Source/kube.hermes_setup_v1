@@ -84,7 +84,7 @@ class Lifecycle(unittest.TestCase):
         patcher = self.mock(core.reconcile, 'patch_object', return_value=['uid', '2'])
         self.mock(app, 'feature_preflight')
         self.mock(app, 'object_exists', return_value=False)
-        self.mock(app, 'lookup', side_effect=[c['installation_id']+'|true', json.dumps(expected[1]['data'])])
+        self.mock(app, 'lookup', side_effect=[c['installation_id']+'|true', '|' + json.dumps(expected[1]['data'])])
         self.mock(app, 'kube')
         self.mock(app, 'deployment_spec', return_value=pod)
         self.mock(app, 'probe_https')

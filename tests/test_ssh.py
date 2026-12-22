@@ -138,15 +138,11 @@ class SSH(unittest.TestCase):
             self.assertNotIn('HOME=', cmd)
             self.assertNotIn('BASH_ENV', cmd)
 
-    def test_previous_comment_policy_requires_exact_digest_and_command(self):
-        import copy
+    def previous_comment_policy(self):
         import hashlib
         import json
-        import shlex
-        from unittest.mock import patch
 
         import installer as app
-        from test_ms1 import CONFIG
         # Reconstruct the reviewed predecessor without keeping a second executable.
         source = (Path(app.__file__).with_name('ssh_bootstrap.py')).read_text()
         source = source.replace('import re\n', '').replace('*, namespace, check=False', '*, check=False')
@@ -159,6 +155,18 @@ class SSH(unittest.TestCase):
         data = {'ssh_bootstrap.py': source}
         digest = hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
         self.assertEqual(digest, '6e46f3bdf5e83b93843f234a1bb093fe70da055f0d84b530e954dbea67f9a71c')
+        return data, digest
+
+    def test_previous_comment_policy_requires_exact_digest_and_command(self):
+        import copy
+        import json
+        import shlex
+        from unittest.mock import patch
+
+        import installer as app
+        from test_ms1 import CONFIG
+        data, digest = self.previous_comment_policy()
+        source = data['ssh_bootstrap.py']
         for ansible in ('enabled', 'disabled'):
             c = dict(CONFIG, ssh_keygen='enabled', ansible_bootstrap=ansible)
             desired = app.render(c)
@@ -242,7 +250,7 @@ class SSH(unittest.TestCase):
                 self.assertNotEqual(config.get('ansible_bootstrap'), 'enabled')
                 self.assertNotEqual(config.get('ssh_keygen'), 'enabled')
         def lookup(c, kind, name, fields, **kw):
-            return 'uid|rv' if fields == ['metadata.uid', 'metadata.resourceVersion'] else json.dumps(addon['data'])
+            return 'uid|rv' if fields == ['metadata.uid', 'metadata.resourceVersion'] else '|' + json.dumps(addon['data'])
         with (patch.object(app, 'deployment_spec', return_value=before),
               patch.object(app, 'verify_release', side_effect=verify) as verify_mock,
               patch.object(app, 'object_exists', return_value=False),

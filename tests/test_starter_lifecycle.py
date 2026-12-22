@@ -213,7 +213,7 @@ class StarterLifecycle(unittest.TestCase):
         objects = app.render(c)
         addon, _ = self.previous_ansible_objects(objects, content, suffix)
         inventory = {(('deployments.apps' if o['kind']=='Deployment' else o['kind'].lower()+'s'),o['metadata']['name']):o for o in objects}
-        self.assertEqual(restore.verify_config_objects(app, c, inventory)[0], c)
+        self.assertEqual(restore.verify_config_objects(app, c, inventory)[0], dict(c, skills_write_approval=True))
         addon['data']['templates.json'] += ' '
         with self.assertRaises(ValueError):
             restore.verify_config_objects(app, c, inventory)

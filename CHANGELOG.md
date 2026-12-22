@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- Verify container arguments alongside commands, normalize implicit skill approval
+  for stopped restores and verify guarded reconciliation rollback. Ambiguous writes,
+  unverified rollouts and conflicts require operator review; upgrades do not auto-rollback.
+
+- Restore supported SSH and Ansible option changes without replacing or
+  rewriting the original authentication revision. Verify both the recorded
+  policy and the deployed feature configuration.
+
+- Stop online and cold backup before capture for migration-only SSH bootstrap
+  and launcher revisions. Existing archives are not converted. See the
+  [recovery prerequisites](docs/CMD_MAINTENANCE.md#compatibility-before-capture).
+- Check managed ConfigMap payloads, projections and mounts during upgrade and
+  reconciliation as well as backup and restore. Preserve normal API defaults.
+
 ## v0.5.1 — Skills and recovery checks
 
 **Lab use only.** A successful backup is not proof of recoverability. With some

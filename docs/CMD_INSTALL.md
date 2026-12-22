@@ -120,8 +120,13 @@ hash/signing aliases use upstream-blocklisted numbered credential names; neither
 secrets nor password hashes are embedded in ConfigMaps.
 
 There is no Kubernetes transaction across Deployment, Ingress and Namespace.
-On a caught rollout/apply failure, the installer attempts reverse, concurrency-
-guarded **specification** rollback; it never deletes policies, Secrets or data.
+If final reconciliation checks fail after confirmed writes, the installer attempts
+reverse, concurrency-guarded **specification** rollback. It never deletes policies,
+Secrets or data. An uncertain patch, failed rollout or unexpected template stops
+automatic reversal. No conflicting patch is retried against a newer version.
+After reversal the installer checks resource identities, the previous release,
+readiness and HTTPS. A failed operation still exits with an error; if recovery
+is unverified, inspect live state before taking further action.
 A concurrent writer, a status update during a failed rollout, lost API response,
 or process termination may prevent rollback. In that case stop and inspect the
 named resources; do not delete/recreate the namespace or use `rollout undo` blindly.

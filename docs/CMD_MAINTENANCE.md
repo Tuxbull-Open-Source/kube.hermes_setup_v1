@@ -174,6 +174,34 @@ Available default BackupStorageLocation, and one `local-path` home PVC. It does 
 install/reconfigure Velero or change shared repository policies. Only the documented
 single-home full-archive recovery format is supported.
 
+### Compatibility before capture
+
+Online and offline backup check the deployed bootstrap files and launcher for
+restore compatibility before capture or a gateway stop. This is not a full
+restore preflight. A known older SSH
+bootstrap or gateway launcher may be valid for migration but not for restore.
+In that case backup stops; it does not migrate the installation. Existing archives
+are unchanged, and unsupported archives remain blocked at restore preflight.
+
+Changing only SSH or Ansible can leave the mounted authentication policy at its
+original revision. Capture and restore reconstruct that policy from its recorded
+settings and verify its name and contents. They infer active options from the
+Deployment volumes and check the rendered configuration, not pending local
+choices. A matching existing archive needs no conversion. If verification fails,
+keep the original archive and investigate the mismatch.
+
+Do not migrate just to obtain a first recovery point. First establish an independent,
+tested recovery path for the existing installation. Review the migration and its
+outage separately, verify the running configuration, then create a fresh backup
+and test recovery in isolation. If no independent recovery is available, stop.
+
+Upgrade and reconciliation also check the managed ConfigMap payloads and how
+both containers mount them. Unexpected binary content, selected keys, optional
+sources, changed modes, subpaths or changed container commands and arguments
+require investigation. Do not edit the archive
+or bypass validation. These checks do not prove application consistency or remove
+the separate restriction on restoring session-token backups.
+
 ### Full cold capture
 
 `backup create --offline` stops writers after confirmation. A neutral helper mounts
@@ -260,6 +288,11 @@ For online or offline capture, add `--ttl 365d` to retain **this new backup** fo
 Without `--confirm-namespace`, creation still requires the interactive namespace confirmation. These flags neither schedule the command nor change restore confirmation.
 
 ### Clean restore
+
+Preflight resolves an omitted skill-write approval setting to the modern default
+(`true`) for policies with the skills section. Explicit `false` is preserved.
+Legacy policies without that section do not acquire a setting. This keeps the
+saved configuration consistent with readback even when the gateway stays stopped.
 
 `restore BACKUP --accept-data-loss` validates resource metadata, identity, inventory,
 snapshot association and supported format before deletion. Resource archive download

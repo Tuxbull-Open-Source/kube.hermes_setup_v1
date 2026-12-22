@@ -116,6 +116,9 @@ class Core(unittest.TestCase):
     def test_upgrade_reports_ambiguous_patch_request_before_response(self):
         self.exercise_upgrade('patch')
 
+    def test_upgrade_stops_before_persistence_on_rollout_projection_drift(self):
+        self.exercise_upgrade('projection')
+
     def test_upgrade_reports_save_failure_without_claiming_success(self):
         self.exercise_upgrade('save')
 
@@ -156,12 +159,24 @@ class Core(unittest.TestCase):
             desired_objects=app.revision_objects(payload['desired'],'gateway-basic')
             cms={o['metadata']['name']:o for o in desired_objects if o['kind']=='ConfigMap'}
             def lookup(c,kind,name,fields,**kwargs):
-                if fields==['data']: return json.dumps(cms[name]['data'])
+                if fields == ['binaryData', 'data']: return '|' + json.dumps(cms[name]['data'])
                 return c['installation_id']+'|true'
             with contextlib.ExitStack() as stack:
                 for obj,name,kwargs in [(m,'snapshot',{'return_value':snap}),(m,'confirm',{}),(m,'resolve',{'side_effect':AssertionError('fresh lookup')}),(app,'feature_preflight',{}),(app,'object_exists',{'return_value':False}),(app,'lookup',{'side_effect':lookup}),(app,'kube',{'return_value':''}),(m.reconcile,'stamp',{'return_value':['uid','1']}),(m.reconcile,'patch_object',{'return_value':['uid','2']}),(app,'deployment_spec',{'return_value':next(o for o in desired_objects if o['kind']=='Deployment')['spec']['template']['spec']}),(app,'probe_https',{}),(app,'verify_release',{}),(app,'save_image_selection',{'wraps': app.save_image_selection} if persist else {})]:
                     stack.enter_context(patch.object(obj,name,**kwargs))
                 output = stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
+                if failure == 'projection':
+                    import copy
+                    pod = copy.deepcopy(app.deployment_spec.return_value)
+                    next(v for v in pod['volumes'] if v['name'] == 'policy')['configMap']['optional'] = True
+                    app.deployment_spec.return_value = pod
+                    with self.assertRaisesRegex(app.InputError, 'Post-upgrade template'):
+                        m.upgrade(app, c, args)
+                    app.save_image_selection.assert_not_called()
+                    app.probe_https.assert_not_called()
+                    self.assertEqual([call.args[2] for call in m.reconcile.patch_object.call_args_list], ['deployment'])
+                    self.assertEqual(json.loads(cfg.read_text()), c)
+                    return
                 if failure:
                     operation = m.reconcile.patch_object if failure == 'patch' else app.save_image_selection
                     operation.side_effect = OSError('synthetic response/persistence failure')
@@ -222,7 +237,7 @@ class Core(unittest.TestCase):
             desired_objects=app.revision_objects(m.read_plan(app,path)['desired'],'gateway-basic')
             cms={o['metadata']['name']:o for o in desired_objects if o['kind']=='ConfigMap'}
             def lookup(c,kind,name,fields,**kwargs):
-                if fields==['data']: return json.dumps(cms[name]['data'])
+                if fields == ['binaryData', 'data']: return '|' + json.dumps(cms[name]['data'])
                 if fields==['status.readyReplicas','status.updatedReplicas','spec.replicas']: return '1|1|1'
                 return c['installation_id']+'|true'
             with contextlib.ExitStack() as stack:

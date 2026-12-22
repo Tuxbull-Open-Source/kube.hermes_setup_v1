@@ -313,7 +313,7 @@ def apply_revision(app, c, args, *, payload=None, token_action=None):
             if not app.object_exists(c,obj):
                 changed.append('ConfigMap/'+obj['metadata']['name'])
                 app.kube(c,'create','-f','-','-o','name',data=json.dumps(obj))
-            app.require(app.lookup(c,'configmap',obj['metadata']['name'],['metadata.labels.'+app.OWNER,'immutable']) == c['installation_id']+'|true' and json.loads(app.lookup(c,'configmap',obj['metadata']['name'],['data']))==obj['data'],'Planned policy verification failed.')
+            app.require(app.lookup(c,'configmap',obj['metadata']['name'],['metadata.labels.'+app.OWNER,'immutable']) == c['installation_id']+'|true' and app.live_configmap_matches(c, obj),'Planned policy verification failed.')
         # Immutable new policy creation is not authorization to overwrite a raced deployment.
         for key,before in final_stamps.items():
             app.require(reconcile.stamp(app,c,*key.split('/',1))==before,'Resource changed before patch; inspect retained policies and recreate plan.')
@@ -339,7 +339,7 @@ def apply_revision(app, c, args, *, payload=None, token_action=None):
                 final_stamps[kind.lower()+'/gateway']=reconcile.patch_object(app,c,kind.lower(),'gateway',observed['stamps'][kind.lower()+'/gateway'],operations)
         print('Waiting for planned gateway rollout (300s).',flush=True)
         app.kube(c,'rollout','status','deployment/gateway','--timeout=300s')
-        app.require(app.contains(app.deployment_spec(desired,objects),next(o for o in objects if o['kind']=='Deployment')['spec']['template']['spec']),'Post-upgrade template verification failed.')
+        app.require(app.matches_managed_pod(app.deployment_spec(desired,objects),next(o for o in objects if o['kind']=='Deployment')['spec']['template']['spec']),'Post-upgrade template verification failed.')
         wait_https(app, desired)
         if issue:
             session_token.verify_access(app, desired, token)

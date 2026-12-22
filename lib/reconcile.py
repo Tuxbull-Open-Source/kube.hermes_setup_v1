@@ -71,6 +71,32 @@ def feature_objects(app, c, password, policy):
     return objects
 
 
+def active_features(config, volumes):
+    """Derive running options from mounts, not pending settings; verify the full pod separately."""
+    active = dict(config)
+    for field, volume in (('ansible_bootstrap', 'ansible-bootstrap'), ('ssh_keygen', 'ssh-bootstrap')):
+        enabled = volume in volumes
+        if enabled or field in active:
+            active[field] = 'enabled' if enabled else 'disabled'
+    return active
+
+
+def verified_revision(app, name, data, release, legacy_skills):
+    """Rebuild the original auth policy before considering mounted features."""
+    app.require(name == 'gateway-policy-' + hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()[:16],
+                'Authentication policy digest drift.')
+    old = app.validate(release['config'])
+    password = release['password_secret']
+    app.require(password == 'gateway-basic' or re.fullmatch('gateway-password-[a-f0-9]{24}', password),
+                'Unrecognized password Secret reference.')
+    objects = app.revision_objects(old, password, legacy_skills_policy=legacy_skills,
+                                   session_token_secret=release.get('session_token_secret'))
+    policy = objects[1]
+    app.require(policy['metadata']['name'] == name and policy['data'] == data,
+                'Unrecognized policy contents; refusing migration.')
+    return old, password, objects
+
+
 def baseline(app, c, name):
     app.require(name == 'gateway-policy' or re.fullmatch('gateway-policy-[a-f0-9]{16}', name),
                 'Unrecognized mounted authentication policy.')
@@ -80,15 +106,7 @@ def baseline(app, c, name):
     settings = json.loads(data['config.yaml'])
     legacy_skills = 'skills' not in settings
     if name != 'gateway-policy':
-        app.require(name == 'gateway-policy-' + hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()[:16],
-                    'Authentication policy digest drift.')
-        release = json.loads(data['release.json'])
-        old = app.validate(release['config'])
-        password = release['password_secret']
-        app.require(password == 'gateway-basic' or re.fullmatch('gateway-password-[a-f0-9]{24}', password),
-                    'Unrecognized password Secret reference.')
-        objects = app.revision_objects(old, password, legacy_skills_policy=legacy_skills,
-                                       session_token_secret=release.get('session_token_secret'))
+        old, password, objects = verified_revision(app, name, data, json.loads(data['release.json']), legacy_skills)
     else:
         old = {k: v for k, v in c.items() if k not in FIELDS}
         old.pop('session_token_auth', None)  # Original gateway-policy never had this credential.
@@ -115,19 +133,13 @@ def baseline(app, c, name):
                 old['trusted_proxies'] = proxies
         password = 'gateway-basic'
         objects = app.render(old, legacy_skills_policy=legacy_skills)
-    # Baseline must match complete policy and original namespace fingerprint;
-    # deriving mutable fields is NOT permission to accept changed storage/image/transport.
-    app.require(next(o for o in objects if o['kind'] == 'ConfigMap')['data'] == data,
-                'Unrecognized policy contents; refusing migration.')
+        app.require(objects[1]['data'] == data, 'Unrecognized policy contents; refusing migration.')
     # Optional features are not bound by the namespace fingerprint. Infer their
     # running flags for BOTH original and revision policies, never from pending
     # saved selections. Callers still verify the complete rendered template and
     # reviewed immutable addon contents; volume names alone do not establish trust.
     volumes = app.lookup(c, 'deployment', 'gateway', ['spec.template.spec.volumes[*].name']).split()
-    for field, volume in (('ansible_bootstrap', 'ansible-bootstrap'), ('ssh_keygen', 'ssh-bootstrap')):
-        enabled = volume in volumes
-        if enabled or field in old:
-            old[field] = 'enabled' if enabled else 'disabled'
+    old = active_features(old, volumes)
     if name != 'gateway-policy':
         objects = feature_objects(app, old, password, objects[1])
     else:
@@ -149,6 +161,33 @@ def selected_objects(app, c, objects):
                     'Desired configuration differs from active revision; run install.sh to review.')
         return previous
     return objects
+
+
+def verify_protected(app, c, protected_stamps):
+    for protected_target, original in protected_stamps.items():
+        current = stamp(app, c, *protected_target)
+        app.require(current[0] == original[0] and
+                    (protected_target[0] != 'secret' or current == original),
+                    'Protected storage/Secret identity changed during rollout; operator recovery required.')
+
+
+def rollback_revision(app, old, previous, journal, protected_stamps):
+    """Never retry a conflicting inverse patch with a newer version."""
+    try:
+        verify_protected(app, old, protected_stamps)
+        for target, after, inverse in reversed(journal):
+            patch_object(app, old, *target, after, inverse)
+        if any(target[0] == 'deployment' for target, _, _ in journal):
+            app.kube(old, 'rollout', 'status', 'deployment/gateway', '--timeout=300s')
+        for target, after, _ in journal:
+            if stamp(app, old, *target)[0] != after[0]:
+                return False
+        app.verify_release(old, previous)
+        verify_protected(app, old, protected_stamps)
+        app.probe_https(old)
+    except Exception:  # Preserve the original failure; never report unverified recovery.
+        return False
+    return True
 
 
 def handle(app, c, a, objects):
@@ -248,16 +287,17 @@ def handle(app, c, a, objects):
                       o['metadata']['name'].startswith(('gateway-ansible-', 'gateway-ssh-'))):
             if not app.object_exists(c, addon):
                 app.kube(c, 'create', '-f', '-', '-o', 'name', data=json.dumps(addon))
-            app.require(json.loads(app.lookup(c, 'configmap', addon['metadata']['name'], ['data'])) == addon['data'],
+            app.require(app.live_configmap_matches(c, addon),
                         'Addon policy verification failed; no Deployment change.')
     policy = next(o for o in desired if o['kind'] == 'ConfigMap')
     if not app.object_exists(c, policy):
         app.kube(c, 'create', '-f', '-', '-o', 'name', data=json.dumps(policy))
-    app.require(json.loads(app.lookup(c, 'configmap', policy['metadata']['name'], ['data'])) == policy['data'] and
+    app.require(app.live_configmap_matches(c, policy) and
                 app.lookup(c, 'configmap', policy['metadata']['name'], ['immutable']) == 'true', 'Policy creation not verified.')
     # Kubernetes has no cross-resource transaction. Journal mutation-response stamps;
     # rollback only our own revisions, never a later writer. Never delete data/policies.
     journal = []
+    uncertain = False
     try:
         for kind, field in [('Deployment', '/spec/template/spec'), ('Ingress', '/spec')]:
             old_obj = next(o for o in previous if o['kind'] == kind)
@@ -288,33 +328,32 @@ def handle(app, c, a, objects):
                         {'op': 'add' if old is None else 'replace', 'path': path, 'value': new})
             operations = [replace_op(p, old, new) for p, old, new in paths if old != new]
             inverse = [replace_op(p, new, old) for p, old, new in paths if old != new]
+            uncertain = True
             after = patch_object(app, c, *target, stamps[target], operations)
             journal.append((target, after, inverse))
             if kind == 'Deployment':
                 app.kube(c, 'rollout', 'status', 'deployment/gateway', '--timeout=300s')
                 # Status writes are expected during rollout. Capture before checking our template.
                 now = stamp(app, c, *target)
-                app.require(now[0] == after[0] and app.contains(app.deployment_spec(c, desired), new_value),
+                app.require(now[0] == after[0] and app.matches_managed_pod(app.deployment_spec(c, desired), new_value),
                             'Deployment changed during rollout; operator recovery required.')
                 journal[-1] = (target, now, inverse)
+            uncertain = False
         target = ('namespace', c['namespace'])
         field = '/metadata/annotations/hermes-setup-config'
+        uncertain = True
         after = patch_object(app, c, *target, stamps[target], [{'op': 'replace', 'path': field, 'value': desired_hash}])
         journal.append((target, after, [{'op': 'replace', 'path': field, 'value': parts[2]}]))
+        uncertain = False
         app.verify_release(c, desired)
-        for protected_target, original in protected_stamps.items():
-            current = stamp(app, c, *protected_target)
-            app.require(current[0] == original[0] and
-                        (protected_target[0] != 'secret' or current == original),
-                        'Protected storage/Secret identity changed during rollout; operator recovery required.')
+        verify_protected(app, c, protected_stamps)
     except BaseException:
-        print('Reconciliation failed; attempting guarded specification rollback. No data or credentials are deleted.', flush=True)
-        for target, after, inverse in reversed(journal):
-            try:
-                patch_object(app, c, *target, after, inverse)
-            except Exception:  # noqa: BLE001 -- stop rollback on any guarded-patch failure.
-                print('Rollback blocked by concurrent changes; operator recovery required for ' + '/'.join(target), flush=True)
-                break
+        if uncertain or not journal:
+            print('No automatic rollback: patch outcome or rollout not verified. Inspect live state before retrying.', flush=True)
+        elif rollback_revision(app, old, previous, journal, protected_stamps):
+            print('Previous configuration, readiness and HTTPS probes verified. Check browser login separately.', flush=True)
+        else:
+            print('Rollback blocked or unverified. Inspect resource identities, rollout and service health; operator recovery required.', flush=True)
         raise
     print('Authentication/exposure revision verified. Run doctor.sh and complete browser login; IdP/TLS acceptance is separate.', flush=True)
     return True

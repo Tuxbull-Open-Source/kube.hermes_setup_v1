@@ -1188,6 +1188,45 @@ def contains(actual, expected):
     return actual == expected
 
 
+def matches_managed_configmap(actual, expected):
+    return (actual.get('data') == expected.get('data') and
+            actual.get('binaryData', {}) == expected.get('binaryData', {}))
+
+
+def live_configmap_matches(c, obj):
+    # One API read. Base64 and ConfigMap keys cannot contain the separator;
+    # arbitrary text in data (including pipes) must remain intact.
+    binary, sep, data = lookup(c, 'configmap', obj['metadata']['name'], ['binaryData', 'data']).partition('|')
+    return bool(sep and data) and matches_managed_configmap(
+        {'binaryData': json.loads(binary or '{}'), 'data': json.loads(data)}, obj)
+
+
+def matches_managed_pod(pod, desired):
+    """Allow API defaults, but require complete projections in both containers."""
+    if not contains(pod, desired):
+        return False
+    for group in ('containers', 'initContainers'):
+        for actual, expected in zip(pod.get(group, []), desired.get(group, [])):
+            if any(actual.get(key) != expected.get(key) for key in ('command', 'args')):
+                return False
+    managed = set()
+    for wanted, volume in zip(desired.get('volumes', []), pod.get('volumes', [])):
+        if 'configMap' not in wanted:
+            continue
+        managed.add(wanted['name'])
+        source = volume['configMap']
+        if (set(volume) != set(wanted) or source.get('optional', False) is not False or
+                source.get('defaultMode', 0o644) != 0o644 or
+                set(source) - {'name', 'optional', 'defaultMode'}):
+            return False
+    for group in ('containers', 'initContainers'):
+        for container in pod.get(group, []):
+            for mount in container.get('volumeMounts', []):
+                if mount['name'] in managed and ('subPath' in mount or 'subPathExpr' in mount):
+                    return False
+    return True
+
+
 def deployment_spec(c, objects=None):
     """Project only installer-owned fields; never retrieve an environment dump."""
     fields = ['automountServiceAccountToken', 'enableServiceLinks', 'securityContext', 'volumes']
@@ -1234,8 +1273,7 @@ def verify_release(c, objects):
         if kind == "Deployment":
             actual = deployment_spec(c, objects)
             require(
-                contains(actual, obj["spec"]["template"]["spec"])
-                and actual['containers'][0].get('command') == obj['spec']['template']['spec']['containers'][0].get('command'),
+                matches_managed_pod(actual, obj["spec"]["template"]["spec"]),
                 "Deployment template drift; refusing to overwrite.",
             )
             fields += [
@@ -1263,7 +1301,7 @@ def verify_release(c, objects):
             )
         elif kind == "ConfigMap":
             require(
-                json.loads(lookup(c, kind, name, ["data"])) == obj["data"],
+                live_configmap_matches(c, obj),
                 "Managed configuration drift.",
             )
         elif kind == "PersistentVolumeClaim":
@@ -1382,7 +1420,7 @@ def reconcile_features(c, objects, a, render_fn=render):
     # Capture before reading/validating the template and before an interactive pause.
     stamp = lookup(c, 'deployment', 'gateway', ['metadata.uid', 'metadata.resourceVersion']).split('|')
     actual = deployment_spec(c, objects)
-    if contains(actual, desired) and actual['containers'][0].get('command') == desired['containers'][0].get('command'):
+    if matches_managed_pod(actual, desired):
         verify_release(c, objects)
         print('Existing installation verified; no writes or restart.', flush=True)
         return
@@ -1409,11 +1447,11 @@ def reconcile_features(c, objects, a, render_fn=render):
     for obj in objects:
         if obj['kind'] == 'ConfigMap' and obj['metadata']['name'].startswith(('gateway-ansible-', 'gateway-ssh-')):
             if object_exists(c, obj):
-                require(json.loads(lookup(c, 'configmap', obj['metadata']['name'], ['data'])) == obj['data'],
+                require(live_configmap_matches(c, obj),
                         'Addon policy drift; refusing overwrite.')
             else:
                 kube(c, 'create', '-f', '-', '-o', 'name', data=json.dumps(obj))
-            require(json.loads(lookup(c, 'configmap', obj['metadata']['name'], ['data'])) == obj['data'],
+            require(live_configmap_matches(c, obj),
                     'Addon policy creation not verified.')
     prefix = '/spec/template/spec'
     patch = [{'op': 'test', 'path': '/metadata/uid', 'value': stamp[0]},

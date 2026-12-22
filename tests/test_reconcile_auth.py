@@ -106,6 +106,80 @@ class AuthRevision(unittest.TestCase):
                     reconcile.handle(app, desired, SimpleNamespace(confirm='lab/hermes-lab', password_stdin=False), app.render(desired))
                 kube.assert_not_called()
 
+    def test_projection_drift_after_rollout_requires_operator_recovery(self):
+        import copy
+        from types import SimpleNamespace
+        from unittest.mock import patch
+
+        import reconcile
+        old = dict(BASE, installation_id='1'*32, skills_write_approval=True)
+        desired = dict(old, skills_write_approval=False)
+        before = app.render(old)
+        after = app.revision_objects(desired)
+        pod = next(o for o in before if o['kind'] == 'Deployment')['spec']['template']['spec']
+        changed = copy.deepcopy(next(o for o in after if o['kind'] == 'Deployment')['spec']['template']['spec'])
+        next(v for v in changed['volumes'] if v['name'] == 'policy')['configMap']['optional'] = True
+
+        def lookup(c, kind, name, fields, **kwargs):
+            if kind == 'namespace':
+                return '|'.join([old['namespace'], old['installation_id'],
+                                 before[0]['metadata']['annotations']['hermes-setup-config'], 'Active'])
+            if kind == 'deployment':
+                return 'gateway-policy'
+            if kind == 'configmap':
+                return 'true' if fields == ['immutable'] else '|' + json.dumps(after[1]['data'])
+            if kind == 'secret':
+                return old['installation_id'] + '|true|Opaque'
+            raise AssertionError(kind)
+
+        with (patch.object(app, 'lookup', side_effect=lookup),
+              patch.object(reconcile, 'baseline', return_value=(old, 'gateway-basic', before)),
+              patch.object(reconcile, 'stamp', return_value=['uid', '1']),
+              patch.object(reconcile, 'patch_object', return_value=['uid', '2']) as apply,
+              patch.object(app, 'approve'), patch.object(app, 'verify_release'),
+              patch.object(app, 'deployment_spec', side_effect=[pod, pod, changed]),
+              patch.object(app, 'object_exists', return_value=True), patch.object(app, 'kube')):
+            with self.assertRaisesRegex(app.InputError, 'Deployment changed during rollout'):
+                reconcile.handle(app, desired, SimpleNamespace(), app.render(desired))
+            apply.assert_called_once()
+
+    def test_guarded_rollback_readback_and_conflicts(self):
+        from unittest.mock import Mock, patch
+        import reconcile
+
+        old = dict(BASE, installation_id='1'*32)
+        previous = app.render(old)
+        target = ('deployment', 'gateway')
+        journal = [(target, ['uid', '2'], [{'op': 'replace', 'path': '/spec', 'value': {}}])]
+        for fault in ('none', 'conflict', 'readback', 'https', 'replaced'):
+            with self.subTest(fault=fault), patch.object(reconcile, 'patch_object') as undo:
+                fake = Mock()
+                undo.return_value = ['uid', '3']
+                fake.lookup.return_value = 'uid|4' if fault != 'replaced' else 'replacement|4'
+                if fault == 'conflict':
+                    undo.side_effect = app.InputError('conflict')
+                if fault == 'readback':
+                    fake.verify_release.side_effect = app.InputError('drift')
+                if fault == 'https':
+                    fake.probe_https.side_effect = app.InputError('not ready')
+                result = reconcile.rollback_revision(fake, old, previous, journal, {})
+                self.assertEqual(result, fault == 'none')
+                undo.assert_called_once_with(fake, old, *target, ['uid', '2'], journal[0][2])
+                if fault in ('conflict', 'replaced'):
+                    fake.verify_release.assert_not_called()
+                else:
+                    fake.verify_release.assert_called_once_with(old, previous)
+                self.assertEqual(fake.probe_https.called, fault in ('none', 'https'))
+
+    def test_changed_protected_identity_blocks_rollback(self):
+        from unittest.mock import patch
+        import reconcile
+
+        with patch.object(app, 'lookup', return_value='replacement|4'), patch.object(app, 'kube') as write:
+            self.assertFalse(reconcile.rollback_revision(app, BASE, [],
+                [(('deployment', 'gateway'), ['uid', '2'], [])], {('secret', 'gateway-basic'): ['uid', '3']}))
+            write.assert_not_called()
+
     def test_patch_has_uid_and_version_preconditions(self):
         from unittest.mock import patch
 

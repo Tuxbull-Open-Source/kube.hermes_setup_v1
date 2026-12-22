@@ -634,6 +634,7 @@ def restore_modifiers(c, namespace, name):
 def verify_config_objects(app, saved, objects):
     """Prove restored non-secret configuration against the installed renderer."""
     from maintenance_backup import matches_managed_configuration
+    import reconcile
 
     saved = app.validate(saved)
     deployment = objects[('deployments.apps', 'gateway')]
@@ -646,7 +647,22 @@ def verify_config_objects(app, saved, objects):
         expected = app.render(saved, legacy_skills_policy=legacy)
     else:
         release = strict_json(data['release.json'])
-        expected = app.revision_objects(saved, release['password_secret'], legacy_skills_policy=legacy)
+        original, password, rendered = reconcile.verified_revision(app, policy_name, data, release, legacy)
+        # Feature-only reconciliation leaves release.json unchanged. Never adopt
+        # archive policy bytes or commands: mount the independently rendered policy.
+        if original.get('session_token_auth') or saved.get('session_token_auth'):
+            raise ValueError('Refusing session-token recovery.')
+        active = reconcile.active_features(original, {v['name'] for v in volumes})
+        # Capture can add these local fields; validate() already binds the OIDC
+        # acknowledgement to the exact issuer, client and callback.
+        for field in ('starter_role', 'oidc_registration'):
+            if field in saved:
+                active.setdefault(field, saved[field])
+        if not legacy and 'skills_write_approval' in saved:
+            active.setdefault('skills_write_approval', True)
+        if active != saved:
+            raise ValueError('Backup settings disagree with the original authentication revision.')
+        expected = reconcile.feature_objects(app, active, password, rendered[1])
     if any(v['name'] == 'ansible-bootstrap' for v in volumes):
         # Resolve only known, full-digest-pinned predecessors from this archive (never the cluster).
         expected = app.reviewed_feature_baseline(saved, expected, deployment['spec']['template']['spec'],
@@ -669,6 +685,10 @@ def verify_config_objects(app, saved, objects):
                             entry['value'] = ''
         if not matches_managed_configuration(app, actual, wanted):
             raise ValueError('Backed-up objects do not reproduce the recorded configuration.')
+    # Match baseline() readback for stopped gateways. Do not rewrite the
+    # archived policy, infer a legacy setting or replace an explicit opt-out.
+    if not legacy and 'skills_write_approval' not in saved:
+        saved = dict(saved, skills_write_approval=True)
     return saved, expected
 
 

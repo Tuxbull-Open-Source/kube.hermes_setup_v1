@@ -34,6 +34,7 @@ def running_release(config, revision=False, drift=None):
             'metadata.labels.' + app.OWNER: config['installation_id'],
             'metadata.uid': kind + '/' + name,
             'metadata.resourceVersion': '1',
+            'binaryData': obj.get('binaryData', ''),
             'immutable': 'true', 'type': 'Opaque',
             'status.readyReplicas': '1', 'status.updatedReplicas': '1', 'spec.replicas': '1',
             'status.phase': 'Active' if kind == 'namespace' else 'Bound',
@@ -71,6 +72,45 @@ def running_release(config, revision=False, drift=None):
 
 
 class Matrix(unittest.TestCase):
+    def test_configmap_lookup_preserves_pipes_and_checks_binary_data(self):
+        obj = {'metadata': {'name': 'gateway-policy'}, 'data': {'example': 'a|b||c'}}
+        for prefix, ok in [('', True), ('{}', True), ('{"extra":"YQ=="}', False)]:
+            with patch.object(app, 'kube', return_value=prefix + '|' + json.dumps(obj['data'])) as kube:
+                self.assertEqual(app.live_configmap_matches(CONFIG, obj), ok)
+                kube.assert_called_once_with(CONFIG, 'get', 'configmap', 'gateway-policy', '-o',
+                                             'jsonpath={.binaryData}{"|"}{.data}')
+
+    def test_upgrade_snapshot_and_reconcile_require_complete_configmaps(self):
+        import reconcile
+
+        c = dict(CONFIG, skills_write_approval=True, ansible_bootstrap='enabled', ssh_keygen='enabled')
+        for revision in (False, True):
+            with running_release(c, revision) as objects:
+                pod = next(o for o in objects if o['kind'] == 'Deployment')['spec']['template']['spec']
+                maps = {o['metadata']['name']: o for o in objects if o['kind'] == 'ConfigMap'}
+                for volume in pod['volumes']:
+                    if 'configMap' not in volume:
+                        continue
+                    source = volume['configMap']
+                    source.update(defaultMode=0o644, optional=False)
+                    core.snapshot(app, c)
+                    cases = [(maps[source['name']], {'binaryData': {'extra': 'YQ=='}}),
+                             (source, {'items': []}), (source, {'optional': True}), (source, {'defaultMode': 0})]
+                    for group, key in [('containers', 'subPath'), ('initContainers', 'subPathExpr')]:
+                        mount = next(m for m in pod[group][0]['volumeMounts'] if m['name'] == volume['name'])
+                        cases.append((mount, {key: 'one'}))
+                    for target, change in cases:
+                        with self.subTest(revision=revision, volume=volume['name'], field=next(iter(change))), \
+                                patch.dict(target, change), patch.object(app, 'approve') as approve:
+                            with self.assertRaisesRegex(app.InputError, 'configuration drift|template drift'):
+                                core.snapshot(app, c)
+                            with self.assertRaisesRegex(app.InputError, 'configuration drift|template drift'):
+                                if revision:
+                                    reconcile.handle(app, c, SimpleNamespace(), app.render(c))
+                                else:
+                                    app.reconcile_features(c, app.render(c), SimpleNamespace())
+                            approve.assert_not_called()
+
     def test_pending_optional_features_use_running_baseline(self):
         for revision in (False, True):
             for field in ('ansible_bootstrap', 'ssh_keygen'):

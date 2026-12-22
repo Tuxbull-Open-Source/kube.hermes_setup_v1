@@ -615,29 +615,9 @@ def matches_managed_configuration(app, actual, expected):
     if not app.contains(actual, expected):
         return False
     if expected['kind'] == 'ConfigMap':
-        return (actual.get('data') == expected.get('data') and
-                actual.get('binaryData', {}) == expected.get('binaryData', {}))
-    if expected['kind'] != 'Deployment':
-        return True
-
-    # contains() already checked volume order, names, mounts and required fields.
-    pod = actual['spec']['template']['spec']
-    desired = expected['spec']['template']['spec']
-    managed = set()
-    for wanted, volume in zip(desired.get('volumes', []), pod.get('volumes', [])):
-        if 'configMap' not in wanted:
-            continue
-        managed.add(wanted['name'])
-        source = volume['configMap']
-        if (set(volume) != set(wanted) or source.get('optional', False) is not False or
-                source.get('defaultMode', 0o644) != 0o644 or
-                set(source) - {'name', 'optional', 'defaultMode'}):
-            return False
-    for group in ('containers', 'initContainers'):
-        for container in pod.get(group, []):
-            for mount in container.get('volumeMounts', []):
-                if mount['name'] in managed and ('subPath' in mount or 'subPathExpr' in mount):
-                    return False
+        return app.matches_managed_configmap(actual, expected)
+    if expected['kind'] == 'Deployment':
+        return app.matches_managed_pod(actual['spec']['template']['spec'], expected['spec']['template']['spec'])
     return True
 
 
@@ -655,7 +635,16 @@ def capture_configuration(app, c):
         registration = old['issuer']+'|'+old['client_id']+'|'+old['public_url']+'/auth/callback'
         if c.get('oidc_registration') == registration:
             old['oidc_registration'] = registration
-    objects = app.reviewed_feature_baseline(old, objects, app.deployment_spec(old, objects))
+    # Use archive compatibility, not the broader set of live migration sources.
+    # Do this before reading obsolete SSH ConfigMaps or starting a cold outage.
+    pod = app.deployment_spec(old, objects)
+    if any(v['name'] == 'ansible-bootstrap' for v in pod.get('volumes', [])):
+        objects = app.reviewed_feature_baseline(old, objects, pod,
+            read_policy=lambda name: json.loads(app.lookup(old, 'configmap', name, ['data'])))
+    wanted = next(o for o in objects if o['kind'] == 'Deployment')['spec']['template']['spec']
+    if not app.matches_managed_pod(pod, wanted):
+        raise app.InputError('Deployment configuration drift or unsupported restore baseline; '
+                             'check SSH bootstrap and launcher before backup. No migration attempted.')
     # verify_release deliberately requires a running one-replica gateway. Cold
     # backup also supports an intentionally stopped installation; compare the
     # complete rendered non-secret specification without pretending readiness.

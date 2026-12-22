@@ -148,7 +148,7 @@ class Ansible(unittest.TestCase):
         objects = app.render(c)
         addon = next(o for o in objects if o['metadata']['name'].startswith('gateway-ansible-'))
         def lookup(c,k,n,fields,*a,**kw):
-            return 'uid|rv' if fields == ['metadata.uid', 'metadata.resourceVersion'] else json.dumps(addon['data'])
+            return 'uid|rv' if fields == ['metadata.uid', 'metadata.resourceVersion'] else '|' + json.dumps(addon['data'])
         with (patch.object(app, 'deployment_spec', return_value=before),
               patch.object(app, 'verify_release') as verify,
               patch.object(app, 'lookup', side_effect=lookup),
