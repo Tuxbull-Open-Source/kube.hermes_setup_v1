@@ -261,3 +261,8 @@ and identities; it is not permission to erase any existing installation. See
 [maintenance validation](docs/CMD_MAINTENANCE.md#validation-and-remaining-acceptance).
 
 See [install manual](docs/CMD_INSTALL.md) for OIDC prerequisites, reconciliation and verification; [PROJECT_DESCRIPTION.md](steering/PROJECT_DESCRIPTION.md) defines the milestones.
+
+## License
+
+Released under the [MIT License](LICENSE). Adapted material keeps its own notices;
+see [third-party notices](docs/THIRD_PARTY_NOTICES.md).
