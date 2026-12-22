@@ -249,7 +249,7 @@ class StorageTests(unittest.TestCase):
 
 
 class ExecutionTests(unittest.TestCase):
-    def run_fixture(self, fail=None, original_replicas=1, online=False, token=False):
+    def run_fixture(self, fail=None, original_replicas=1, online=False, token=False, native=False):
         import maintenance_backup as b
         c, backup, objects, pvbs = PlanTests().fixture()
         if online:
@@ -260,11 +260,17 @@ class ExecutionTests(unittest.TestCase):
         backup['spec'] = {'includedNamespaces': ['test']}
         backup['status'] = {'phase': 'Completed'}
         backup['metadata']['annotations']['hermes-setup.io/replicas'] = str(original_replicas)
-        if token:
+        if token or native:
             from test_ms1 import CONFIG, app as renderer
-            c = dict(CONFIG, context='ctx', session_token_auth=True, skills_write_approval=True)
+            from test_session_policy import OIDC
+            c = dict(CONFIG if native else OIDC, context='ctx', skills_write_approval=True)
+            if token:
+                c['session_token_auth'] = True
+            if native:
+                objects['secrets', 'gateway-basic'] = renderer.resource(c, 'Secret', 'gateway-basic')
+                objects['secrets', 'gateway-basic']['metadata']['uid'] = 'old-basic'
             backup['metadata']['labels'][r.OWNER] = c['installation_id']
-            for obj in renderer.revision_objects(c, session_token_secret='gateway-session-token-' + 'a'*24):
+            for obj in renderer.revision_objects(c, session_token_secret=('gateway-session-token-' + 'a'*24 if token else None)):
                 if obj['kind'] == 'Namespace':
                     continue
                 key = next(k for k, v in r.RESOURCES.items() if v[1] == obj['kind']), obj['metadata']['name']
@@ -282,7 +288,7 @@ class ExecutionTests(unittest.TestCase):
             ann[b.PREFIX+'inventory'] = json.dumps([dict(resource=k, name=n, uid=v['metadata']['uid'])
                                                      for (k, n), v in objects.items()])
         plan = r.validate_inventory(c, backup, objects, pvbs)
-        if token:
+        if token or native:
             r.prepare_configuration(renderer, plan, objects)
         else:
             plan['expected'] = [{'kind': 'Namespace', 'metadata': {'annotations': {'hermes-setup-config': 'fingerprint'}}}]
@@ -299,7 +305,7 @@ class ExecutionTests(unittest.TestCase):
         calls = []
         class App:
             InputError = ValueError
-            if token:
+            if token or native:
                 contains = staticmethod(renderer.contains)
             saved: ClassVar[dict] = dict(c)
             def load(self, path):
@@ -331,7 +337,7 @@ class ExecutionTests(unittest.TestCase):
                     obj['data']['config.yaml'] += ' '
                 if fail == 'template-drift' and body['kind'] == 'Deployment':
                     obj['spec']['template']['spec']['containers'][0]['envFrom'] = [{'secretRef': {'name': 'unexpected'}}]
-                if token and body['kind'] == 'Deployment':
+                if (token or native) and body['kind'] == 'Deployment':
                     assert body['spec']['replicas'] == 0
                     assert 'session-token' not in json.dumps(body)
                     assert ('configmaps', plan['expected'][1]['metadata']['name']) in live
@@ -376,6 +382,8 @@ class ExecutionTests(unittest.TestCase):
                 if body['kind'] == 'ConfigMap' and 'policy.json' in body['data']:
                     self.policy = json.loads(body['data']['policy.json'])
                 if body['kind'] == 'Restore':
+                    if native:
+                        assert 'secrets' not in body['spec']['includedResources']
                     if online:
                         assert body['spec'].get('resourcePolicy'), 'Online Restore must select only validated resource names'
                     self.restored = copy.deepcopy(body)
@@ -418,7 +426,9 @@ class ExecutionTests(unittest.TestCase):
             self.assertEqual(live[(kind, meta['name'])]['metadata']['uid'], meta['uid'])
             del live[(kind, meta['name'])]
         def scale(target, previous, replicas):
-            if token:
+            if native and replicas:
+                assert 'new-login' in calls and 'save' in calls
+            if token or native:
                 assert not app.saved.get('session_token_auth')
                 assert 'session-token' not in json.dumps(previous)
             calls.append('scale-'+str(replicas))
@@ -432,15 +442,46 @@ class ExecutionTests(unittest.TestCase):
                 raise ValueError('injected payload corruption')
             return {'verified': True}
         error = None
-        with patch.object(b, 'run_payload', side_effect=verify_payload), patch.object(b, 'capture_configuration', side_effect=lambda app, c: dict(c)), \
+        def provision(*args):
+            self.assertNotIn(('secrets', 'gateway-basic'), live)
+            calls.append('new-login')
+            return 'synthetic-only', 'uid|rv'
+        def authenticate(*args):
+            calls.append('authenticate')
+            if fail == 'login':
+                raise ValueError('synthetic-only')
+        output = io.StringIO()
+        with patch.object(r.credentials, 'restore_preflight'), \
+             patch.object(r.credentials, 'create_recovery_secret', side_effect=provision), \
+             patch.object(r.credentials, 'verify_recovery_secret'), \
+             patch.object(r.credentials, 'verify_authentication', side_effect=authenticate), \
+             patch.object(b, 'run_payload', side_effect=verify_payload), patch.object(b, 'capture_configuration', side_effect=lambda app, c: dict(c)), \
              patch.object(b, 'Client', return_value=target), patch.object(b, 'scale', side_effect=scale), \
              patch.object(r, 'metadata_inventory', side_effect=inventory), patch.object(r, 'get_metadata', side_effect=metadata), \
-             patch.object(r, 'remove_exact', side_effect=remove), patch.object(r, 'config_path_ready'), redirect_stdout(io.StringIO()):
+             patch.object(r, 'remove_exact', side_effect=remove), patch.object(r, 'config_path_ready'), redirect_stdout(output):
             try:
                 self.assertEqual(r.execute_clean(Velero(), c, backup, plan, objects, before, namespace, 'synthetic'), 0)
             except ValueError as exc:
                 error = exc
+        self.assertEqual(output.getvalue().count('synthetic-only'), int(native and error is None))
+        self.assertNotIn('synthetic-only', str(error))
         return calls, live, error
+
+    def test_native_credentials_issued_once_after_restore(self):
+        for token in (False, True):
+            for replicas in (0, 1):
+                with self.subTest(token=token, replicas=replicas):
+                    calls, live, error = self.run_fixture(native=True, token=token, original_replicas=replicas)
+                    self.assertIsNone(error)
+                    self.assertEqual(calls.count('authenticate'), replicas)
+                    self.assertLess(calls.index('new-login'), calls.index('create-Deployment'))
+                    self.assertNotIn('synthetic-only', repr(live))
+
+    def test_native_login_failure_stops_and_withholds(self):
+        calls, live, error = self.run_fixture(native=True, fail='login')
+        self.assertIsNotNone(error)
+        self.assertIn(('configmaps', 'hermes-clean-restore-lock'), live)
+        self.assertEqual(calls[-1], 'scale-0')
 
     def test_online_restore_filters_app_pod_before_payload_execution(self):
         calls, live, error = self.run_fixture(online=True)

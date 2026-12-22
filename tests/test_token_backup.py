@@ -84,7 +84,7 @@ class TokenRestoreTests(unittest.TestCase):
             self.assertEqual(original, objects)
             self.assertNotIn('session_token_auth', saved)
             self.assertFalse(saved['skills_write_approval'])
-            self.assertEqual(expected, app.revision_objects(saved, password))
+            self.assertEqual(expected, app.revision_objects(saved, 'gateway-basic'))
             self.assertIsNone(app.token_reference(expected))
             self.assertNotIn(TOKEN, json.dumps(expected))
             self.assertNotIn('HERMES_DASHBOARD_SESSION_TOKEN', json.dumps(expected))
@@ -100,7 +100,7 @@ class TokenRestoreTests(unittest.TestCase):
                 elif case == 'mount':
                     objects['deployments.apps', 'gateway']['spec']['template']['spec']['volumes'][-1]['secret']['secretName'] = TOKEN[:-1] + 'c'
                 elif case == 'collision':
-                    off = app.revision_objects(dict(c, session_token_auth=False), password)[1]
+                    off = app.revision_objects(dict(c, session_token_auth=False), 'gateway-basic')[1]
                     off['binaryData'] = {'extra': 'YQ=='}
                     objects['configmaps', off['metadata']['name']] = off
                 elif case == 'password':
@@ -121,7 +121,7 @@ class TokenRestoreTests(unittest.TestCase):
                 objects['configmaps', obj['metadata']['name']] = obj
             elif obj['kind'] == 'Deployment':
                 objects['deployments.apps', 'gateway'] = obj
-        off = app.revision_objects(dict(running, session_token_auth=False), password)[1]
+        off = app.revision_objects(dict(running, session_token_auth=False), 'gateway-basic')[1]
         objects['configmaps', off['metadata']['name']] = off
         plan = dict(config=running)
         restore.prepare_configuration(app, plan, objects)

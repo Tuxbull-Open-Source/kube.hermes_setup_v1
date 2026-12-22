@@ -16,6 +16,8 @@ import time
 import urllib.parse
 import urllib.request
 import uuid
+
+import maintenance_credentials as credentials
 from pathlib import Path, PurePosixPath
 
 OWNER = 'hermes-setup-id'
@@ -257,6 +259,9 @@ def archival_gateway_pods(c, backup, objects, volumes):
 def restore_objects(objects, plan):
     """Only validated carrier Pods enter the data restore/readback boundary."""
     excluded = {('pods', name) for name in plan['archival_pods']}
+    if plan.get('reset_native'):
+        excluded.update((kind, name) for kind, name in objects if kind == 'secrets' and
+                        re.fullmatch(r'gateway-basic|gateway-password-[0-9a-f]{24}', name))
     return {key: obj for key, obj in objects.items() if key not in excluded}
 
 
@@ -662,7 +667,8 @@ def verify_config_objects(app, saved, objects):
     policy = objects[('configmaps', policy_name)]
     data = policy['data']
     legacy = 'skills' not in strict_json(data['config.yaml'])
-    if enabled:
+    native = saved['mode'] == 'username-password'
+    if enabled or (native and policy_name != 'gateway-policy'):
         # Reproduce the original immutable revision before deriving a new one.
         # Add-on toggles can postdate it; only those flags and local metadata may differ.
         import reconcile
@@ -671,7 +677,7 @@ def verify_config_objects(app, saved, objects):
         if not re.fullmatch(r'gateway-basic|gateway-password-[0-9a-f]{24}', password):
             raise ValueError('Invalid password Secret reference in archived policy.')
         source = app.validate(dict(release['config']))
-        if not source.get('session_token_auth'):
+        if source.get('session_token_auth', False) != enabled:
             raise ValueError('Archived policy disagrees with session-token settings.')
         comparable = dict(source)
         for field in ('starter_role', 'oidc_registration', 'ansible_bootstrap', 'ssh_keygen'):
@@ -684,12 +690,10 @@ def verify_config_objects(app, saved, objects):
         if comparable != saved:
             raise ValueError('Archived authentication settings disagree with the backup.')
         revision = app.revision_objects(source, password, legacy_skills_policy=legacy,
-                                        session_token_secret=release['session_token_secret'])[1]
+                                        session_token_secret=release.get('session_token_secret'))[1]
         if revision['metadata']['name'] != policy_name:
             raise ValueError('Archived session-token policy identity mismatch.')
         expected = reconcile.feature_objects(app, saved, password, revision)
-        wanted = next(o for o in expected if o['kind'] == 'Deployment')
-        check_auth_inputs(deployment['spec']['template']['spec'], wanted['spec']['template']['spec'])
     elif policy_name == 'gateway-policy':
         expected = app.render(saved, legacy_skills_policy=legacy)
     else:
@@ -708,6 +712,8 @@ def verify_config_objects(app, saved, objects):
         wanted = copy.deepcopy(obj)
         actual = copy.deepcopy(objects[key])
         if obj['kind'] == 'Deployment':
+            if enabled or native:
+                check_auth_inputs(actual['spec']['template']['spec'], wanted['spec']['template']['spec'])
             wanted['spec'].pop('replicas', None)
             # Kubernetes JSON elides literal empty EnvVar values on capture.
             for group in ('containers', 'initContainers'):
@@ -717,10 +723,10 @@ def verify_config_objects(app, saved, objects):
                             entry['value'] = ''
         if not matches_managed_configuration(app, actual, wanted):
             raise ValueError('Backed-up objects do not reproduce the recorded configuration.')
-    if enabled:
+    if enabled or native:
         # Canonical disabled state: installer.validate omits the false field.
         saved = app.validate(dict(saved, session_token_auth=False))
-        expected = app.revision_objects(saved, password, legacy_skills_policy=legacy)
+        expected = app.revision_objects(saved, 'gateway-basic', legacy_skills_policy=legacy)
         expected = app.reviewed_feature_baseline(saved, expected, deployment['spec']['template']['spec'],
             read_policy=lambda name: objects[('configmaps', name)]['data'])
         safe = expected[1]
@@ -731,13 +737,14 @@ def verify_config_objects(app, saved, objects):
 
 
 def prepare_configuration(app, plan, objects):
+    plan['reset_native'] = plan['config']['mode'] == 'username-password'
     plan['disable_token'] = plan['config'].get('session_token_auth', False)
     plan['config'], plan['expected'] = verify_config_objects(app, plan['config'], objects)
     plan['carrier_config'] = dict(plan['config'], image=objects[('deployments.apps', 'gateway')]['spec']['template']['spec']['containers'][0]['image'])
 
 
 def recovery_deployment(app, target, objects, plan):
-    if not plan.get('disable_token'):
+    if not (plan.get('disable_token') or plan.get('reset_native')):
         return copy.deepcopy(objects['deployments.apps', 'gateway'])
     from maintenance_backup import matches_managed_configuration
 
@@ -758,6 +765,9 @@ def execute_clean(velero, c, backup, plan, objects, before, namespace, config_pa
     import maintenance_backup as b
     app = velero.app
     target = b.Client(app, c, c['namespace'])
+    native = plan.get('reset_native', False)
+    if native:
+        credentials.restore_preflight(c, plan['config'])
     operation = 'hermes-restore-'+uuid.uuid4().hex[:20]
     resumed = None
     lock_name = 'hermes-clean-restore-lock'
@@ -792,6 +802,8 @@ def execute_clean(velero, c, backup, plan, objects, before, namespace, config_pa
             raise ValueError('Snapshot identity changed during confirmation; no deletion performed.')
         # Foreground deletion of the controller stops and collects its Pods/RSs.
         # Never scale a restored controller: it would kill the FSB carrier Pod.
+        if native:
+            credentials.restore_preflight(c, plan['config'])
         remove_exact(target, 'deployments.apps', before[('deployments.apps', 'gateway')])
         # Delete Service before generated endpoints, otherwise its controllers
         # recreate them while the deletion loop is waiting for absence.
@@ -847,7 +859,12 @@ def execute_clean(velero, c, backup, plan, objects, before, namespace, config_pa
             raise ValueError('Restore selection policy readback changed; no Restore submitted.')
         modifier_name = operation+'-modifiers'
         velero.create(restore_modifiers(plan['config'], velero.c['namespace'], modifier_name))
-        restored = velero.create(data_restore(plan.get('carrier_config', plan['config']), velero.c['namespace'], operation, backup['metadata']['name'], modifier_name, policy_name))
+        request = data_restore(plan.get('carrier_config', plan['config']), velero.c['namespace'], operation,
+                               backup['metadata']['name'], modifier_name, policy_name)
+        # No Secret allowlist would otherwise leave this resource kind unconstrained.
+        if native and not any(kind == 'secrets' for kind, _ in selected):
+            request['spec']['includedResources'] = [kind for kind in DATA_RESOURCES if kind != 'secrets']
+        restored = velero.create(request)
         completed = velero.wait('restores.velero.io', operation)
         if (completed['metadata']['uid'] != restored['metadata']['uid']
                 or completed.get('status', {}).get('progress', {}).get('itemsRestored') != completed.get('status', {}).get('progress', {}).get('totalItems')
@@ -899,6 +916,8 @@ def execute_clean(velero, c, backup, plan, objects, before, namespace, config_pa
             raise ValueError('Unexpected Pods remain; gateway will not start.')
         # Never submit the archived token-enabled template, even at zero replicas.
         # ReplicaSets/endpoints are Kubernetes-generated, not application config.
+        if native:
+            password, stamp = credentials.create_recovery_secret(app, plan['config'])
         deployment = recovery_deployment(app, target, objects, plan)
         deployment.pop('status', None)
         for field in ('uid', 'resourceVersion', 'creationTimestamp', 'managedFields', 'generation', 'ownerReferences', 'finalizers'):
@@ -917,13 +936,15 @@ def execute_clean(velero, c, backup, plan, objects, before, namespace, config_pa
                        'value': expected_ns['metadata']['annotations']['hermes-setup-config']}]
         target.call('patch', 'namespace', c['namespace'], '--type=json', '-p', json.dumps(operations))
         guard()
-        if plan.get('disable_token'):
+        if native or plan.get('disable_token'):
             # Check actual mounted auth policy, namespace and gateway before first start.
             check_auth_inputs(stopped['spec']['template']['spec'], deployment['spec']['template']['spec'])
             if (stopped['spec']['replicas'] != 0 or app.load(config_path) != saved
                     or b.capture_configuration(app, saved) != saved):
                 raise ValueError('Token-free configuration not verified; refusing gateway startup.')
             guard()
+        if native:
+            credentials.verify_recovery_secret(app, saved, stamp)
         resumed = copy.deepcopy(stopped)
         resumed['spec']['replicas'] = plan['replicas']
         # Set before transmission: a lost response may follow API acceptance.
@@ -938,9 +959,16 @@ def execute_clean(velero, c, backup, plan, objects, before, namespace, config_pa
             print('Original replicas=0: preserved stopped state; readiness/application health intentionally not tested.', flush=True)
         if app.load(config_path) != saved:
             raise ValueError('Saved restored configuration readback failed.')
+        if native:
+            if plan['replicas']:
+                try:
+                    credentials.verify_authentication(app, saved, password)
+                except (Exception, KeyboardInterrupt):
+                    raise ValueError('Restored native login verification failed; password withheld.') from None
+            credentials.verify_recovery_secret(app, saved, stamp)
+            credentials.restore_preflight(c, saved)
+        guard()
         remove_exact(target, 'configmaps', get_metadata(target, 'configmaps', lock_name))
-        print('Clean restore completed: fresh home PVC, required FSB snapshot and saved configuration verified; original replicas='+str(plan['replicas'])+'. Browser login and application-data acceptance remain manual.', flush=True)
-        return 0
     except BaseException:
         if resumed is not None:
             try:
@@ -953,6 +981,17 @@ def execute_clean(velero, c, backup, plan, objects, before, namespace, config_pa
                 print('Gateway stop could not be verified; inspect immediately.', flush=True)
         print('Restore incomplete: '+operation+'. Recovery lock retained. Do not retry, resume writers or delete staging resources while Velero volume operations may be active. Inspect this exact Restore and PodVolumeRestores in '+velero.c['namespace']+'. No rollback or backup substitution was attempted.', flush=True)
         raise
+
+    # The lock has been released. A broken terminal must not trigger an emergency stop.
+    if native:
+        try:
+            credentials.restore_preflight(c, saved)
+            print('Native username: ' + saved['username'] + '\nNew password (save now): ' + password, flush=True)
+        except (Exception, KeyboardInterrupt):
+            raise ValueError('Recovery completed but password delivery failed. Check gateway status; '
+                             'reset native credentials through supported maintenance. Do not retry restore.') from None
+    print('Clean restore completed: fresh home PVC, required FSB snapshot and saved configuration verified; original replicas='+str(plan['replicas'])+'. Browser login and application-data acceptance remain manual.', flush=True)
+    return 0
 
 
 def clean_restore(velero, c, backup, pvbs, config_path):
@@ -1001,6 +1040,11 @@ def clean_restore(velero, c, backup, pvbs, config_path):
                 plan['old_pvs'][name] = pv
                 plan['old_claims'][name] = claim
         print('Clean replacement in '+c['context']+'/'+c['namespace']+'. ALL post-backup conversations, provider settings, skills, workspace files and SSH identities will be lost/reverted.', flush=True)
+        if plan['reset_native']:
+            credentials.restore_preflight(c, plan['config'])
+            print('Native login: '+plan['config']['username']+' at '+plan['config']['public_url']+
+                  '. Replace password and signing key. New password shown once after verification. '
+                  'Use a private, unrecorded terminal.', flush=True)
         if plan['disable_token']:
             print('NOTICE: Session-token authentication will be disabled before gateway startup. '
                   'Previous tokens will not be restored. Verify primary login before enabling a fresh token.', flush=True)

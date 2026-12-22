@@ -303,7 +303,25 @@ Without `--confirm-namespace`, creation still requires the interactive namespace
 ### Clean restore
 
 If the backup used [session-token access](#rotation-revocation-and-recovery), the restored gateway
-uses primary login only. Check native or OIDC access before confirming destructive replacement.
+uses primary login only. Ensure you have access to the private console or identity provider before
+confirming destructive replacement. Use the same command and the existing target confirmation.
+
+- **Native login:** The name is preserved, not the password. Use a private, unrecorded terminal
+  (no pipes or redirection). The saved public URL must match the backup; restore will not send a
+  new password to a different archived origin. The restore excludes managed native login Secrets,
+  generates a new random password and signing key, and mounts the new credentials before startup.
+  A running restore checks that anonymous access is refused and verifies password login and the
+  resulting session over HTTPS. A stopped gateway stays stopped: only configuration and credential
+  metadata can be checked until you start it. The password appears **once** after verification.
+  Save it immediately in a password manager. Sign in again; do not rely on an old browser session.
+- **OIDC:** No native password is issued. Verify the redirect and complete a browser login with
+  your identity provider. This procedure does not revoke sessions at the identity provider.
+- **Lost terminal or interrupted restore:** Check the deployment, recovery lock and restore status
+  first. Never repeat a destructive restore just to see a password. After successful recovery,
+  `show-passwords` cannot retrieve it. On a running gateway with a [supported image](#credentials),
+  use `./maintenance.sh rotate-passwords --prompt`. Otherwise operator-assisted credential recovery
+  is required; do not roll back to archived login Secrets. Protect backups as sensitive data:
+  the home archive and historical resources may contain keys or other application credentials.
 
 `restore BACKUP --accept-data-loss` validates resource metadata, identity, inventory,
 snapshot association and supported format before deletion. Resource archive download

@@ -16,6 +16,36 @@ from urllib.parse import urlsplit
 import reconcile
 
 
+def restore_preflight(current, saved):
+    # Never submit the new password to an origin selected only by an archive.
+    if current['public_url'] != saved['public_url']:
+        raise ValueError('Native recovery requires the same reviewed public URL.')
+    if not all(stream.isatty() for stream in (sys.stdin, sys.stdout, sys.stderr)):
+        raise ValueError('Native restore requires a private terminal without redirection.')
+
+
+def verify_recovery_secret(app, c, stamp):
+    projection = ('go-template={{index .metadata.labels "' + app.OWNER + '"}}|{{.immutable}}|{{.type}}|'
+                  '{{if and (index .data "PASSWORD_HASH") (index .data "SECRET")}}yes{{end}}|'
+                  '{{.metadata.uid}}|{{.metadata.resourceVersion}}')
+    live = app.kube(c, 'get', 'secret', 'gateway-basic', '-o', projection)
+    if (len(stamp.split('|')) != 2 or not all(stamp.split('|')) or
+            live != c['installation_id'] + '|true|Opaque|yes|' + stamp):
+        raise ValueError('New native credential identity or key verification failed.')
+
+
+def create_recovery_secret(app, c):
+    try:
+        password = secrets.token_urlsafe(32)
+        secret = app.native_secret(c, password)
+        stamp = app.kube(c, 'create', '-f', '-', '-o', 'jsonpath={.metadata.uid}|{.metadata.resourceVersion}',
+                         data=json.dumps(secret))
+        verify_recovery_secret(app, c, stamp)
+        return password, stamp
+    except (Exception, KeyboardInterrupt):
+        raise ValueError('Native credential creation or verification failed; details suppressed.') from None
+
+
 def run(app, c, args):
     if c['mode'] == 'oidc':
         app.require(args.command == 'show-passwords', 'Manage OIDC passwords at the identity provider; no native rotation.')

@@ -126,7 +126,7 @@ installer's source checkout. `plan` and `upgrade` manage the deployed Hermes ima
 and reviewed settings. Neither release discovery nor source switching upgrades an
 application automatically.
 
-**Recovery:** Online backups are best effort, not application-consistent snapshots. Restore replaces data and requires confirmation. Before upgrading a customized installation, verify that you have a recoverable backup and review the [recovery limits](docs/CMD_MAINTENANCE.md#validation-and-remaining-acceptance).
+**Recovery:** Online backups are best effort, not application-consistent snapshots. Restore replaces data and requires confirmation. For native login, use a private terminal: restore generates a new password and signing key and shows the password once. OIDC stays provider-managed. See [login recovery](docs/CMD_MAINTENANCE.md#clean-restore). Before upgrading a customized installation, verify that you have a recoverable backup and review the [recovery limits](docs/CMD_MAINTENANCE.md#validation-and-remaining-acceptance).
 
 ## Prerequisites
 
