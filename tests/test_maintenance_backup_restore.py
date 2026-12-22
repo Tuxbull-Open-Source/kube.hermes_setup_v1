@@ -249,7 +249,7 @@ class StorageTests(unittest.TestCase):
 
 
 class ExecutionTests(unittest.TestCase):
-    def run_fixture(self, fail=None, original_replicas=1, online=False):
+    def run_fixture(self, fail=None, original_replicas=1, online=False, token=False):
         import maintenance_backup as b
         c, backup, objects, pvbs = PlanTests().fixture()
         if online:
@@ -260,13 +260,37 @@ class ExecutionTests(unittest.TestCase):
         backup['spec'] = {'includedNamespaces': ['test']}
         backup['status'] = {'phase': 'Completed'}
         backup['metadata']['annotations']['hermes-setup.io/replicas'] = str(original_replicas)
+        if token:
+            from test_ms1 import CONFIG, app as renderer
+            c = dict(CONFIG, context='ctx', session_token_auth=True, skills_write_approval=True)
+            backup['metadata']['labels'][r.OWNER] = c['installation_id']
+            for obj in renderer.revision_objects(c, session_token_secret='gateway-session-token-' + 'a'*24):
+                if obj['kind'] == 'Namespace':
+                    continue
+                key = next(k for k, v in r.RESOURCES.items() if v[1] == obj['kind']), obj['metadata']['name']
+                obj['metadata']['uid'] = objects[key]['metadata']['uid'] if key in objects else 'old-' + key[0]
+                objects[key] = obj
+            if online:
+                gateway = objects['pods', 'gateway-865b6c549c-g2lnk']
+                template = objects['deployments.apps', 'gateway']['spec']['template']
+                gateway['spec'] = copy.deepcopy(template['spec'])
+                gateway['metadata']['labels'].update(template['metadata']['labels'])
+            for obj in objects.values():
+                obj['metadata']['labels'][r.OWNER] = c['installation_id']
+            ann = backup['metadata']['annotations']
+            ann[b.PREFIX+'config'] = json.dumps(c)
+            ann[b.PREFIX+'inventory'] = json.dumps([dict(resource=k, name=n, uid=v['metadata']['uid'])
+                                                     for (k, n), v in objects.items()])
         plan = r.validate_inventory(c, backup, objects, pvbs)
-        plan['expected'] = [{'kind': 'Namespace', 'metadata': {'annotations': {'hermes-setup-config': 'fingerprint'}}}]
-        namespace = {'metadata': {'name': 'test', 'uid': 'ns', 'resourceVersion': '1', 'labels': {r.OWNER: 'id'}}}
+        if token:
+            r.prepare_configuration(renderer, plan, objects)
+        else:
+            plan['expected'] = [{'kind': 'Namespace', 'metadata': {'annotations': {'hermes-setup-config': 'fingerprint'}}}]
+        namespace = {'metadata': {'name': 'test', 'uid': 'ns', 'resourceVersion': '1', 'labels': {r.OWNER: c['installation_id']}}}
         live = copy.deepcopy(objects)
         for resource, kind in (('services', 'Service'), ('endpoints', 'Endpoints')):
             live[(resource, 'gateway')] = {'kind': kind, 'metadata': {
-                'name': 'gateway', 'uid': resource+'-uid', 'labels': {r.OWNER: 'id'}}}
+                'name': 'gateway', 'uid': resource+'-uid', 'labels': {r.OWNER: c['installation_id']}}}
         live.pop(('pods', 'capture'))
         live[('deployments.apps', 'gateway')]['spec']['replicas'] = 1
         for obj in live.values():
@@ -275,6 +299,8 @@ class ExecutionTests(unittest.TestCase):
         calls = []
         class App:
             InputError = ValueError
+            if token:
+                contains = staticmethod(renderer.contains)
             saved: ClassVar[dict] = dict(c)
             def load(self, path):
                 return self.saved
@@ -301,6 +327,14 @@ class ExecutionTests(unittest.TestCase):
                 if fail == 'create-'+body['kind']:
                     raise ValueError('injected create')
                 obj = copy.deepcopy(body)
+                if fail == 'policy-drift' and body['kind'] == 'ConfigMap' and 'release.json' in body['data']:
+                    obj['data']['config.yaml'] += ' '
+                if fail == 'template-drift' and body['kind'] == 'Deployment':
+                    obj['spec']['template']['spec']['containers'][0]['envFrom'] = [{'secretRef': {'name': 'unexpected'}}]
+                if token and body['kind'] == 'Deployment':
+                    assert body['spec']['replicas'] == 0
+                    assert 'session-token' not in json.dumps(body)
+                    assert ('configmaps', plan['expected'][1]['metadata']['name']) in live
                 obj['metadata'].update(uid='new-'+body['metadata']['name'], resourceVersion='1')
                 kind = 'configmaps' if body['kind'] == 'ConfigMap' else 'deployments.apps'
                 live[(kind, body['metadata']['name'])] = obj
@@ -384,6 +418,9 @@ class ExecutionTests(unittest.TestCase):
             self.assertEqual(live[(kind, meta['name'])]['metadata']['uid'], meta['uid'])
             del live[(kind, meta['name'])]
         def scale(target, previous, replicas):
+            if token:
+                assert not app.saved.get('session_token_auth')
+                assert 'session-token' not in json.dumps(previous)
             calls.append('scale-'+str(replicas))
             live[('deployments.apps', 'gateway')]['spec']['replicas'] = replicas
             if fail == 'scale' and replicas:
@@ -415,6 +452,21 @@ class ExecutionTests(unittest.TestCase):
         self.assertNotIn('payload-verify', calls)
         self.assertNotIn('scale-1', calls)
         self.assertIn(('configmaps', 'hermes-clean-restore-lock'), live)
+
+    def test_no_token_on_first_start_or_stopped_restore(self):
+        for replicas, online in ((0, False), (1, False), (1, True)):
+            calls, live, error = self.run_fixture(original_replicas=replicas, online=online, token=True)
+            self.assertIsNone(error)
+            self.assertLess(calls.index('save'), calls.index('scale-'+str(replicas)))
+            self.assertNotIn('session-token', json.dumps(live['deployments.apps', 'gateway']))
+
+    def test_token_recovery_drift_prevents_start(self):
+        for fault in ('policy-drift', 'template-drift', 'save'):
+            with self.subTest(fault=fault):
+                calls, live, error = self.run_fixture(fail=fault, token=True)
+                self.assertIsNotNone(error)
+                self.assertNotIn('scale-1', calls)
+                self.assertIn(('configmaps', 'hermes-clean-restore-lock'), live)
 
     def test_original_zero_is_preserved_without_readiness_or_health_claim(self):
         calls, live, error = self.run_fixture(original_replicas=0)

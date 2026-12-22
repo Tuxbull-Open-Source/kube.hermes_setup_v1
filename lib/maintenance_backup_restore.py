@@ -280,6 +280,14 @@ def restore_policy(c, namespace, name, objects):
                 {'namespaces': [c['namespace']], 'resourceFilters': rules}]})}}
 
 
+def check_token_source(saved, objects, volumes):
+    enabled = saved.get('session_token_auth', False)
+    if (type(enabled) is not bool or sum(v['name'] == 'session-token' for v in volumes) != int(enabled)
+            or any(k == 'secrets' and name.startswith('gateway-session-token-') for k, name in objects)):
+        raise ValueError('Unsafe session-token archive; nothing deleted. Check Secret exclusion and enabled/disabled state.')
+    return enabled
+
+
 def validate_inventory(c, backup, objects, pvbs, *, ownership=None):
     """Prove required objects and FSB associations before planning deletion."""
     import maintenance_backup as b
@@ -290,16 +298,10 @@ def validate_inventory(c, backup, objects, pvbs, *, ownership=None):
         payload_evidence = b.validate_payload_evidence(strict_json(ann['hermes-setup.io/payload']),
                                                        mode=ann.get('hermes-setup.io/mode', 'offline'))
         saved = strict_json(ann['hermes-setup.io/config'])
-        # Never replay a revoked credential, even if the backup annotations
-        # disagree with the actual Deployment or a retired Secret is present.
+        # Token Secrets are never restorable, even if retired or omitted from annotations.
         template = objects[('deployments.apps', 'gateway')]['spec'].get('template', {})
         volumes = template.get('spec', {}).get('volumes', [])
-        if (saved.get('session_token_auth', False) is not False
-                or any(resource == 'secrets' and name.startswith('gateway-session-token-')
-                       for resource, name in objects)
-                or any(v['name'] == 'session-token' for v in volumes)):
-            raise ValueError('Refusing session-token recovery; nothing deleted. Choose a backup taken with '
-                             'session-token authentication disabled, then enable it with a fresh token after restore.')
+        check_token_source(saved, objects, volumes)
         capacity = b.capacity_bytes(saved['storage_size'])
         if payload_evidence['archive_bytes'] > capacity or payload_evidence['logical_bytes'] + payload_evidence['entries']*4096 > capacity:
             raise ValueError('Payload exceeds declared staging or fresh PVC capacity; nothing deleted.')
@@ -631,6 +633,23 @@ def restore_modifiers(c, namespace, name):
             'data': {'modifiers.json': json.dumps({'version': 'v1', 'resourceModifierRules': rules})}}
 
 
+def check_auth_inputs(actual, expected):
+    """Reject additional credential sources or changed launch arguments before startup."""
+    for group in ('containers', 'initContainers'):
+        if len(actual.get(group, [])) != len(expected.get(group, [])):
+            raise ValueError('Unexpected recovery container count.')
+        for container, wanted in zip(actual.get(group, []), expected.get(group, [])):
+            for field in ('command', 'args', 'envFrom'):
+                if container.get(field, []) != wanted.get(field, []):
+                    raise ValueError('Recovery container launch or authentication inputs changed.')
+            env = copy.deepcopy(container.get('env', []))
+            for entry in env:
+                if 'valueFrom' not in entry:
+                    entry.setdefault('value', '')
+            if env != wanted.get('env', []):
+                raise ValueError('Recovery environment does not match the managed configuration.')
+
+
 def verify_config_objects(app, saved, objects):
     """Prove restored non-secret configuration against the installed renderer."""
     from maintenance_backup import matches_managed_configuration
@@ -638,11 +657,40 @@ def verify_config_objects(app, saved, objects):
     saved = app.validate(saved)
     deployment = objects[('deployments.apps', 'gateway')]
     volumes = deployment['spec']['template']['spec']['volumes']
+    enabled = check_token_source(saved, objects, volumes)
     policy_name = next(v['configMap']['name'] for v in volumes if v['name'] == 'policy')
     policy = objects[('configmaps', policy_name)]
     data = policy['data']
     legacy = 'skills' not in strict_json(data['config.yaml'])
-    if policy_name == 'gateway-policy':
+    if enabled:
+        # Reproduce the original immutable revision before deriving a new one.
+        # Add-on toggles can postdate it; only those flags and local metadata may differ.
+        import reconcile
+        release = strict_json(data['release.json'])
+        password = release['password_secret']
+        if not re.fullmatch(r'gateway-basic|gateway-password-[0-9a-f]{24}', password):
+            raise ValueError('Invalid password Secret reference in archived policy.')
+        source = app.validate(dict(release['config']))
+        if not source.get('session_token_auth'):
+            raise ValueError('Archived policy disagrees with session-token settings.')
+        comparable = dict(source)
+        for field in ('starter_role', 'oidc_registration', 'ansible_bootstrap', 'ssh_keygen'):
+            comparable.pop(field, None)
+            if field in saved:
+                comparable[field] = saved[field]
+        if not legacy:
+            comparable.setdefault('skills_write_approval', True)
+            saved.setdefault('skills_write_approval', True)
+        if comparable != saved:
+            raise ValueError('Archived authentication settings disagree with the backup.')
+        revision = app.revision_objects(source, password, legacy_skills_policy=legacy,
+                                        session_token_secret=release['session_token_secret'])[1]
+        if revision['metadata']['name'] != policy_name:
+            raise ValueError('Archived session-token policy identity mismatch.')
+        expected = reconcile.feature_objects(app, saved, password, revision)
+        wanted = next(o for o in expected if o['kind'] == 'Deployment')
+        check_auth_inputs(deployment['spec']['template']['spec'], wanted['spec']['template']['spec'])
+    elif policy_name == 'gateway-policy':
         expected = app.render(saved, legacy_skills_policy=legacy)
     else:
         release = strict_json(data['release.json'])
@@ -669,7 +717,40 @@ def verify_config_objects(app, saved, objects):
                             entry['value'] = ''
         if not matches_managed_configuration(app, actual, wanted):
             raise ValueError('Backed-up objects do not reproduce the recorded configuration.')
+    if enabled:
+        # Canonical disabled state: installer.validate omits the false field.
+        saved = app.validate(dict(saved, session_token_auth=False))
+        expected = app.revision_objects(saved, password, legacy_skills_policy=legacy)
+        expected = app.reviewed_feature_baseline(saved, expected, deployment['spec']['template']['spec'],
+            read_policy=lambda name: objects[('configmaps', name)]['data'])
+        safe = expected[1]
+        existing = objects.get(('configmaps', safe['metadata']['name']))
+        if existing is not None and not matches_managed_configuration(app, existing, safe):
+            raise ValueError('Conflicting token-free policy in archive; nothing deleted.')
     return saved, expected
+
+
+def prepare_configuration(app, plan, objects):
+    plan['disable_token'] = plan['config'].get('session_token_auth', False)
+    plan['config'], plan['expected'] = verify_config_objects(app, plan['config'], objects)
+    plan['carrier_config'] = dict(plan['config'], image=objects[('deployments.apps', 'gateway')]['spec']['template']['spec']['containers'][0]['image'])
+
+
+def recovery_deployment(app, target, objects, plan):
+    if not plan.get('disable_token'):
+        return copy.deepcopy(objects['deployments.apps', 'gateway'])
+    from maintenance_backup import matches_managed_configuration
+
+    # A previous identical, immutable token-off policy may already have been restored.
+    policy = plan['expected'][1]
+    name = policy['metadata']['name']
+    if ('configmaps', name) in objects:
+        actual = target.get('configmap', name)
+    else:
+        actual = target.create(policy)
+    if not matches_managed_configuration(app, actual, policy):
+        raise ValueError('Token-free policy verification failed; gateway remains stopped.')
+    return copy.deepcopy(next(o for o in plan['expected'] if o['kind'] == 'Deployment'))
 
 
 def execute_clean(velero, c, backup, plan, objects, before, namespace, config_path):
@@ -816,9 +897,9 @@ def execute_clean(velero, c, backup, plan, objects, before, namespace, config_pa
         guard()
         if target.get('pods')['items']:
             raise ValueError('Unexpected Pods remain; gateway will not start.')
-        # Deployment is reproduced from the verified archive, created stopped.
+        # Never submit the archived token-enabled template, even at zero replicas.
         # ReplicaSets/endpoints are Kubernetes-generated, not application config.
-        deployment = copy.deepcopy(objects[('deployments.apps', 'gateway')])
+        deployment = recovery_deployment(app, target, objects, plan)
         deployment.pop('status', None)
         for field in ('uid', 'resourceVersion', 'creationTimestamp', 'managedFields', 'generation', 'ownerReferences', 'finalizers'):
             deployment['metadata'].pop(field, None)
@@ -836,6 +917,13 @@ def execute_clean(velero, c, backup, plan, objects, before, namespace, config_pa
                        'value': expected_ns['metadata']['annotations']['hermes-setup-config']}]
         target.call('patch', 'namespace', c['namespace'], '--type=json', '-p', json.dumps(operations))
         guard()
+        if plan.get('disable_token'):
+            # Check actual mounted auth policy, namespace and gateway before first start.
+            check_auth_inputs(stopped['spec']['template']['spec'], deployment['spec']['template']['spec'])
+            if (stopped['spec']['replicas'] != 0 or app.load(config_path) != saved
+                    or b.capture_configuration(app, saved) != saved):
+                raise ValueError('Token-free configuration not verified; refusing gateway startup.')
+            guard()
         resumed = copy.deepcopy(stopped)
         resumed['spec']['replicas'] = plan['replicas']
         # Set before transmission: a lost response may follow API acceptance.
@@ -900,8 +988,7 @@ def clean_restore(velero, c, backup, pvbs, config_path):
             raise ValueError('Previous clean restore requires operator recovery; lock already exists.')
         objects = read_archive(download_archive(velero, backup), c)
         plan = validate_inventory(c, backup, objects, pvbs, ownership=before)
-        plan['config'], plan['expected'] = verify_config_objects(app, plan['config'], objects)
-        plan['carrier_config'] = dict(plan['config'], image=objects[('deployments.apps', 'gateway')]['spec']['template']['spec']['containers'][0]['image'])
+        prepare_configuration(app, plan, objects)
         plan['old_pvs'] = {}
         plan['old_claims'] = {}
         for resource, name in before:
@@ -914,6 +1001,9 @@ def clean_restore(velero, c, backup, pvbs, config_path):
                 plan['old_pvs'][name] = pv
                 plan['old_claims'][name] = claim
         print('Clean replacement in '+c['context']+'/'+c['namespace']+'. ALL post-backup conversations, provider settings, skills, workspace files and SSH identities will be lost/reverted.', flush=True)
+        if plan['disable_token']:
+            print('NOTICE: Session-token authentication will be disabled before gateway startup. '
+                  'Previous tokens will not be restored. Verify primary login before enabling a fresh token.', flush=True)
         for key in sorted(before):
             print('  delete '+key[0]+'/'+key[1]+(' (absent from backup)' if key not in objects else ' (replace from backup)'), flush=True)
         print('Restore onto a newly provisioned home PVC; namespace identity/shared infrastructure retained. ReplicaSets/endpoints are regenerated. Original replicas='+str(plan['replicas'])+'.', flush=True)

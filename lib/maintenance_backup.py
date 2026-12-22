@@ -694,8 +694,8 @@ def create_backup(velero, c, storage, offline, *, confirm_namespace=None, ttl=DE
     print('  Staging: read-only source PVC; separate disk emptyDir ('+saved['storage_size']+')', flush=True)
     print('  Scope: includes tagged caches, credentials and SSH identities. Sparse files expand to logical bytes; capacity/read/storage failures remain errors. No global Velero policy is changed.', flush=True)
     if saved.get('session_token_auth', False):
-        print('  WARNING: session-token Secrets are excluded. Automated restore of this backup is blocked. '
-              'For a restorable backup, disable session-token authentication, reconcile and back up again.', flush=True)
+        print('  NOTICE: session-token Secrets are excluded. A compatible restore disables session-token access. '
+              'Verify primary login before enabling a fresh token after recovery.', flush=True)
     if note is None and sys.stdin.isatty():
         while True:
             answer = input('Backup note (optional; Enter leaves it empty): ')
