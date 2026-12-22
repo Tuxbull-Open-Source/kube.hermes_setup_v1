@@ -49,7 +49,7 @@ class TokenConfigure(unittest.TestCase):
                 return picker(title, *args, **kwargs)
 
             with patch('setup_screen.session', return_value=nullcontext(screen)), \
-                    patch('configure_guidance.observe', return_value=('Namespace absent', None)), \
+                    patch('configure_guidance.observe', return_value=('Existing gateway', 'v1.0.2')), \
                     patch.object(screen, 'choose', side_effect=choose), \
                     patch.object(screen, 'input', side_effect=AssertionError('unexpected text prompt')), \
                     patch.object(screen, 'decision', return_value=True), \
@@ -60,6 +60,14 @@ class TokenConfigure(unittest.TestCase):
             for phrase in ('1. Yes', '2. No', 'LAN', 'VPN', 'Internet', 'SSO/MFA'):
                 self.assertIn(phrase, text)
             self.assertIs(cli.saved().get('session_token_auth', False), expected)
+
+    def test_fresh_offline_token_refused(self):
+        cli = self.cli
+        result = cli.run_configure('--from', cli.source, '--non-interactive',
+                                   env={'HERMES_SETUP_SESSION_TOKEN_AUTH': 'true'})
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('Session token', result.stderr)
+        self.assertFalse(cli.config.exists())
 
     def test_environment_and_interactive_precedence(self):
         cli = self.cli

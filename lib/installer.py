@@ -254,6 +254,15 @@ def configure(a):
             "Configuration values must be printable text.")
     identity = old['installation_id'] if old else uuid.uuid4().hex
 
+    root = Path(__file__).resolve().parents[1]
+    app = sys.modules[__name__]
+    original_role = (old or {}).get('starter_role', 'none')
+    pending_selection = None
+    prior_selection = None
+    if old:
+        require(c.get('starter_role', 'none') == original_role,
+                'Use the interactive Starter menu for an absent namespace; align a running profile in an agent session.')
+
     def prepare(c):
         required = FIELDS + EXTRA.get(c.get("mode"), [])
         missing = [key for key in required if not c.get(key)]
@@ -272,12 +281,14 @@ def configure(a):
                     "Cannot change an existing instance target (context/namespace/SSH). "
                     "Use a separate --config in a private directory for a new instance and unused namespace; "
                     "this is not adoption or migration.")
-        if old:
-            require(c.get('starter_role', 'none') == old.get('starter_role', 'none'),
-                    'Starter selection is for first configuration only; align an existing profile in an agent session.')
-            if 'starter_role' not in old:
+            if c.get('starter_role', 'none') != original_role:
+                require(target_state(c)[0] == 'Namespace absent', 'Starter locked: namespace absence not verified.')
+            elif 'starter_role' not in old:
                 c.pop('starter_role', None)  # Legacy absence is stock; do not rewrite it.
-        if not old:
+        if c.get('session_token_auth') and (not old or target_state(c)[0] == 'Namespace absent'):
+            raise InputError('Namespace absent or new configuration: set Session token to No. '
+                             'Enable it only after the base installation is healthy.')
+        if not old or c.get('starter_role', 'none') != original_role:
             from starter_install import preflight
             preflight(sys.modules[__name__], c)
         return c
@@ -317,7 +328,22 @@ def configure(a):
             pass
 
         screen = None
-        labels = {'none': 'Stock Hermes'}
+        from starter import catalog
+        entries = catalog(root)
+        labels = {k: v['label'] for k, v in entries.items()}
+        if old:
+            import skill_selection as selection
+            prior_selection = selection.read(app, path, old)
+
+        def starter_labels():
+            role = c.get('starter_role', 'none')
+            label = labels.get(role, role)
+            if old and 'starter_role' not in old and role == 'none':
+                label += ' (legacy)'
+            record = pending_selection if role != original_role else prior_selection
+            defaults = set(entries.get(role, {}).get('skills', []))
+            selected = set(record['skills']) if record else defaults
+            return {role: f'{label} | {len(selected)} selected (+{len(selected-defaults)}/-{len(defaults-selected)})'}
 
         def read_answer(label):
             return screen.input(label) if screen else input(label)
@@ -332,14 +358,33 @@ def configure(a):
             print('\n' + title + '\n' + '-' * len(title))
 
         def select_starter():
-            from starter import catalog
-            entries = catalog(Path(__file__).resolve().parents[1])
+            nonlocal pending_selection
+            if old and target_state(c)[0] != 'Namespace absent':
+                read_answer('Starter locked. A saved profile can change only when the namespace is absent. Enter to return.')
+                return
             choices = [(key, entry['alias'], entry['label']) for key, entry in entries.items()]
             section('Starter')
             pick = screen.choose if screen else choose
-            role = pick('Starter choice', choices, c['starter_role'])
+            role = pick('Starter choice', choices, c.get('starter_role', 'none'))
             if role is None:
                 raise Back
+            if old:
+                if role == c.get('starter_role', 'none'):
+                    return
+                replacement = None
+                if role != original_role and prior_selection:
+                    options = [('defaults', 'defaults', 'Use new profile defaults'),
+                               ('keep', 'keep', 'Keep selected skills'), ('cancel', 'cancel', 'Cancel')]
+                    action = pick('Existing skill selection', options, 'cancel')
+                    if action not in ('defaults', 'keep'):
+                        raise Back
+                    state = selection.InitialSelection(root, role)
+                    if action == 'keep':
+                        state.selection = set(prior_selection['skills'])
+                    replacement = selection.record_for(app, root, c, state)
+                pending_selection = replacement
+                c['starter_role'] = role
+                return
             c['starter_role'] = role
             entry = entries[c['starter_role']]
             name = entry['label']
@@ -463,15 +508,14 @@ def configure(a):
                         c["oidc_registration"] = registration
                 else:
                     print('Matching registration acknowledgment retained.')
-            if old or c.get('session_token_auth'):
+            if field == 'session_token_auth' and not old and not c.get('session_token_auth'):
+                read_answer('Session token requires a healthy base installation. Enter to return.')
+            elif old or c.get('session_token_auth'):
                 auth_field('session_token_auth', 'Session token access: yes/no (default no)', TOKEN_WARNING)
 
-        sections = ([] if old else ['Starter']) + ['Context', 'Kubernetes', 'Application', 'Options', 'Authentication / SSO']
+        sections = ['Starter', 'Context', 'Kubernetes', 'Application', 'Options', 'Authentication / SSO']
         if menu:
             from setup_screen import overview, session
-            if not old:
-                from starter import catalog
-                labels.update({k:v['label'] for k,v in catalog(Path(__file__).resolve().parents[1]).items()})
             with session() as screen:
                 actions = sections + ['Review and save', 'Cancel']
                 current = actions[0]
@@ -482,7 +526,7 @@ def configure(a):
                         screen.clear_notes()
                         screen.target_state = target_state(c)[0] if context_reviewed else 'Select target'
                         screen.saved_identity = bool(old)
-                        selected = screen.choose('Setup menu', options, current, overview(c, labels, FIELDS + EXTRA.get(c.get('mode'), [])))
+                        selected = screen.choose('Setup menu', options, current, overview(c, starter_labels(), FIELDS + EXTRA.get(c.get('mode'), [])))
                         screen.section = selected[0] if isinstance(selected, tuple) else selected
                     else:
                         selected = choose('Setup menu', options, current)
@@ -526,7 +570,9 @@ def configure(a):
                         continue
                     current = selected[0] if isinstance(selected, tuple) else actions[actions.index(selected) + 1]
         else:
-            for title in sections:
+            if old:
+                print('Starter (saved):', starter_labels()[original_role])
+            for title in sections[1:] if old else sections:
                 edit_section(title)
             c = prepare(c)
             summary(c, 'Summary')
@@ -535,6 +581,9 @@ def configure(a):
                     'Save cancelled; configuration unchanged.')
     else:
         c = prepare(c)
+    if old and not a.non_interactive and c.get('session_token_auth'):
+        require(guidance.observe(app, c, old)[0] != 'Namespace absent',
+                'Namespace absent: set Session token to No before installing. Nothing saved.')
     require(path.read_bytes() == before if before is not None else not path.exists(),
             "Configuration changed during review; rerun configure.sh.")
     if old == c:
@@ -555,6 +604,22 @@ def configure(a):
             os.fsync(f.fileno())
             if before is None:
                 os.link(f.name, path)  # Atomic no-overwrite first publication.
+            elif old and c.get('starter_role', 'none') != original_role:
+                fd = os.open(path.parent / 'install.lock', os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+                with os.fdopen(fd, 'a') as lock:
+                    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    require(guidance.observe(app, c, old)[0] == 'Namespace absent',
+                            'Starter locked: namespace absence no longer verified. Nothing saved.')
+                    require(path.read_bytes() == before and selection.read(app, path, old) == prior_selection,
+                            'Configuration or skill selection changed; reopen setup.')
+                    if pending_selection:
+                        selection.publish(selection.location(path), pending_selection)
+                    try:
+                        os.replace(f.name, path)
+                    except OSError:
+                        if pending_selection:
+                            selection.publish(selection.location(path), prior_selection)
+                        raise
             else:
                 os.replace(f.name, path)
         finally:
@@ -1504,7 +1569,8 @@ def install(c, a, objects):
         "Home claim missing for an existing Deployment; restore operator-managed backup, never initialize replacement data.",
     )
     import starter_install
-    transaction = starter_install.plan(sys.modules[__name__], c, objects, exists, present.get('Deployment/gateway'))
+    transaction = starter_install.plan(sys.modules[__name__], c, objects, exists,
+                                       present.get('Deployment/gateway'), config=getattr(a, 'config', None))
     if exists and present.get('Deployment/gateway'):
         # Preserve partial route/service recovery only after verifying the complete
         # remaining release. Never combine that recovery with feature changes.

@@ -22,39 +22,41 @@ qa_dir=$(mktemp -d)
 
 ## What the menu looks like
 
-Illustrative existing OIDC installation, with example values. Fresh installations have a **Starter** section first; saved installations do not offer to reseed. On a short terminal the list scrolls.
+Illustrative existing OIDC installation, with example values. The **Starter** section stays visible. Counts describe the initial selection, not live files or the separate Ansible add-on. On a short terminal the list scrolls.
 
 ```text
 Existing gateway | Setup menu
 * required | ready: editable | review: check | locked: fixed | ?: unknown
-1. Context
+1. Starter
+   [locked] Profile: Systems Administrator | 14 selected (+2/-0)
+2. Context
    [locked] Execution: local
    [locked] *Context: default
-2. Kubernetes
+3. Kubernetes
    [locked] *Namespace: example-lab
    [locked] *Storage: local-path
    [locked] *Ingress: traefik
-3. Application
+4. Application
    [review] *URL: https://agent.example.org
    [locked] *Capacity: 10Gi
    [review] Trusted proxies: loopback only
-4. Options
+5. Options
    [review] Ansible: enabled
    [review] SSH keys: enabled
    [ready] Skill approval: True
-5. Authentication / SSO
+6. Authentication / SSO
    [review] *Mode: oidc
    [review] *Issuer: https://login.example.org
    [review] *Client: example-agent
    [review] Registration: acknowledged
    [ready] Session token (LAN/VPN only): False
-6. Review and save
-7. Cancel
+7. Review and save
+8. Cancel
 
 Up/Down or number; Enter selects; Esc goes back.
 ```
 
-For example, press **5**, move down to **Client**, then press **Enter** to edit just that field. Use arrows for fixed choices and the `>` row for text. Esc backs out of the current edit. Switching to native login replaces the OIDC fields with **Username**. Acknowledging a client registration does not register it or test the login.
+For example, press **6**, move down to **Client**, then press **Enter** to edit just that field. Use arrows for fixed choices and the `>` row for text. Esc backs out of the current edit. Switching to native login replaces the OIDC fields with **Username**. Acknowledging a client registration does not register it or test the login.
 
 On first setup, **Stock** adds no role files. **Architect** and **Administrator** suggest Ansible and SSH; either can be disabled. An explicit answer-file or environment setting takes precedence over that suggestion. See the [profile catalog](../examples/profiles/bootstrap-profiles.json) and [Ansible add-on](MANUAL_ANSIBLE.md).
 
@@ -74,7 +76,11 @@ The full-screen menu describes **how to apply a setting**, not whether a value i
 
 After saving, even if the file did not change, follow **Next steps** for the selected target:
 
-- **Namespace absent:** New install settings are green. An existing file still binds its target and starter.
+- **Namespace absent:** The saved target stays fixed. The full-screen Starter menu can change
+  the profile only after verifying namespace absence again at save time. With an existing
+  selection, choose new defaults, keep the selected skills or cancel. Existing tool settings stay unchanged.
+  A fresh configuration or confirmed missing namespace cannot be saved with session tokens enabled.
+  Offline edits to existing settings do not check the cluster. `install.sh` still refuses enabled tokens.
   Deleting a namespace does not recover its data. Stop if you need a restore. Otherwise run `./install.sh`,
   then `./doctor.sh`. If tokens were enabled, save **No** first, install the base, then follow
   [private session tokens](CMD_MAINTENANCE.md#private-session-tokens). Do not plan against a missing gateway.

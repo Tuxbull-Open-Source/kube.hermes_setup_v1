@@ -6,9 +6,10 @@
 | --- | --- | --- |
 | [Specialist starters](../README.md#starter-skills) | Once on first install. Stock selects no specialist skills. | Completed installs preserve edits and deletions. Only a pending starter transaction requires the original selection and bundle to resume. |
 | [Ansible option](MANUAL_ANSIBLE.md#runtime-contract) | Independently of the starter, when enabled. | Bootstrap preserves edits but can recreate missing managed templates, including the Ansible skill. Disabling it does not uninstall files. |
-| [Optional catalog](../post-setup/skills/README.md#install-a-catalog-skill) | Only by an approved manual installation in the intended profile. | No automatic updates or repairs. Check ownership and preserve local edits before replacing or removing files. |
+| [Optional catalog](../post-setup/skills/README.md#install-a-catalog-skill) | Explicit selection at first install, confirmed live apply, or manual installation. | No automatic updates or repairs. Check ownership and preserve local edits before replacing or removing files. |
 
-To add a guide to an existing profile, review and install it separately. Never
+Use the [TBO Skill Manager](CMD_MAINTENANCE.md#tbo-skill-manager) for the default profile.
+For a named profile use the manual instructions instead. Never
 reset the starter receipt to obtain a newer copy. For release history see the
 [changelog](../CHANGELOG.md).
 

@@ -6,7 +6,6 @@ import time
 from pathlib import Path
 
 import reconcile
-import starter
 import starter_copy
 
 ANNOTATION = 'hermes-setup-starter'
@@ -14,9 +13,10 @@ CLAIM = 'hermes-setup-starter-claim'
 POD = 'gateway-first-install'
 
 
-def preflight(app, c):
+def preflight(app, c, config=None):
     try:
-        files = starter.resolve(Path(__file__).resolve().parents[1], c.get('starter_role', 'none'))
+        from skill_selection import resolve
+        files = resolve(app, Path(__file__).resolve().parents[1], config, c)
         starter_copy.validate_files(files)
     except ValueError as exc:
         raise app.InputError(str(exc)) from None
@@ -25,7 +25,7 @@ def preflight(app, c):
     return files
 
 
-def plan(app, c, objects, exists, gateway):
+def plan(app, c, objects, exists, gateway, *, config=None):
     if gateway:
         return None  # active or restored deployment: do not even read the catalog
     if exists:
@@ -45,16 +45,17 @@ def plan(app, c, objects, exists, gateway):
                         'First-install PVC was removed or replaced; refusing to create or seed replacement storage.')
     else:
         token = secrets.token_hex(16)
-    files = preflight(app, c)
+    files = preflight(app, c, config)
     if not files:
+        app.require(not exists, 'Pending first-install sources changed; restore the original bundle to resume.')
         objects[0]['metadata']['annotations'][ANNOTATION] = 'complete:none'
         return None
     actual = starter_copy.bundle_digest(files)
     if exists:
         app.require(actual == digest, 'Pending first-install sources changed; restore the original bundle to resume.')
-    value = ':'.join(('pending', token, c['starter_role'], actual))
+    value = ':'.join(('pending', token, c.get('starter_role', 'none'), actual))
     objects[0]['metadata']['annotations'][ANNOTATION] = value
-    print('First install: copy ' + c['starter_role'] + ' with temporary Pod/' + POD + '; remove it before gateway startup.', flush=True)
+    print('First install: copy ' + c.get('starter_role', 'none') + ' with temporary Pod/' + POD + '; remove it before gateway startup.', flush=True)
     return value, files
 
 
@@ -68,7 +69,7 @@ def namespace_uid(app, c, value):
 
 def helper(app, c, value, files, claim_uid):
     command = ['/opt/hermes/.venv/bin/python', '-I', '-B', '-c', Path(starter_copy.__file__).read_text(),
-               c['installation_id'], value.split(':')[1], c['starter_role'], starter_copy.encode(files)]
+               c['installation_id'], value.split(':')[1], c.get('starter_role', 'none'), starter_copy.encode(files)]
     obj = app.resource(c, 'Pod', POD, spec={
         'restartPolicy': 'Never', 'automountServiceAccountToken': False, 'enableServiceLinks': False,
         'securityContext': {'seccompProfile': {'type': 'RuntimeDefault'}},

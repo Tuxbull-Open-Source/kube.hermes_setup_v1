@@ -80,11 +80,59 @@ class Guidance(unittest.TestCase):
         cli.config.chmod(0o600)
         before = cli.config.read_bytes()
         result = cli.run_walk('\n' * 14 + 'yes\n')
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn('Namespace absent', result.stdout)
-        self.assertIn('HERMES_SETUP_SESSION_TOKEN_AUTH=false', result.stdout)
-        self.assertIn('./install.sh --config', result.stdout)
-        self.assertIn('new storage', result.stdout)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('Namespace absent', result.stderr)
+        self.assertIn('Session token', result.stderr)
         self.assertEqual(cli.config.read_bytes(), before)
         queries = [json.loads(row) for row in cli.log.read_text().splitlines()]
         self.assertEqual(sum('namespace' in row for row in queries), 1)
+
+    def test_starter_visible_and_locked_unless_absent(self):
+        for state in ('Unknown', 'Gateway missing', 'Existing gateway', 'Check ownership/phase'):
+            self.assertEqual(guide.category('starter_role', state, True), 'locked')
+        self.assertEqual(guide.category('starter_role', 'Namespace absent', True), 'ready')
+
+    def test_profile_switch_keeps_or_resets_after_recheck(self):
+        import contextlib
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import Mock
+        import starter
+        import skill_selection as selection
+        from skill_catalog import InitialSelection
+
+        for choice, final in [('keep', 'Namespace absent'), ('defaults', 'Namespace absent'), ('keep', 'Unknown')]:
+            with self.subTest(choice=choice, final=final), tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / 'instance.json'
+                config = dict(CONFIG, starter_role=starter.ADMINISTRATOR, ansible_bootstrap='disabled')
+                path.write_text(json.dumps(config))
+                path.chmod(0o600)
+                root = Path(app.__file__).resolve().parents[1]
+                state = InitialSelection(root, starter.ADMINISTRATOR)
+                state.toggle('tbo-installer-testing')
+                state.toggle('tbo-documentation-workflow')
+                record = selection.record_for(app, root, config, state)
+                side = selection.location(path)
+                side.write_text(json.dumps(record))
+                side.chmod(0o600)
+                screen = Mock()
+                screen.choose.side_effect = ['Starter', starter.ARCHITECT, choice, 'Review and save']
+                screen.decision.return_value = True
+                with (patch('setup_screen.session', return_value=contextlib.nullcontext(screen)),
+                      patch('sys.stdin.isatty', return_value=True), patch('sys.stdout.isatty', return_value=True),
+                      patch.dict(os.environ, {'TERM': 'xterm'}, clear=True),
+                      patch.object(guide, 'observe', side_effect=[('Namespace absent', None), (final, None)])):
+                    args = SimpleNamespace(config=path, non_interactive=False, source=None)
+                    if final == 'Unknown':
+                        with self.assertRaises(app.InputError):
+                            app.configure(args)
+                        self.assertEqual(app.load(path), config)
+                        self.assertEqual(app.load(side), record)
+                        continue
+                    app.configure(args)
+                self.assertIn('14 selected', str(screen.choose.call_args_list[0]))
+                saved = app.load(path)
+                self.assertEqual(saved['starter_role'], starter.ARCHITECT)
+                self.assertEqual(saved['ansible_bootstrap'], 'disabled')
+                files = selection.resolve(app, root, path, saved)
+                self.assertEqual(sum(f.endswith('/SKILL.md') for f in files), 14 if choice == 'keep' else 11)
