@@ -46,9 +46,9 @@ class Selection(unittest.TestCase):
         self.manage('/installer-testing\nx\n/git-publication\nx\ns\ny\n')
         self.assertEqual(self.side.stat().st_mode & 0o777, 0o600)
         self.assertEqual(self.config.read_bytes(), original)
-        self.assertIn('14 selected', self.manage('q\n'))
+        self.assertIn('13 selected', self.manage('q\n'))
         token, files = self.plan()
-        self.assertEqual(sum(p.endswith('/SKILL.md') for p in files), 14)
+        self.assertEqual(sum(p.endswith('/SKILL.md') for p in files), 13)
         self.assertNotIn('skills/tbo-ansible/SKILL.md', files)
         self.assertEqual(files['SOUL.md'], starter.resolve(ROOT, starter.ADMINISTRATOR)['SOUL.md'])
         home = self.config.parent / 'home'
