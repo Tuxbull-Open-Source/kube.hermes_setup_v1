@@ -94,12 +94,16 @@ test runs during skill installation.
 For an unexplained outage, use `tbo-linux-triage` to reconstruct the
 [host timeline](../examples/skills/tbo-linux-triage/references/host-outage-restart.md)
 without attempting a repair. An enabled watchdog alone cannot explain a reset.
+For repeated [SSH prompts](../examples/skills/tbo-linux-triage/references/ssh-authentication.md),
+locate the prompting host. For [missing mail](../examples/skills/tbo-linux-triage/references/mail-delivery.md),
+separate gateway acceptance from mailbox storage.
 For unexpected sign-ins, use [SSO session evidence](../examples/skills/tbo-linux-triage/references/sso-sessions.md)
 to distinguish application sessions, authorization grants and fresh authentication.
 
 For planned work, `tbo-linux-change-safety` checks recovery coverage per system
 and compares actual service behavior after a reboot with the agreed baseline.
 Choose additional checks for
+[resolver overrides](../examples/skills/tbo-linux-change-safety/references/unbound-overrides.md),
 [OIDC sign-in](../examples/skills/tbo-linux-change-safety/references/oidc-client-preflight.md),
 [log delivery](../examples/skills/tbo-linux-change-safety/references/log-forwarder-rollout.md) or
 [desktop triggers](../examples/skills/tbo-linux-change-safety/references/desktop-session-hooks.md).

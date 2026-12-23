@@ -38,6 +38,13 @@ Before approved inventory migration, protect a rollback copy outside inventory s
 3. A change-only restart needs approval and a verified content or existence change on that host in this run, not a flag or metadata repair. For reboots compare boot ID and service baseline, then check the consumer endpoint. Reconcile uncertain dispatch before retrying; timeout never authorizes replay.
 4. In isolated fixtures run enable twice and disable twice. Expect unchanged repeats and no restart for metadata repairs. Include a foreign file and unsupported host; neither may be silently overwritten or skipped.
 
+### Test reversible policy changes
+
+- Compare actual play membership with the approved inventory limit and exclusions. Fail closed if a protected group is missing. Test mixed membership and an unsupported last host before allowing the first write. Verify host identity in the execution environment, not only in the authoring shell.
+- Require real booleans for apply and restart switches. Keep restart off by default. Compare before and after with `ansible.builtin.stat`, `follow: false`, a content checksum and an explicit absent state. On cleanup verify removal even if the running capability has changed. Never remove independent restrictions.
+- For a module policy distinguish disabled, built-in and loadable features on the running kernel. Check active consumers and early boot requirements. A loader dry run cannot prove a loaded module is inactive or that startup policy changed.
+- In a disposable fixture retain real file tasks and restart conditions but substitute a recorded action for the restart. Include check mode, verification failure after a write and an unchanged retry. None should restart. Report a partially written policy separately from a verified runtime change.
+
 ## Placement and closeout
 
 Reuse `inventory/`, `playbooks/`, `roles/` and `collections/`. Match role directories to consumer calls; report Galaxy naming conflicts. Keep general repositories elsewhere. Reserve `projects/<name>/` for independent configuration or incompatible harnesses; document purpose, entry point, reason and removal conditions. Test with synthetic hosts, never copied credentials or inventory.

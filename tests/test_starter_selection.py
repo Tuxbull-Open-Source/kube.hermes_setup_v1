@@ -163,9 +163,10 @@ class Selection(unittest.TestCase):
     def test_linux_guides_are_linked_admin_only_and_preserved(self):
         import starter
         guides = {
-            'tbo-linux-triage': ['host-outage-restart', 'sso-sessions'],
+            'tbo-linux-triage': ['host-outage-restart', 'sso-sessions',
+                                 'ssh-authentication', 'mail-delivery'],
             'tbo-linux-change-safety': ['oidc-client-preflight', 'log-forwarder-rollout',
-                                        'desktop-session-hooks'],
+                                        'desktop-session-hooks', 'unbound-overrides'],
         }
         readme = (ROOT / 'README.md').read_text()
         manual = (ROOT / 'docs/MANUAL_SKILLS.md').read_text()
