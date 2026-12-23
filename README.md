@@ -62,7 +62,7 @@ Choose a [starter profile](examples/profiles/bootstrap-profiles.json) in `./conf
 - [`tbo-workspace-git`](examples/skills/tbo-workspace-git/SKILL.md) — Protect local Git work, preview a specific commit and update shared checkouts safely.
 - [`tbo-ansible-role-template`](examples/skills/tbo-ansible-role-template/SKILL.md) — Develop and test roles from the canonical Tuxbull template.
 - [`tbo-hetzner-ansible-lab`](examples/skills/tbo-hetzner-ansible-lab/SKILL.md) — Plan temporary Hetzner labs, verify which role was tested and check for billable resources after cleanup.
-- [`tbo-markdown-pdf`](examples/skills/tbo-markdown-pdf/SKILL.md) — Create text-first PDF reports.
+- [`tbo-document-publishing`](examples/skills/tbo-document-publishing/SKILL.md) — Prepare Markdown reports for the native `pdf` skill and verify the result.
 - [`tbo-skill-reviewer`](examples/skills/tbo-skill-reviewer/SKILL.md) — Review proposed skill edits for conflicts and useful changes in behavior.
 - [`tbo-memory-reviewer`](examples/skills/tbo-memory-reviewer/SKILL.md) — Preview what a pending memory change would add, overwrite or remove.
 - [`tbo-linux-package-verification`](examples/skills/tbo-linux-package-verification/SKILL.md) — Verify package availability and provenance.

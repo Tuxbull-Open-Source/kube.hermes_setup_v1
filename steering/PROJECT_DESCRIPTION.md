@@ -423,7 +423,7 @@ Use `tbo-` (Tuxbull Open Source; “to be honest”) in the directory and frontm
 | `tbo-ansible` | Ansible option alone owns this skill. Incorporate workspace placement, reusable inventory and cleanup guidance here rather than shipping a second workspace-Ansible skill. |
 | `tbo-ansible-role-template` | Both specialists: guidance-only use of `Tuxbull-Open-Source/ansible.template`; map requirements, develop/test under `<workspace>/ansible/roles/<RoleName>` and transfer reviewed work to the final repository. No bundled role code or automatic target execution (v0.4.2 correction). |
 | `tbo-hetzner-ansible-lab` | Architect/shared: qualify designs by building real disposable fixtures when requested. Require operator-approved scope, budget, identity, lifetime, evidence and teardown verification. No cloud resources or credentials at seeding time. |
-| `tbo-markdown-pdf` | Architect/shared: refactor the old exporter for portable, verified, text-first PDF reports; qualify rich-layout and diagram rendering separately. No automatic dependency installation. |
+| `tbo-document-publishing` | Shared editorial checks and Markdown adapter for native PDF tools. No bundled renderer or automatic dependency installation. |
 
 Do not seed `graylog-api-search` or create a `tbo-` replacement. When site policy calls for Graylog evidence, use the configured Graylog MCP integration for bounded, read-only searches. If it is not configured or accessible, report that gap; do not silently fall back to direct API calls. Do not seed an endpoint or credentials.
 
