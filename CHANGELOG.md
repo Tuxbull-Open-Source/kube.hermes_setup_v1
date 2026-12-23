@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Separate Linux latency triage, BackupPC recovery checks, DNF transaction
+  evidence and VM storage change controls in the existing starter skills.
+
 - Add SSH, mail delivery and resolver checks to Administrator guides. Refine
   change verification, skill mirroring and reversible Ansible policy testing.
   Existing installations are not overwritten.

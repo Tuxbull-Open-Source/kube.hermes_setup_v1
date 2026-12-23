@@ -1,5 +1,7 @@
 # Host outage and restart evidence
 
+For delays without a confirmed restart, first use [Latency and storage evidence](latency-and-storage.md).
+
 Investigate read-only. Report four findings separately, even if only one is confirmed.
 
 1. **Loss of access.** Compare the last successful client request with the first failed one. Was a second service, network path or management console still reachable? A missed probe is not proof of a stopped host. Normalize timestamps to UTC and note clock uncertainty.

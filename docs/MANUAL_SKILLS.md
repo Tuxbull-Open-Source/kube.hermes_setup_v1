@@ -91,6 +91,9 @@ test runs during skill installation.
 
 ## Linux operations (Systems Administrator only)
 
+For slow logins, blocked tasks or a suspected virtual disk stall, compare
+[latency and storage evidence](../examples/skills/tbo-linux-triage/references/latency-and-storage.md)
+before assigning a cause.
 For an unexplained outage, use `tbo-linux-triage` to reconstruct the
 [host timeline](../examples/skills/tbo-linux-triage/references/host-outage-restart.md)
 without attempting a repair. An enabled watchdog alone cannot explain a reset.
@@ -169,6 +172,9 @@ Only Systems Administrator selects
 ```text
 /tbo-backup-recovery-verification
 ```
+
+For [BackupPC](../examples/skills/tbo-backup-recovery-verification/references/backuppc.md),
+check client coverage, retention and pool warnings before planning a restore.
 
 This product-independent procedure evaluates recovery scope, dependencies,
 consistency, concrete recovery points, appropriate restore checks and functional
