@@ -24,11 +24,18 @@ import tarfile
 import tempfile
 from pathlib import Path, PurePosixPath
 
-MAX_ENTRIES = 100000
+MAX_ENTRIES = 1000000
 PAYLOAD = 'full-home.tar'
 FORMAT = 'single-home-tar-v1'
 # Wire diagnostics contain only fixed codes, never exception strings or paths.
 ERROR_MESSAGES = {
+    'inventory_limit': f'Inventory limit exceeded (max {MAX_ENTRIES} entries including directories and sockets). Review home entry counts before retrying.',
+    'nested_mount': 'Nested filesystem; check home mounts before capture.',
+    'staging_capacity': 'Insufficient staging capacity. Check the emptyDir limit, node free bytes and inodes; online capture also needs spool space.',
+    'permission': 'Access denied. Check helper permissions and volume policy.',
+    'source_changed': 'Source changed during capture; check for concurrent writers.',
+    'hardlinks': 'External or changing hardlink topology cannot be faithfully captured.',
+    'io_error': 'Storage I/O error. Check PVC and node filesystem health.',
     'unsupported_file_type': 'Socket/device/unknown file type cannot be faithfully captured.',
     'operation_failed': 'Full payload operation failed; source preserved, do not resume an unverified restore.',
 }
@@ -68,8 +75,10 @@ def scan(root, *, capture=False, omit_sockets=False):
     for count, path in enumerate(entries(root)):
         s = path.lstat()
         name = path.relative_to(root).as_posix()
-        if s.st_dev != device or count >= MAX_ENTRIES:
-            raise PayloadError('Nested filesystem or inventory limit; no full capture possible.')
+        if count >= MAX_ENTRIES:
+            raise PayloadError(ERROR_MESSAGES['inventory_limit'])
+        if s.st_dev != device:
+            raise PayloadError(ERROR_MESSAGES['nested_mount'])
         mode = s.st_mode
         def identity(st):
             return (st.st_dev, st.st_ino, st.st_mode, st.st_size, st.st_mtime_ns, st.st_ctime_ns, st.st_nlink)
@@ -125,12 +134,51 @@ class BoundedWriter:
         self.stream, self.limit = stream, limit
     def write(self, data):
         if self.stream.tell()+len(data) > self.limit:
-            raise PayloadError('Payload exceeds declared staging capacity.')
+            raise PayloadError(ERROR_MESSAGES['staging_capacity'])
         return self.stream.write(data)
     def tell(self):
         return self.stream.tell()
     def flush(self):
         self.stream.flush()
+
+
+def require_capacity(stage, limit, logical, count):
+    # Allow for PAX headers, padding and the global report. BoundedWriter
+    # still enforces the hard limit for unusually long names or xattrs.
+    estimate = logical + count * 4096 + 512 * 1024
+    disk = os.statvfs(stage)
+    if estimate > limit or disk.f_bavail * disk.f_frsize < estimate + 64 * 1024**2:
+        raise PayloadError(ERROR_MESSAGES['staging_capacity'])
+    return estimate
+
+
+def estimate_home(root, stage, limit):
+    """Live metadata only; do not follow links or open file contents."""
+    device = root.lstat().st_dev
+    count, logical, links = 1, 0, set()
+
+    def fail(error):
+        if error.errno != errno.ENOENT:
+            raise error
+
+    for _, dirs, files, fd in os.fwalk(root, follow_symlinks=False, onerror=fail):
+        for name in dirs + files:
+            count += 1
+            if count > MAX_ENTRIES:
+                raise PayloadError(ERROR_MESSAGES['inventory_limit'])
+            try:
+                info = os.stat(name, dir_fd=fd, follow_symlinks=False)
+            except FileNotFoundError:
+                continue
+            if info.st_dev != device:
+                raise PayloadError(ERROR_MESSAGES['nested_mount'])
+            if stat.S_ISREG(info.st_mode):
+                if info.st_nlink > 1:
+                    if info.st_ino in links:
+                        continue
+                    links.add(info.st_ino)
+                logical += info.st_size
+    return {'entries': count, 'estimated_bytes': require_capacity(stage, limit, logical, count)}
 
 
 def pack(root, stage, limit):
@@ -141,12 +189,7 @@ def pack(root, stage, limit):
         raise PayloadError('Staging is not empty; refusing overwrite.')
     before = scan(root, capture=True, omit_sockets=True)
     report = before['capture_report']
-    # PAX/xattr/path headers vary: conservative reservation, bounded writes too.
-    estimate = before['logical_bytes'] + before['entries']*16384 + 10240 + len(
-        tarfile.TarInfo.create_pax_global_header({'hermes.capture': json.dumps(report)}))
-    free = os.statvfs(stage).f_bavail * os.statvfs(stage).f_frsize
-    if estimate > limit or free < estimate + 64*1024*1024:
-        raise PayloadError('Insufficient bounded node staging capacity; source remains untouched.')
+    require_capacity(stage, limit, before['logical_bytes'], before['entries'])
     path = stage/PAYLOAD
     try:
         with open(path, 'xb') as output:
@@ -249,10 +292,10 @@ def pack_online(root, stage, limit):
                     nonlocal count
                     count += 1
                     if count > MAX_ENTRIES:
-                        raise PayloadError('Inventory limit; capture refused.')
+                        raise PayloadError(ERROR_MESSAGES['inventory_limit'])
                     s = source_call(os.stat, leaf, dir_fd=parent_fd, follow_symlinks=False)
                     if s.st_dev != device:
-                        raise PayloadError('Nested filesystem; capture refused.')
+                        raise PayloadError(ERROR_MESSAGES['nested_mount'])
                     if not (stat.S_ISDIR(s.st_mode) or stat.S_ISREG(s.st_mode)
                             or stat.S_ISLNK(s.st_mode) or stat.S_ISFIFO(s.st_mode)):
                         issue(name, 'unsupported_file_type')
@@ -291,7 +334,7 @@ def pack_online(root, stage, limit):
                                     if not chunk:
                                         break
                                     if archive.offset + 2*(spool.tell() + len(chunk)) + 262144 + 16384 > limit:
-                                        raise PayloadError('Payload exceeds declared staging capacity.')
+                                        raise PayloadError(ERROR_MESSAGES['staging_capacity'])
                                     spool.write(chunk)
                                     remaining -= len(chunk)
                                 info.size = spool.tell()
@@ -321,7 +364,7 @@ def pack_online(root, stage, limit):
             output.flush()
             os.fsync(output.fileno())
         evidence = {'format': FORMAT, 'archive_sha256': digest_file(path), 'archive_bytes': path.stat().st_size}
-        _, actual = inspect_archive(path, evidence)
+        actual = inspect_archive(path, evidence)[1]
         evidence.update(actual)
         validate_archive(path, evidence)
         with open(report_path, 'x') as output:
@@ -361,7 +404,9 @@ def inspect_archive(path, evidence):
         for member in archive:
             name = member.name
             p = PurePosixPath(name)
-            if (len(seen) >= MAX_ENTRIES or name in seen or p.is_absolute() or '..' in p.parts
+            if len(seen) >= MAX_ENTRIES:
+                raise PayloadError(ERROR_MESSAGES['inventory_limit'])
+            if (name in seen or p.is_absolute() or '..' in p.parts
                     or str(p) != name or '\\' in name or member.sparse is not None
                     or not (member.isdir() or member.isfile() or member.issym() or member.islnk() or member.isfifo())):
                 raise PayloadError('Unsafe payload member; no destination writes.')
@@ -470,7 +515,9 @@ def main():
         args = args[1:]
     try:
         action, root, stage, value = args
-        if action in ('pack', 'pack-online'):
+        if action == 'estimate':
+            result = estimate_home(Path(root), Path(stage), int(value))
+        elif action in ('pack', 'pack-online'):
             result = (pack_online if action == 'pack-online' else pack)(Path(root), Path(stage), int(value))
         elif action == 'restore':
             result = restore(Path(root), Path(stage), json.loads(value))
@@ -480,6 +527,12 @@ def main():
         code = 'operation_failed'
         if isinstance(error, PayloadError):
             code = next((key for key, message in ERROR_MESSAGES.items() if str(error) == message), code)
+            if str(error) in {'Source changed during inspection; no full capture possible.',
+                              'Source changed during capture; retry during a quiet interval or use --offline.'}:
+                code = 'source_changed'
+        elif isinstance(error, OSError):
+            code = {errno.ENOSPC: 'staging_capacity', errno.EDQUOT: 'staging_capacity',
+                    errno.EACCES: 'permission', errno.EPERM: 'permission', errno.EIO: 'io_error'}.get(error.errno, code)
         if structured:
             # Successful transport is not successful capture: caller MUST reject.
             print(json.dumps({'payload_error': code}, sort_keys=True))

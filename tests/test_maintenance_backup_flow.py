@@ -75,6 +75,8 @@ class API:
                 raise AssertionError(args)
             return '' if value is None else json.dumps(value)
         if op == 'exec':
+            if 'estimate' in args:
+                return json.dumps({'entries': 2, 'estimated_bytes': 524288})
             evidence = {'format': 'single-home-tar-v1', 'archive_sha256': 'a'*64, 'archive_bytes': 10240, 'tree_sha256': 'b'*64, 'entries': 2, 'logical_bytes': 1}
             if 'pack-online' in args:
                 evidence.update(capture_mode='online', consistency='best-effort', omitted_entries=1, changed_entries=2)
@@ -110,6 +112,67 @@ class API:
 
 
 class FlowTests(unittest.TestCase):
+    def test_inventory_identity_after_readiness_before_exec(self):
+        for field in ('uid', b.OWNER, b.PREFIX+'inventory-helper'):
+            with self.subTest(field=field):
+                api = API()
+                original = api.kube
+                calls = []
+                def kube(c, *args, **kwargs):
+                    calls.append(args[0])
+                    if args[0] == 'wait':
+                        meta = api.pods[-1]['metadata']
+                        if field == 'uid':
+                            meta['uid'] = 'replacement'
+                        else:
+                            del meta['labels'][field]
+                    return original(c, *args, **kwargs)
+                api.kube = kube
+                with self.assertRaisesRegex(ValueError, 'identity uncertain'):
+                    b.check_home(b.Client(api, api.c, 'test'), api.c, 'check')
+                self.assertNotIn('exec', calls)
+                self.assertNotIn('delete', calls)
+
+    def test_inventory_helper_lost_during_estimate(self):
+        for change in ('disappeared', 'replaced'):
+            for failed in (False, True):
+                with self.subTest(change=change, failed=failed):
+                    api = API()
+                    original = api.kube
+                    def kube(c, *args, **kwargs):
+                        if args[0] == 'exec' and 'estimate' in args:
+                            if change == 'disappeared':
+                                api.pods.pop()
+                            else:
+                                api.pods[-1]['metadata']['uid'] = 'replacement'
+                            if failed:
+                                raise ValueError('estimate failed')
+                        return original(c, *args, **kwargs)
+                    api.kube = kube
+                    error = 'disappeared' if change == 'disappeared' else 'identity uncertain'
+                    with patch.object(b, 'confirm'), redirect_stdout(io.StringIO()), self.assertRaisesRegex(
+                            ValueError, 'estimate failed' if failed else error):
+                        b.create_backup(b.Client(api, api.c, 'velero'), api.c, 'rustfs', True)
+                    self.assertFalse(any(args[0] in ('delete', 'patch') for _, args, _ in api.writes))
+                    self.assertIsNone(api.backup)
+
+    def test_inventory_denied_before_downtime(self):
+        api = API()
+        original = api.kube
+        def kube(c, *args, **kwargs):
+            if args[0] == 'exec' and 'estimate' in args:
+                self.assertEqual(api.d['spec']['replicas'], 1)
+                return json.dumps({'payload_error': 'inventory_limit'})
+            return original(c, *args, **kwargs)
+        api.kube = kube
+        output = io.StringIO()
+        with patch.object(b, 'confirm'), redirect_stdout(output), self.assertRaisesRegex(ValueError, 'Inventory limit'):
+            b.create_backup(b.Client(api, api.c, 'velero'), api.c, 'rustfs', True)
+        self.assertIsNone(api.backup)
+        self.assertFalse(any(args[0] == 'patch' for _, args, _ in api.writes))
+        self.assertEqual([pod['metadata']['uid'] for pod in api.pods], ['p'])
+        self.assertNotIn('velero backup logs', output.getvalue())
+
     def setUp(self):
         mocked = patch.object(b, 'capture_configuration', side_effect=lambda app, c: dict(c))
         mocked.start()
@@ -324,7 +387,7 @@ class FlowTests(unittest.TestCase):
             def kube(c, *args, **kwargs):
                 if args[0] != 'exec':
                     return original(c, *args, **kwargs)
-                self.assertEqual(api.d['spec']['replicas'], 0)
+                self.assertEqual(api.d['spec']['replicas'], 1 if 'estimate' in args else 0)
                 command = list(args[args.index('--')+1:])
                 command[0] = sys.executable
                 command[-3:-1] = [root, stage]
@@ -372,6 +435,7 @@ class FlowTests(unittest.TestCase):
                     b.run_payload(target, pod, 'hold', 'pack-online', 1024)
                 self.assertIs(caught.exception, error)
 
+    @patch.object(b, 'check_home', new=lambda *_: None)
     def test_offline_pack_failure_recovers_original_state_without_backup(self):
         for replicas in (0, 1):
             with self.subTest(replicas=replicas):
@@ -397,6 +461,7 @@ class FlowTests(unittest.TestCase):
                 if not replicas:
                     self.assertFalse(any(args[0] == 'rollout' for _, args, _ in api.writes))
 
+    @patch.object(b, 'check_home', new=lambda *_: None)
     def test_offline_helper_replacement_during_ready_wait_is_not_adopted(self):
         api = API()
         original = api.kube
@@ -412,6 +477,7 @@ class FlowTests(unittest.TestCase):
         self.assertEqual(api.d['spec']['replicas'], 0)
         self.assertEqual(api.pods[0]['metadata']['uid'], 'replacement')
 
+    @patch.object(b, 'check_home', new=lambda *_: None)
     def test_offline_ready_failure_recovers_known_helper(self):
         api = API()
         original = api.kube
@@ -430,6 +496,7 @@ class FlowTests(unittest.TestCase):
         self.assertIsNone(api.backup)
         self.assertIn('restored original replicas=1', output.getvalue())
 
+    @patch.object(b, 'check_home', new=lambda *_: None)
     def test_offline_failure_recovery_refuses_ambiguity_active_operations_and_drift(self):
         faults = ('helper-lost-response', 'backup-lost-response', 'backup-active', 'restore-active',
                   'volume-active', 'volume-restore-active', 'volume-unclassified', 'operations-unreadable',
@@ -554,7 +621,13 @@ class FlowTests(unittest.TestCase):
                 self.assertIn('Any interrupted capture is unverified.', output.getvalue())
                 if boundary.startswith('backup-'):
                     self.assertIn('Inspect Backup ', output.getvalue())
+                    self.assertIn('kubectl --context ctx --namespace velero describe backups.velero.io '+
+                                  api.backup['metadata']['name'], output.getvalue())
+                    for action in ('logs', 'describe'):
+                        self.assertIn('velero backup '+action+' '+api.backup['metadata']['name']+
+                                      ' --kubecontext ctx --namespace velero', output.getvalue())
                 else:
+                    self.assertNotIn('velero backup logs', output.getvalue())
                     self.assertIn('No recovery point created', output.getvalue())
                     self.assertNotIn('Inspect Backup ', output.getvalue())
                     self.assertNotIn('capture may continue', output.getvalue())

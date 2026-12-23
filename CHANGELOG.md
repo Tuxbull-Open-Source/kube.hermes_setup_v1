@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Recognize the exact v0.6.1 Ansible bootstrap policy during backup, restore
+  and upgrade checks. Modified content remains rejected.
+- Support home archives up to 1,000,000 entries. Estimate offline staging before
+  downtime, report safe capture diagnostics and show scoped Velero commands
+  after submission. Check helper memory limits and restore client compatibility
+  in the maintenance manual before use.
+
 - Give both specialist starters a single handoff for agreed skill reviews.
   Check whole packages and pending references before retiring a skill, and
   report new proposals separately from the completed review.

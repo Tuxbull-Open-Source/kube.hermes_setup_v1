@@ -300,6 +300,24 @@ For online or offline capture, add `--ttl 365d` to retain **this new backup** fo
 
 Without `--confirm-namespace`, creation still requires the interactive namespace confirmation. These flags neither schedule the command nor change restore confirmation.
 
+### Diagnosing backup failures
+
+After confirmation, before stopping a running gateway, offline backup mounts home read-only
+in a temporary inventory Pod. It counts up to 1,000,000 entries (including directories,
+links and sockets) and estimates staging bytes, counting hardlinked data once. The helper
+is removed and the target rechecked before scale-down. Estimates can change: PAX metadata,
+concurrent writes, online spool space and node capacity still matter. The hard write limit
+remains the configured staging size. Capture and restore helpers have a 4 GiB memory ceiling;
+check node headroom and namespace quotas. Entry count alone does not guarantee a fit.
+
+Before Velero submission there are no per-backup Velero logs. Check the reported inventory,
+capacity, access or source error and confirm helper cleanup and gateway state before retrying.
+After submission, use the printed `velero backup describe` and `velero backup logs` commands
+with the saved context and Velero namespace. A lost response does not prove acceptance;
+logs may not be available until completion. Treat log contents as private. Never resume writers
+while capture status is uncertain. Use an installer supporting the larger inventory for restore;
+older clients reject archives above 100,000 entries.
+
 ### Clean restore
 
 If the backup used [session-token access](#rotation-revocation-and-recovery), the restored gateway

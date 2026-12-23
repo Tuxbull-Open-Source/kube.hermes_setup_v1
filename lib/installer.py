@@ -1379,8 +1379,9 @@ def verify_release(c, objects):
 def reviewed_feature_baseline(c, previous, actual, *, read_policy=None):
     """Only exact reviewed predecessor policies/launcher, followed by full release verification."""
     digests = {
-        # v0.3.6, MS4 and d18db5b: only the option-owned Ansible skill text differs.
+        # v0.6.1, v0.3.6, MS4 and d18db5b: only the option-owned Ansible skill text differs.
         'ansible-bootstrap': (
+            'ab57a8f08d142d58a95c4bd4630aaa6d47d56bd209dd1c7a168ae6551b508a6a',
             'd03265fcfbfcd1ec52742139782efe5fdadd04dfb2d97288be3e6a0867786ccc',
             '912e96263d2f76b874315f9a89ec7cfa79bec0ca880d68e2d311cfbd4ae82703',
             '3da59bcd471c9fcdcd3994d9f60ef14b627e478e7e8c9a78a5e815504d13d39c',
