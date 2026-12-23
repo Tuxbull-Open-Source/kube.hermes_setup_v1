@@ -4,6 +4,10 @@ Read every actual `/skills diff <id>` or installed equivalent, not just summarie
 
 Where supported use the installed read-only `skill_pending_diff` on copies. For interacting IDs simulate A then B and B then A on the same baseline, preserving order within each batch. Check final content as well as errors. At the end of a queue pass refresh both inventories where in scope, distinguish new arrivals from unresolved work, and do not silently expand the agreed snapshot. Include create/delete, rename, shared files and semantic conflicts even when different files apply cleanly. Record prerequisites, duplicates and supersession. Do not test by applying live. Block uncertain previews.
 
+Before handing off a command sheet, replay the entire proposed approval sequence against one evolving copy, not just pairs: a third edit can invalidate a previously valid chain. Verify the net file tree, links, frontmatter, size limits and retained safeguards. Re-preview the remaining drafts against that result and name any invalidated anchors. Defer a choice that would strand an independent change until its replacement is established.
+
+Re-read both the in-scope proposals and installed baselines. Compare exact ID → payload and path → content mappings to the reviewed snapshot. Parse the rendered sheet back: each intended action and ID must occur once, in the tested order, with no commands for blocked or revision-only items. Reconcile all detail rows and operation counts against the snapshot. On drift regenerate affected decisions, not just the totals.
+
 Check that the trigger would load on the original request, then test a similar request where it should not load. Prefer extending one existing procedure over a competing skill. Keep trigger and essential gates in the main file and detail in linked references.
 
 If the operator chooses revision, draft the replacement without executing it. For each edit error show the operation number, affected file, cause and smallest fix. Recheck a failed match against the actual installed revision.

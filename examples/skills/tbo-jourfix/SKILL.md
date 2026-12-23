@@ -29,6 +29,8 @@ For ordinary review, ask interactively for one decision, allowing free text. For
 
 For a selected native action, verify current syntax, exact ID and unchanged payload. Show only the relevant command in its own fenced `text` block with the label outside. The operator runs it. Never invent a SOUL queue.
 
+For an agreed end-to-end review without follow-up questions, return one concise handoff, not a series of per-ID prompts. Lead with the practical result and a table by skill: requests, operations, ready to accept, redundant, needs revision, evidence missing. Give each request exactly one disposition; show patch errors and conflict pairs separately, not as extra requests. Put the ordered individual commands first in a copyable review sheet, followed by the reasons, affected files and unresolved evidence. Label recommendations as unexecuted and projected totals as conditional. Do not start a new review cycle at handoff.
+
 ## Verify and resume
 
 On continuation refresh the in-scope queues and affected destinations. Verify the decision against ID disposition **and** exact expected content (unchanged for rejection); disappearance alone proves neither. Report discrepancies rather than inferring success. Repeat intake for new or changed records and histories, then recompute affected previews and dependencies before continuing. After interruption reconstruct coverage; never rely on a compressed summary. Finish with verified outcomes, deferred and unresolved IDs. Claim completion only with the requested queues verified empty and all outcomes known. Do not promise background monitoring.
