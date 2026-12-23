@@ -2,14 +2,14 @@
 
 A lightweight Kubernetes installer for the official Hermes Agent 1.x image and its integrated Webapp, with persistent storage, an Ingress route, and a choice of native username/password login or external OIDC SSO.
 
-[Release v0.6.0](https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1/releases/tag/v0.6.0) · [Prerequisites](#prerequisites) · [Skill catalog](#starter-skills) · [Maintenance](#health-checks-maintenance-and-recovery) · [Command manuals](#scripts)
+[Latest release](https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1/releases/latest) · [Prerequisites](#prerequisites) · [Skill catalog](#starter-skills) · [Maintenance](#health-checks-maintenance-and-recovery) · [Command manuals](#scripts)
 
 ## Quick start
 
-For a **new installation**, check the [prerequisites](#prerequisites) first. Run the scripts as your normal user.
+For a **new installation**, check the [prerequisites](#prerequisites) first. Run the scripts as your normal user. The example requires the published `v0.7.0` tag. If it is not available yet, use the quick start from the latest published release.
 
 ```sh
-git clone --branch v0.6.0 --depth 1 https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1.git
+git clone --branch v0.7.0 --depth 1 https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1.git
 cd kube.hermes_setup_v1
 ./configure.sh
 ./maintenance.sh skill manage  # Optional: customize the starter before installing
@@ -38,7 +38,7 @@ For an **existing installation**, use its original checkout and saved configurat
 | **Built-in starter profiles** | Stock Hermes, Systems Architect or Systems Administrator, selected for a fresh installation. |
 | **[Built-in skill seeding](#starter-skills)** | Deliver selected starter skills once; preserve later operator edits, memory and intentionally deleted skills. |
 | **Optional Ansible development environment** | A dedicated pinned Python/Ansible environment, prepared workspace, templates and `tbo-ansible` guidance for agents; separate from Hermes' own Python environment. |
-| **[Local Chromium](https://github.com/NousResearch/hermes-agent/blob/v1.0.2/Dockerfile)** | The default Hermes v1.0.2 image includes Chromium for browser automation; no separate browser container is required. Browser availability is an upstream image capability, not starter seeding. |
+| **[Local Chromium](https://github.com/NousResearch/hermes-agent/blob/v1.0.2/Dockerfile)** | The v1.0.2 reference image includes Chromium. Fresh installs resolve a stable Hermes 1.x image; verify browser availability in the selected image, not the starter profile. |
 | **Native login or OIDC SSO** | Native username/password authentication or integration with an existing identity provider; TLS and provider configuration remain operator-owned. |
 | **Persistent agent data and workspace** | One home PVC contains configuration, skills, agent data and the ordinary workspace directory. |
 | **Optional outgoing SSH identity** | Create-only persistent SSH keys; existing identities are preserved. |
@@ -47,6 +47,8 @@ For an **existing installation**, use its original checkout and saved configurat
 ### Starter skills
 
 Choose a [starter profile](examples/profiles/bootstrap-profiles.json) in `./configure.sh`. Stock Hermes starts without specialist skills. Architect and Administrator include the shared skills below plus their own group. Both suggest Ansible and SSH; you can disable either independently.
+
+**Coming from v0.6.x?** Fresh specialist profiles now use Jourfix for skill and memory reviews and the native `pdf` skill for rendering reports. Existing profiles are not migrated. See [saved selections and size limits](docs/MANUAL_SKILLS.md#first-install-selections) before reusing a selection or choosing the full catalog.
 
 The [Architect](examples/profiles/universal-system-architect/SOUL.md) and [Administrator](examples/profiles/universal-system-administrator/SOUL.md) profiles ask Hermes to lead with results, compare versions in tables, and link fixes to upstream issues or pull requests. These defaults apply to new installations only; existing `SOUL.md` files stay untouched.
 
@@ -76,7 +78,7 @@ The [Architect](examples/profiles/universal-system-architect/SOUL.md) and [Admin
 
 #### Administrator only
 
-- [`tbo-linux-triage`](examples/skills/tbo-linux-triage/SKILL.md) — Investigate Linux outages and distinguish confirmed restart causes from hypotheses.
+- [`tbo-linux-triage`](examples/skills/tbo-linux-triage/SKILL.md) — Investigate outages, latency, SSH failures, mail delivery and SSO sessions before changing a host.
 - [`tbo-linux-change-safety`](examples/skills/tbo-linux-change-safety/SKILL.md) — Define a Linux change for approval, control rollout and verify service from the user’s perspective.
 - [`tbo-backup-recovery-verification`](examples/skills/tbo-backup-recovery-verification/SKILL.md) — Check which data can be recovered and verify authorized restores with application-level tests.
 

@@ -2,35 +2,34 @@
 
 ## Unreleased
 
-- Give both specialist starters a single handoff for agreed skill reviews.
-  Check whole packages and pending references before retiring a skill, and
-  report new proposals separately from the completed review.
-  Reconcile delegated evidence by message ID and replay the full sequence
-  before handing over individual approval commands.
+## v0.7.0 — Specialist starter skills and reviews
 
-- Keep recovery, session, resolver and delivery checks independent of local products.
-  Replace product references with coverage and resolver guides. Preserve local
-  runbooks before updating customized skills. No automatic migration or removal.
-- Teach joint reviews to separate reusable decisions from private procedures;
-  add illustrated revision checks, incremental previews and role lifecycle checks.
+**Fresh installations:** Systems Architect and Systems Administrator now share
+reporting guidance: lead with results, identify the affected component and link
+verified upstream fixes. Stock Hermes still starts without specialist skills.
 
-- Separate Linux latency triage, backup recovery checks, DNF transaction
-  evidence and VM storage change controls in the existing starter skills.
+- `tbo-jourfix` replaces `tbo-skill-reviewer` and `tbo-memory-reviewer`. Review
+  both queues together or limit the scope explicitly. Check full session histories,
+  reconcile delegated evidence by message ID and verify the proposed sequence
+  before handing over separate approval commands. Keep new requests separate.
+- `tbo-document-publishing` replaces `tbo-markdown-pdf`. Prepare Markdown and
+  review illustrated revisions, then use the native `pdf` skill for rendering.
+- Administrator guides cover Linux latency, storage, SSH, mail, SSO and resolver
+  issues. Separate diagnosis from changes and verify recovery coverage independently.
+- Improve DNF transaction checks, reversible Ansible tests, role lifecycle decisions,
+  Git previews and skill mirroring. Keep site-specific procedures in local runbooks.
 
-- Add SSH, mail delivery and resolver checks to Administrator guides. Refine
-  change verification, skill mirroring and reversible Ansible policy testing.
-  Existing installations are not overwritten.
+**Existing installations:** No automatic migration, removal or change to approval
+settings. Preserve local customizations before replacing any skills. See
+[first-install selections](docs/MANUAL_SKILLS.md#first-install-selections) for
+retired names, interrupted installations and the specialist bundle size limit.
 
-- Give new Systems Architect and Systems Administrator profiles shared reporting guidance: lead with results, distinguish failures by component and link to verified upstream fixes.
+## v0.6.1 — Login recovery
 
 - Restore compatible installer backups taken with session-token access enabled using only the
   primary login. Validate the archived configuration first, then verify the token-free policy,
   stopped gateway and saved settings before resuming. No old token is restored or new token issued.
   The existing destructive restore confirmation and other recovery limitations still apply.
-- Replace `tbo-markdown-pdf` with `tbo-document-publishing` in fresh specialist defaults.
-  Hand off Markdown to the native PDF skill instead of shipping a second renderer.
-- Replace both specialist starter reviewers with `tbo-jourfix` for joint skill and memory
-  review. Existing profiles and approval settings are unchanged.
 - **Native login change:** restore keeps the username, issues a new random password and signing key,
   and displays the password once on a private terminal. No extra prompt or CLI flag. OIDC login
   stays with the identity provider. Protect older archives: they may still contain historical keys.
