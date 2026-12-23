@@ -5,6 +5,7 @@
 - New setup: `./configure.sh` → `./maintenance.sh skill manage` → `./install.sh`.
   Choose a starter in configuration, then add or omit individual skills. With an absent namespace,
   saving writes only the first-install selection. `manage --initial` selects this offline mode explicitly.
+  See [first-install selections](MANUAL_SKILLS.md#first-install-selections) if an older selection blocks the menu or the bundle is too large.
 - Running gateway: `./maintenance.sh skill manage` compares the default profile with this checkout.
   Filter with `/`, inspect files with Enter, cycle actions with Space or X (including Remove),
   or use U for unchanged installations with a different catalog. S then Y saves a local plan;

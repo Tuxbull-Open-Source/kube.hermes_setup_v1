@@ -1,5 +1,30 @@
 # Using and reviewing skills
 
+## First-install selections
+
+**Never started the install:** `./maintenance.sh skill manage --initial` edits the
+local selection offline. If selected files changed but the names still exist,
+review the selection and save it again with **S**, then **Y**.
+
+If the manager stops before opening with `Unknown or add-on-owned skill`, check
+the `.skills.json` companion beside your configuration. A v0.6.x selection can
+still name `tbo-markdown-pdf`, `tbo-skill-reviewer` or `tbo-memory-reviewer`.
+For a new install only, keep the original companion under a different, unused
+private filename in the same directory. Leave the configuration itself in place.
+Reopen the manager, reselect any custom choices from the old list and verify the
+saved selection. Do not edit the digest. To return to the original selection,
+use the original checkout and matching companion together.
+
+**Installation already started:** Resume with the original checkout, configuration
+and selection. Do not move the companion or reset a receipt. For a running gateway
+use [live comparison](CMD_MAINTENANCE.md#tbo-skill-manager) instead.
+
+**Selection too large for first-install delivery:** The encoded bundle must be
+under 120,000 characters. Both specialist defaults fit, but selecting all 19
+available skills exceeds the limit for either specialist in v0.7.0. Leave an
+optional skill such as `tbo-installer-testing` for later and save again. After
+installation, review a separate live plan to add it. The Ansible option is separate.
+
 ## Publishing Markdown reports
 
 Both specialist defaults use [`tbo-document-publishing`](../examples/skills/tbo-document-publishing/SKILL.md)
@@ -60,8 +85,10 @@ run during installation or change the approval policy.
 ## Review pending changes
 
 Both specialist starters offer [`/tbo-jourfix`](../examples/skills/tbo-jourfix/SKILL.md).
-It reviews all pending skill, USER and MEMORY operations together. Before the
-first recommendation it requires a complete inventory and dependency check.
+By default it reviews pending skill, USER and MEMORY operations together. For a
+narrower request it identifies dependencies outside the agreed scope and reports
+partial coverage. Before the first recommendation it checks the full inventory
+within scope and the dependencies between requests.
 Use local tool logs to locate sessions, never as a substitute for reading them.
 Require full histories and previews for each decision. Isolate gaps and their
 dependents; continue independent cases only. Unbounded gaps stop the review.
@@ -73,14 +100,15 @@ to separate reusable outcomes from site instructions. Preserve private procedure
 in an approved local runbook and verify them before retiring old references.
 Compare whole trees including draft conflicts. A merge does not update a live profile.
 
-Choose one decision at a time. You run native approval or rejection commands.
+Normally, choose one decision at a time. For an agreed group, Jourfix can provide
+one ordered list of separate commands after checking their combined effect.
+You run the native approval or rejection commands. There is no bulk approval.
 The skill checks results on continuation. It does not change policy, monitor
 in the background, inspect other profiles or edit SOUL.
 
 **Migration:** This replaces `tbo-skill-reviewer` and `tbo-memory-reviewer`
-for fresh specialist defaults only. Revisit saved `.skills.json` selections
-with retired names in Skill Manager before a fresh install. For interrupted
-installs use the original matching checkout; do not reset the receipt.
+for fresh specialist defaults only. See [first-install selections](#first-install-selections)
+if a saved selection names either retired reviewer.
 Existing profiles are not migrated. Compare local customizations, install the
 new skill and all references separately if desired, verify discovery and a
 read-only review, then retire old copies only with explicit approval. Keep the
