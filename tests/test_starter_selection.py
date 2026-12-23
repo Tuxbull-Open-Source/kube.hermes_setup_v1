@@ -101,6 +101,18 @@ class Selection(unittest.TestCase):
             self.assertIn('agent.log', evidence)
             self.assertIn('one-to-one', evidence)
             self.assertIn('not proof', evidence)
+            self.assertIn('exact current target', policy)
+            routing = plan[root + 'references/routing.md']
+            self.assertIn('shared problem class', routing)
+            self.assertIn('a near miss', routing)
+            self.assertIn('Reuse an equivalent pending proposal', routing)
+
+    def test_triage_covers_unexpected_behavior_without_losing_host_guidance(self):
+        import starter
+        policy = starter.resolve(ROOT, ADMIN)['skills/tbo-linux-triage/SKILL.md']
+        self.assertIn('description: Use when diagnosing abnormal Linux host or service behavior.', policy)
+        self.assertEqual(policy.count('](references/sso-sessions.md)'), 1)
+        self.assertIn('](references/host-outage-restart.md)', policy)
 
     def test_jourfix_replaces_reviewers_and_preserves_local_changes(self):
         import starter
@@ -151,7 +163,7 @@ class Selection(unittest.TestCase):
     def test_linux_guides_are_linked_admin_only_and_preserved(self):
         import starter
         guides = {
-            'tbo-linux-triage': ['host-outage-restart'],
+            'tbo-linux-triage': ['host-outage-restart', 'sso-sessions'],
             'tbo-linux-change-safety': ['oidc-client-preflight', 'log-forwarder-rollout',
                                         'desktop-session-hooks'],
         }

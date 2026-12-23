@@ -12,6 +12,14 @@ For each shared problem, compare all affected sessions, installed guidance and p
 | Enforceable invariant or implementation defect | Test, code or configuration proposal |
 | Temporary progress, one-off exception, duplicate or no behavioral gain | Session history; no persistent change |
 
+## Generalize the problem, not the list of examples
+
+For a proposed skill change, identify the recurring decision across the new case, installed guidance and related requests. Verify the current trigger actually misses the case before proposing a change; label an untested trigger risk as an inference. Prefer a concise description of the shared problem class over a list of products or symptoms. Preserve the existing scope and constraints. Keep specific procedures in linked references. If the current trigger already fits, leave it alone.
+
+Replay the original request, a previously supported case, a new related case and a near miss belonging to another skill. Check for lost coverage, ambiguous ownership and excessive breadth. Report expected selection separately from observed tool loading. If no single trigger improves the fit without regressions, narrow the proposal or defer it.
+
+On a repeat review, compare the exact installed content and pending replacements with every operation before proposing another edit. Reuse an equivalent pending proposal. If already covered, report no further change; never duplicate an insertion just because its anchor still matches. Preserve independent parts of mixed batches.
+
 Choose one authoritative home per distinct lesson. Keep permissions and safety boundaries intact. Explain why the alternative would be less effective. Replay the original situation: old action → proposed action → observable success check. Include a counterexample where behavior must remain unchanged.
 
 Example: a personal preference for tables belongs in USER; a profile-wide reporting style can belong in SOUL. The check proving a backup completed belongs in its operational skill. A request to use a table once changes none of them. If a batch mixes all three, map every part, propose separate wording and keep the original pending until preservation is verified.
