@@ -53,6 +53,33 @@ class Live(LiveFixture, unittest.TestCase):
         self.assertEqual(self.compare().states[self.name], 'Removed')
         self.assertEqual(self.compare().states['tbo-installer-testing'], 'Available')
 
+    def test_full_names_in_live_list_and_plan(self):
+        import contextlib
+        import io
+        import skill_screen
+        view = self.compare()
+        output = io.StringIO()
+        keys = '/tbo-installer-testing\nx\ns\nb\nq\n'
+        with patch('sys.stdin', io.StringIO(keys)), contextlib.redirect_stdout(output):
+            self.assertIsNone(skill_screen.show(view))
+        listing, preview = output.getvalue().split(' PLAN PREVIEW', 1)
+        self.assertIn(' [ ] tbo-linux-triage ', listing)
+        self.assertIn('>[*] tbo-installer-testing ', listing)
+        self.assertIn('Install  tbo-installer-testing', preview)
+        self.assertEqual(view.actions, {'tbo-installer-testing': 'Install'})
+
+    def test_updates_keep_individual_actions_and_skip_modified_skills(self):
+        view = self.compare()
+        changed = 'tbo-linux-change-safety'
+        view.states[self.name] = 'Update'
+        view.states[changed] = 'Modified'
+        view.toggle('tbo-installer-testing')
+        view.updates()
+        self.assertEqual(view.actions, {'tbo-installer-testing': 'Install', self.name: 'Update'})
+        for action in ('Replace', 'Remove', None):
+            view.toggle(changed)
+            self.assertEqual(view.actions.get(changed), action)
+
     def test_category_collision_and_plan_cancel(self):
         import io
         import contextlib

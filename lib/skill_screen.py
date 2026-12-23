@@ -1,48 +1,35 @@
-"""Shared first-install, demo and live planning screens."""
-import difflib
+"""Shared first-install and live planning screens."""
 import os
 import sys
 import textwrap
 
-from skill_catalog import Demo
 from setup_screen import session
 
 
-def differences(demo, name):
-    installed = demo.local[name] or {}
-    catalog = demo.entries[name].files
-    for path in sorted(installed.keys() | catalog.keys()):
-        local = installed.get(path, b'').decode().splitlines()
-        wanted = catalog.get(path, b'').decode().splitlines()
-        yield from difflib.unified_diff(local, wanted, 'demo/' + path, 'catalog/' + path, lineterm='')
-
-
-def preview(demo):
-    if not demo.live:
-        addon = 'separate' if demo.simulated else demo.addon
-        return [f'First install only. Ansible add-on: {addon}', *sorted(demo.selection)]
-    rows = [f'{action}  {name}' for name, action in sorted(demo.actions.items())]
-    if getattr(demo, 'uncertain', False):
+def preview(view):
+    if not view.live:
+        return [f'First install only. Ansible add-on: {view.addon}', *sorted(view.selection)]
+    rows = [f'{action}  {name}' for name, action in sorted(view.actions.items())]
+    if getattr(view, 'uncertain', False):
         return ['Previous apply unconfirmed. Verify completion and actual files before clearing this local plan.']
     if not rows:
-        return ['No changes selected.' if demo.simulated else 'Save empty selection to clear the local live plan.']
-    if demo.actions.get('tbo-ansible') == 'Remove':
+        return ['Save empty selection to clear the local live plan.']
+    if view.actions.get('tbo-ansible') == 'Remove':
         rows.append('Enabled bootstrap can recreate tbo-ansible.')
-    return ['DEMO only. Before a real apply, verify your Velero backup.' if demo.simulated else
-            'Save local plan only. Run maintenance.sh skill apply separately.',
+    return ['Save local plan only. Run maintenance.sh skill apply separately.',
             'Replace or remove can discard local edits. No automatic backup.', '', *rows]
 
 
-def listing(demo, query):
+def listing(view, query):
     rows = []
-    for name, entry in demo.entries.items():
-        if demo.live:
-            state = demo.states[name]
-            action = demo.actions.get(name, '-')
-            mark = '*' if name in demo.actions else ' '
+    for name, entry in view.entries.items():
+        if view.live:
+            state = view.states[name]
+            action = view.actions.get(name, '-')
+            mark = '*' if name in view.actions else ' '
         else:
-            included = name in demo.profiles[demo.role]['skills']
-            selected = name in demo.selection
+            included = name in view.profiles[view.role]['skills']
+            selected = name in view.selection
             mark = 'x' if selected else ' '
             state = 'Included' if included else 'Available'
             action = ('Add' if selected else 'Skip') if selected != included else '-'
@@ -50,9 +37,9 @@ def listing(demo, query):
                 mark, state, action = '-', 'Separate', 'Configure'
         if query.lower() in f'{name} {state} {entry.source}'.lower():
             rows.append((name, mark, state, action))
-    if not demo.live:
-        rows.sort(key=lambda row: (row[0] in demo.profiles[demo.role]['skills'],
-                                   demo.entries[row[0]].source != 'Optional', row[0]))
+    if not view.live:
+        rows.sort(key=lambda row: (row[0] in view.profiles[view.role]['skills'],
+                                   view.entries[row[0]].source != 'Optional', row[0]))
     return rows
 
 
@@ -65,9 +52,9 @@ def paint(screen, lines, width):
     screen.draw([(line, styles.get(style, 0)) for line, style in lines], width)
 
 
-def interact(demo, screen):
-    planning = demo.live and not demo.simulated
-    inspecting = planning and (demo.staged or getattr(demo, 'uncertain', False))
+def interact(view, screen):
+    planning = view.live
+    inspecting = planning and (view.staged or getattr(view, 'uncertain', False))
     pos = 0
     query = ''
     panel = None
@@ -78,26 +65,22 @@ def interact(demo, screen):
         keys = {c.KEY_UP: 'k', c.KEY_DOWN: 'j', c.KEY_NPAGE: 'pgdn', c.KEY_PPAGE: 'pgup',
                 c.KEY_ENTER: 'enter', c.KEY_BACKSPACE: 'backspace'}
     while True:
-        h, w = screen.win.getmaxyx() if screen else (100, 84)
+        h, w = screen.win.getmaxyx() if screen else (max(100, 2 * len(view.entries) + 10), 84)
         if w < 62 or h < 13:
             paint(screen, [('Resize to 62 x 13 or Q to quit', 'review')], w)
             if screen.win.get_wch() in ('q', 'Q'):
                 return
             continue
-        rows = listing(demo, query)
+        rows = listing(view, query)
         pos = max(0, min(pos, len(rows) - 1))
         name = rows[pos][0] if rows else None
-        role = demo.roles[0] if demo.live and demo.simulated else demo.role
-        label = demo.profiles[role]['alias'].title()
-        mode = 'MAINTENANCE' if demo.live else 'NEW INSTALL'
-        count = f'{len(demo.actions)} pending' if demo.live else f'{len(demo.selection)} selected'
-        target = 'DEMO ONLY' if demo.simulated else demo.namespace
-        if planning:
-            mode = 'LIVE / PLAN'
-            count = f'{demo.installed} present, {len(demo.actions)} pending'
+        label = view.profiles[view.role]['alias'].title()
+        mode = 'LIVE / PLAN' if planning else 'NEW INSTALL'
+        count = (f'{view.installed} present, {len(view.actions)} pending' if planning else
+                 f'{len(view.selection)} selected')
         source = 'default profile' if planning else 'offline'
-        lines = [(f' TBO SKILL MANAGER   /   {mode}   /   {target}', 'title'),
-                 (f' {label}   |   {len(demo.entries)} skills   |   {count}   |   {source}', 'ready'),
+        lines = [(f' TBO SKILL MANAGER   /   {mode}   /   {view.namespace}', 'title'),
+                 (f' {label}   |   {len(view.entries)} skills   |   {count}   |   {source}', 'ready'),
                  ('-' * (w - 1), 'muted')]
         if panel:
             title, content = panel
@@ -108,44 +91,49 @@ def interact(demo, screen):
             for line in body[offset:offset+room]:
                 style = 'locked' if line.startswith('-') else 'ready' if line.startswith('+') else ''
                 lines.append(('  ' + line, style))
-            confirm = not demo.simulated and title == 'PLAN PREVIEW'
+            confirm = title == 'PLAN PREVIEW'
             hint = ' Y Save selection    B Back    Q Discard' if confirm else ' Up/Down Scroll    B Back    Q Quit'
-            if confirm and planning and not demo.actions:
+            if confirm and planning and not view.actions:
                 hint = ' Y Clear plan    B Back    Q Quit'
             lines += [('', ''), (hint, 'review' if confirm else 'muted')]
         else:
             size = w - 40
-            last = ' ACTION'
-            lines.append((f'     {"SKILL":<{size}} {"SOURCE":<10} {"STATE":<11}{last}', 'muted'))
-            room = h - 10
+            compact = any(len(n) > size for n, *_ in rows)
+            header = '     SKILL / SOURCE / STATE / ACTION' if compact else (
+                f'     {"SKILL":<{size}} {"SOURCE":<10} {"STATE":<11} ACTION')
+            lines.append((header, 'muted'))
+            height = 2 if compact else 1
+            room = (h - 10) // height
             start = max(0, min(pos - room // 2, len(rows) - room))
             for i, (n, mark, state, action) in enumerate(rows[start:start+room], start):
-                line = f' [{mark}] {n[4:]:<{size}.{size}} {demo.entries[n].source.replace("Administrator", "Admin"):<10} {state:<11}' + ' ' + action
+                source = view.entries[n].source.replace('Administrator', 'Admin')
+                details = f'{source:<10} {state:<11} {action}'
+                line = f' [{mark}] {n}' if compact else f' [{mark}] {n:<{size}} {details}'
                 style = 'locked' if state == 'Conflict' or action in ('Remove', 'Replace') else 'review' if state in (
                     'Diverged', 'Incomplete', 'Modified', 'Unknown', 'Update') else 'ready' if mark != ' ' or state == 'Original' else ''
                 lines.append((line, 'cursor' if screen and i == pos else style))
                 if not screen and i == pos:
                     lines[-1] = ('>' + line[1:], '')
+                if compact:
+                    lines.append(('     ' + details, 'cursor' if screen and i == pos else style))
             if screen:
-                lines += [('', '')] * (room - min(room, len(rows)))
+                lines += [('', '')] * (h - 10 - height * min(room, len(rows)))
             lines.append(('-' * (w - 1), 'muted'))
-            lines.append((' ' + (demo.entries[name].description if name else 'No match. Clear the filter.'), 'title'))
-            status = 'Nothing saved or applied' if demo.simulated else 'First install only'
+            lines.append((' ' + (view.entries[name].description if name else 'No match. Clear the filter.'), 'title'))
+            status = 'First install only'
             if planning:
-                status = 'Starter verified' if demo.verified else 'Origin unverified'
-            if demo.changed:
+                status = 'Starter verified' if view.verified else 'Origin unverified'
+            if view.changed:
                 status = 'Stale or attempted plan: check results first' if planning else 'Catalog changed: review before saving'
-            if planning and getattr(demo, 'uncertain', False):
+            if planning and getattr(view, 'uncertain', False):
                 status = 'Previous apply unconfirmed: inspect; R/S/Y clear'
-            if planning and demo.staged:
+            if planning and view.staged:
                 status = 'Unresolved staging: inspect only'
             lines.append((f' {pos+1 if rows else 0}/{len(rows)}   Filter: {query or "all"}   |   {status}', 'review'))
             if inspecting:
-                lines.append((' D Compare' if demo.staged else ' D Compare   R then S Review clearing plan', ''))
+                lines.append((' D Compare' if view.staged else ' D Compare   R then S Review clearing plan', ''))
             elif planning:
                 lines.append((' D Compare   U All updates   R Clear   S Save plan', ''))
-            elif demo.simulated:
-                lines.append((' M Switch mode   ' + ('U All updates   D Diff   R Clear actions' if demo.live else 'P Next starter (resets)   R Defaults'), ''))
             else:
                 lines.append((' R Starter defaults    S Review and save    Q Discard', ''))
             lines.append((' Up/Down or J/K   Enter Info' if inspecting else ' Up/Down or J/K   Space/X Cycle   Enter Info   S Review', ''))
@@ -190,53 +178,42 @@ def interact(demo, screen):
             else:
                 pos += step
         elif panel:
-            if not demo.simulated and panel[0] == 'PLAN PREVIEW' and key == 'y':
+            if panel[0] == 'PLAN PREVIEW' and key == 'y':
                 return True
             if key in ('b', 'enter', '\x1b'):
                 panel = None
                 offset = 0
         elif planning and key in ('enter', 'd'):
             if name:
-                panel = (name, [demo.entries[name].description, demo.states[name], *demo.details[name]])
-        elif planning and demo.staged and key == 'r':
+                panel = (name, [view.entries[name].description, view.states[name], *view.details[name]])
+        elif planning and view.staged and key == 'r':
             continue
-        elif key == 'r' or (demo.simulated and key in ('m', 'p')):
-            if key == 'r':
-                demo.reset()
-                if planning:
-                    demo.clearing = True
-            elif key == 'm':
-                demo.switch()
-            else:
-                demo.next_role()
+        elif key == 'r':
+            view.reset()
+            if planning:
+                view.clearing = True
             query, pos = '', 0
         elif key == '/':
             searching, query, pos = True, '', 0
         elif key == '\x1b':
             query, pos = '', 0
-        elif planning and (demo.staged or getattr(demo, 'uncertain', False)) and key in ('x', ' ', 'u', 's'):
-            if not demo.staged and key == 's' and getattr(demo, 'clearing', False):
-                panel = ('PLAN PREVIEW', preview(demo))
+        elif planning and (view.staged or getattr(view, 'uncertain', False)) and key in ('x', ' ', 'u', 's'):
+            if not view.staged and key == 's' and getattr(view, 'clearing', False):
+                panel = ('PLAN PREVIEW', preview(view))
             else:
                 panel = ('INSPECT ONLY', [status])
         elif key == 's':
-            panel = ('PLAN PREVIEW', preview(demo))
-        elif key == 'u' and demo.live:
-            demo.updates()
+            panel = ('PLAN PREVIEW', preview(view))
+        elif key == 'u' and view.live:
+            view.updates()
         elif name and key in ('x', ' '):
-            if planning and (demo.states[name] == 'Conflict' or '+' in (demo.local[name] or {})):
-                panel = (name, demo.details[name])
+            if planning and (view.states[name] == 'Conflict' or '+' in (view.local[name] or {})):
+                panel = (name, view.details[name])
             else:
-                demo.toggle(name)
+                view.toggle(name)
         elif name and key == 'enter':
-            entry = demo.entries[name]
+            entry = view.entries[name]
             panel = (name, [entry.description, 'Catalog files:', *sorted(entry.files)])
-        elif name and key == 'd' and demo.live:
-            panel = (name + ' / simulated vs catalog', list(differences(demo, name)) or ['Identical'])
-
-
-def demo(root):
-    return show(Demo(root))
 
 
 def show(state):

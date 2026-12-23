@@ -9,8 +9,6 @@ from skill_selection import selected_files
 
 
 class Inventory(Planning):
-    live = True
-
     def __init__(self, app, root, c, receipt):
         super().__init__(root, c.get('starter_role', 'none'))
         self.app, self.root, self.namespace = app, root, c['namespace']

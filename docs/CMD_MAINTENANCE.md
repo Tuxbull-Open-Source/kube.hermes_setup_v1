@@ -9,7 +9,9 @@
 - Running gateway: `./maintenance.sh skill manage` compares the default profile with this checkout.
   Filter with `/`, inspect files with Enter, cycle actions with Space or X (including Remove),
   or use U for unchanged installations with a different catalog. S then Y saves a local plan;
-  R then S and Y clears it. Q leaves the saved plan alone. Try `skill manage --demo` without a cluster.
+  R then S and Y clears it. Q leaves the saved plan alone.
+- Both views show the full skill name, including `tbo-`. On narrow terminals the source,
+  state and action appear below the name. Search accepts full names or substrings.
 - `./maintenance.sh skill apply` shows target and actions. Check Velero coverage before confirming once
   (default No). This replaces or removes whole directories including local changes. No separate backup,
   restart or automatic rollback. An enabled Ansible bootstrap may recreate a removed add-on skill.

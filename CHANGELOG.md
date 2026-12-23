@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Show full skill names in the first-install and live skill manager, including
+  the `tbo-` prefix. Remove `skill manage --demo`. The `--initial` option still
+  edits a real first-install selection using a saved configuration.
+
 ## v0.7.0 — Large home backups and specialist starter skills
 
 **Backups and recovery:** The inventory limit rises from 100,000 to 1,000,000

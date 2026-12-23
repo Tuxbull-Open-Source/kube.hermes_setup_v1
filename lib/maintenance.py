@@ -85,10 +85,7 @@ def parser():
     commands.add_parser('apply', help='Confirm the saved live plan.').add_argument('--config', default=argparse.SUPPRESS)
     manage = commands.add_parser('manage')
     manage.add_argument('--config', default=argparse.SUPPRESS, help='protected instance configuration')
-    mode = manage.add_mutually_exclusive_group()
-    mode.add_argument('--initial', action='store_true', help='Offline first-install selection only.')
-    mode.add_argument('--demo', action='store_true',
-                        help='Simulated profiles only. No configuration, cluster or file changes.')
+    manage.add_argument('--initial', action='store_true', help='Offline first-install selection only.')
     extensions = {}
     for name in ('maintenance_backup', 'maintenance_credentials'):
         if importlib.util.find_spec(name) is not None:
@@ -113,9 +110,6 @@ def main(argv=None):
     os.umask(0o077)
     p, extensions = parser()
     args = p.parse_args(argv)
-    if args.command == 'skill' and getattr(args, 'demo', False):
-        from skill_screen import demo
-        return demo(ROOT)
     release_command = getattr(args, 'release_command', None)
     if release_command == 'check':
         from maintenance_release import check_release
