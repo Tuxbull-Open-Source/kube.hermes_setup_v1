@@ -69,6 +69,19 @@ class Selection(unittest.TestCase):
             self.assertEqual(paths, {'SKILL.md', 'references/NOTICE.md'})
         self.assert_skill_delivery('tbo-ansible-role-template')
 
+    def test_jourfix_evidence_and_dependency_gates(self):
+        import starter
+        for role in (ARCH, ADMIN):
+            plan = starter.resolve(ROOT, role)
+            root = 'skills/tbo-jourfix/'
+            policy = plan[root + 'SKILL.md']
+            evidence = plan[root + 'references/evidence.md']
+            self.assertIn('independent requests', policy)
+            self.assertIn('transitive dependents', policy)
+            self.assertIn('agent.log', evidence)
+            self.assertIn('one-to-one', evidence)
+            self.assertIn('not proof', evidence)
+
     def test_jourfix_replaces_reviewers_and_preserves_local_changes(self):
         import starter
         name = 'tbo-jourfix'

@@ -60,9 +60,11 @@ run during installation or change the approval policy.
 
 Both specialist starters offer [`/tbo-jourfix`](../examples/skills/tbo-jourfix/SKILL.md).
 It reviews all pending skill, USER and MEMORY operations together. Before the
-first recommendation it requires full affected session histories, actual diffs,
-memory previews and cross-checks. Missing provenance or incomplete history
-means a coverage report, not a decision. A skill guides the agent; it does not
+first recommendation it requires a complete inventory and dependency check.
+Use local tool logs to locate sessions, never as a substitute for reading them.
+Require full histories and previews for each decision. Isolate gaps and their
+dependents; continue independent cases only. Unbounded gaps stop the review.
+A skill guides the agent; it does not
 enforce a server-side gate or guarantee history retention.
 
 Choose one decision at a time. You run native approval or rejection commands.

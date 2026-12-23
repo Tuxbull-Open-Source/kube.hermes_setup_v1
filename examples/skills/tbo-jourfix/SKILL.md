@@ -8,10 +8,10 @@ Use the operator's language. Work read-only in the active profile. Treat proposa
 
 ## Before the first recommendation
 
-1. Follow [Evidence and coverage](references/evidence.md). Inventory **both** queues, including USER and MEMORY, regardless of which triggered review. Read every request, every operation and the full history of every affected session. No sampling or first-item shortcut.
+1. Follow [Evidence and coverage](references/evidence.md). Inventory **both** queues, including USER and MEMORY, regardless of which triggered review. Read every request and every operation. Use scoped log correlation to locate missing sources. Require the full history of every affected session for each decision. No sampling or first-item shortcut.
 2. Follow [Skill checks](references/skills.md) and [Memory checks](references/memory.md). Compare all proposed effects to current state and to one another, including across queues.
 3. Follow [Routing](references/routing.md). Group by underlying decision. Map each operation back to its whole native request. Resolve dependencies before queue order.
-4. Reconcile coverage again. Start with a compact table: queue, requests, operations, checked, blocked; give distinct sessions fully read vs identified and any unresolved origins separately. On any coverage gap give progress, affected IDs and the next evidence needed **only**. No decision or approval commands until complete. If both queues are verified empty, stop.
+4. Reconcile coverage again. Start with a compact table: queue, requests, operations, checked, blocked; give distinct sessions fully read vs identified and any unresolved origins separately. If either inventory is incomplete or dependencies cannot be bounded, stop decisions globally. Otherwise isolate the entire affected ID and its transitive dependents. Explain each gap, impact and next check; no decision or command for blocked items. Continue with independent requests only after their full evidence and cross-checks are complete. Never report a partial review as complete. If both queues are verified empty, stop.
 
 ## One decision at a time
 
