@@ -34,7 +34,8 @@ class Apply(test_skill_live.LiveFixture, unittest.TestCase):
     def kube(self, c, *args, data=None, **kw):
         self.assertEqual(args[0], 'exec')
         if data is None:
-            return json.dumps(skill_runtime.scan(self.home, c['installation_id'], json.loads(args[-1])))
+            return json.dumps(skill_runtime.scan(self.home, c['installation_id'], json.loads(args[-1]),
+                                                 image=self.home / 'image', disabled=set()))
         self.assertEqual(args[1], '-i')
         compile(args[-2], '<writer>', 'exec')
         self.assertIn('    drop_privileges()', args[-2])
@@ -47,6 +48,18 @@ class Apply(test_skill_live.LiveFixture, unittest.TestCase):
         with patch('sys.stdin', io.StringIO(keys)), contextlib.redirect_stdout(out):
             maintenance.main(['skill', action, '--config', str(self.path)])
         return out.getvalue()
+
+    def test_external_package_never_enters_saved_plan(self):
+        other = self.home / 'skills' / 'category' / 'external'
+        other.mkdir(parents=True)
+        (other / 'SKILL.md').write_text('private-example')
+        output = self.command(keys='/external\nx\nb\n/installer-testing\nx\ns\ny\n')
+        self.assertIn('Read-only', output)
+        self.assertNotIn('private-example', output)
+        saved = json.loads(self.plan.read_text())
+        self.assertEqual(saved['actions'], {'tbo-installer-testing': 'Install'})
+        self.command('apply', 'y\n')
+        self.assertEqual((other / 'SKILL.md').read_text(), 'private-example')
 
     def test_roundtrip(self):
         self.command()
@@ -213,7 +226,7 @@ class Apply(test_skill_live.LiveFixture, unittest.TestCase):
         self.assertEqual(self.calls, 1)
         history = json.loads((self.home / 'instance.skill-state.json').read_text())
         self.assertIn('SKILL.md', history['files']['tbo-installer-testing'])
-        self.assertRegex(self.command(keys='/installer-testing\nq\n'), r'installer-testing +Optional +Original')
+        self.assertRegex(self.command(keys='/installer-testing\nq\n'), r'installer-testing +TBO +Original')
 
     def test_retired_file_and_unrelated_unreadable_bundle(self):
         import skill_catalog

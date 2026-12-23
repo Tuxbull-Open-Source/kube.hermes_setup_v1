@@ -20,13 +20,52 @@ def preview(view):
             'Replace or remove can discard local edits. No automatic backup.', '', *rows]
 
 
-def listing(view, query):
+FILTERS = ('All', 'Installed', 'TBO', 'Stock', 'Hub', 'Custom', 'Modified', 'Available', 'Disabled', 'Conflict')
+
+
+def group(source):
+    return source if source in ('TBO', 'Stock', 'Custom', 'Conflict') else 'Hub'
+
+
+def summary(view):
+    from collections import Counter
+    counts = Counter(group(view.sources[n]) for n in view.present)
+    counts['Conflict'] = sum(view.states[n] == 'Conflict' for n in view.sources)
+    available = sum(view.states[n] in ('Available', 'Removed') for n in view.entries)
+    counts['Available'] = available
+    keys = ['Stock', 'TBO', 'Hub', 'Custom', 'Available']
+    if counts['Conflict']:
+        keys.append('Conflict')
+    return ' '.join(f'{key}:{counts[key]}' for key in keys)
+
+
+def listing(view, query, mode='All'):
     rows = []
-    for name, entry in view.entries.items():
+    keys = view.sources if view.live else view.entries
+    for name in sorted(keys, key=lambda p: (p.split('/')[-1].casefold(), p)):
+        entry = view.entries.get(name)
         if view.live:
             state = view.states[name]
             action = view.actions.get(name, '-')
             mark = '*' if name in view.actions else ' '
+            source = view.sources[name]
+            disabled = name in (view.disabled or ()) and name in view.present
+            groups = {'All', group(source)}
+            if state == 'Conflict':
+                groups.add('Conflict')
+            if name in view.present:
+                groups.add('Installed')
+            if state in ('Available', 'Removed'):
+                groups.add('Available')
+            if state in ('Modified', 'Diverged'):
+                groups.add('Modified')
+            if disabled:
+                groups.add('Disabled')
+            if mode not in groups:
+                continue
+            search = f'{name} {source} {state} {entry.source if entry else group(source)}'
+            if disabled:
+                search += ' disabled'
         else:
             included = name in view.profiles[view.role]['skills']
             selected = name in view.selection
@@ -35,7 +74,8 @@ def listing(view, query):
             action = ('Add' if selected else 'Skip') if selected != included else '-'
             if entry.source == 'Add-on':
                 mark, state, action = '-', 'Separate', 'Configure'
-        if query.lower() in f'{name} {state} {entry.source}'.lower():
+            search = f'{name} {state} {entry.source}'
+        if query.casefold() in search.casefold():
             rows.append((name, mark, state, action))
     if not view.live:
         rows.sort(key=lambda row: (row[0] in view.profiles[view.role]['skills'],
@@ -55,6 +95,7 @@ def paint(screen, lines, width):
 def interact(view, screen):
     planning = view.live
     inspecting = planning and (view.staged or getattr(view, 'uncertain', False))
+    filter_index = 0
     pos = 0
     query = ''
     panel = None
@@ -65,13 +106,14 @@ def interact(view, screen):
         keys = {c.KEY_UP: 'k', c.KEY_DOWN: 'j', c.KEY_NPAGE: 'pgdn', c.KEY_PPAGE: 'pgup',
                 c.KEY_ENTER: 'enter', c.KEY_BACKSPACE: 'backspace'}
     while True:
-        h, w = screen.win.getmaxyx() if screen else (max(100, 2 * len(view.entries) + 10), 84)
+        h, w = screen.win.getmaxyx() if screen else (max(100, 2 * len(view.sources if planning else view.entries) + 12), 84)
         if w < 62 or h < 13:
             paint(screen, [('Resize to 62 x 13 or Q to quit', 'review')], w)
             if screen.win.get_wch() in ('q', 'Q'):
                 return
             continue
-        rows = listing(view, query)
+        mode_filter = FILTERS[filter_index]
+        rows = listing(view, query, mode_filter)
         pos = max(0, min(pos, len(rows) - 1))
         name = rows[pos][0] if rows else None
         label = view.profiles[view.role]['alias'].title()
@@ -79,9 +121,12 @@ def interact(view, screen):
         count = (f'{view.installed} present, {len(view.actions)} pending' if planning else
                  f'{len(view.selection)} selected')
         source = 'default profile' if planning else 'offline'
+        total = len(view.sources if planning else view.entries)
         lines = [(f' TBO SKILL MANAGER   /   {mode}   /   {view.namespace}', 'title'),
-                 (f' {label}   |   {len(view.entries)} skills   |   {count}   |   {source}', 'ready'),
+                 (f' {label}   |   {total} skills   |   {count}   |   {source}', 'ready'),
                  ('-' * (w - 1), 'muted')]
+        if planning:
+            lines[2] = (' ' + summary(view), 'muted')
         if panel:
             title, content = panel
             body = [line for item in content for line in (textwrap.wrap(item, w-4) or [''])]
@@ -98,7 +143,7 @@ def interact(view, screen):
             lines += [('', ''), (hint, 'review' if confirm else 'muted')]
         else:
             size = w - 40
-            compact = any(len(n) > size for n, *_ in rows)
+            compact = any(len(n.split('/')[-1]) > size for n, *_ in rows)
             header = '     SKILL / SOURCE / STATE / ACTION' if compact else (
                 f'     {"SKILL":<{size}} {"SOURCE":<10} {"STATE":<11} ACTION')
             lines.append((header, 'muted'))
@@ -106,9 +151,13 @@ def interact(view, screen):
             room = (h - 10) // height
             start = max(0, min(pos - room // 2, len(rows) - room))
             for i, (n, mark, state, action) in enumerate(rows[start:start+room], start):
-                source = view.entries[n].source.replace('Administrator', 'Admin')
+                source = view.sources[n] if planning else view.entries[n].source.replace('Administrator', 'Admin')
+                label = n.split('/')[-1]
+                prefix = f' [{mark}] ' if n in view.entries and state != 'Conflict' else '     '
+                if planning and n in (view.disabled or ()) and n in view.present:
+                    prefix = prefix[:-1] + '!'
                 details = f'{source:<10} {state:<11} {action}'
-                line = f' [{mark}] {n}' if compact else f' [{mark}] {n:<{size}} {details}'
+                line = prefix + label if compact else f'{prefix}{label:<{size}} {details}'
                 style = 'locked' if state == 'Conflict' or action in ('Remove', 'Replace') else 'review' if state in (
                     'Diverged', 'Incomplete', 'Modified', 'Unknown', 'Update') else 'ready' if mark != ' ' or state == 'Original' else ''
                 lines.append((line, 'cursor' if screen and i == pos else style))
@@ -119,7 +168,12 @@ def interact(view, screen):
             if screen:
                 lines += [('', '')] * (h - 10 - height * min(room, len(rows)))
             lines.append(('-' * (w - 1), 'muted'))
-            lines.append((' ' + (view.entries[name].description if name else 'No match. Clear the filter.'), 'title'))
+            description = 'No match. Clear the filter.'
+            if name in view.entries:
+                description = view.entries[name].description
+            elif name:
+                description = 'Read-only: ' + name
+            lines.append((' ' + description, 'title'))
             status = 'First install only'
             if planning:
                 status = 'Starter verified' if view.verified else 'Origin unverified'
@@ -129,15 +183,20 @@ def interact(view, screen):
                 status = 'Previous apply unconfirmed: inspect; R/S/Y clear'
             if planning and view.staged:
                 status = 'Unresolved staging: inspect only'
-            lines.append((f' {pos+1 if rows else 0}/{len(rows)}   Filter: {query or "all"}   |   {status}', 'review'))
+            scope = mode_filter + (' / ' + query if query else '')
+            if planning and mode_filter == 'Disabled' and view.disabled is None:
+                scope = 'Disabled: unknown'
+            lines.append((f' {pos+1 if rows else 0}/{len(rows)}   Filter: {scope}   |   {status}', 'review'))
             if inspecting:
                 lines.append((' D Compare' if view.staged else ' D Compare   R then S Review clearing plan', ''))
             elif planning:
-                lines.append((' D Compare   U All updates   R Clear   S Save plan', ''))
+                lines.append((' D Details   U TBO updates   R Clear   S Save plan', ''))
             else:
                 lines.append((' R Starter defaults    S Review and save    Q Discard', ''))
             lines.append((' Up/Down or J/K   Enter Info' if inspecting else ' Up/Down or J/K   Space/X Cycle   Enter Info   S Review', ''))
-            lines.append((' Search: ' + query + '_' if searching else ' / Filter by name, source or state   Esc Clear   Q Quit', 'review'))
+            hint = (' F Filter  / Search  ! Disabled  Esc Clear  Q Quit' if planning else
+                    ' / Filter by name, source or state   Esc Clear   Q Quit')
+            lines.append((' Search: ' + query + '_' if searching else hint, 'review'))
         if not screen and not inspecting:
             lines.append((' Line mode: J/K move, X cycle, /text filter, / clear, B back, Q quit', ''))
         paint(screen, lines, w)
@@ -183,9 +242,11 @@ def interact(view, screen):
             if key in ('b', 'enter', '\x1b'):
                 panel = None
                 offset = 0
-        elif planning and key in ('enter', 'd'):
-            if name:
-                panel = (name, [view.entries[name].description, view.states[name], *view.details[name]])
+        elif planning and key == 'f':
+            filter_index = (filter_index + 1) % len(FILTERS)
+            pos = 0
+        elif planning and name and (key in ('enter', 'd') or (name not in view.entries and key in (' ', 'x'))):
+            panel = ('Skill: ' + name.split('/')[-1], view.describe(name))
         elif planning and view.staged and key == 'r':
             continue
         elif key == 'r':
@@ -196,7 +257,7 @@ def interact(view, screen):
         elif key == '/':
             searching, query, pos = True, '', 0
         elif key == '\x1b':
-            query, pos = '', 0
+            query, pos, filter_index = '', 0, 0
         elif planning and (view.staged or getattr(view, 'uncertain', False)) and key in ('x', ' ', 'u', 's'):
             if not view.staged and key == 's' and getattr(view, 'clearing', False):
                 panel = ('PLAN PREVIEW', preview(view))

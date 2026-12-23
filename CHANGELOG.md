@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Inventory default-profile skill packages, including categorized and disabled
+  packages. Show registered sources, compare bundled skills with the running
+  image, and filter by source or state. Only TBO catalog entries can be planned.
 - Show full skill names in the first-install and live skill manager, including
   the `tbo-` prefix. Remove `skill manage --demo`. The `--initial` option still
   edits a real first-install selection using a saved configuration.

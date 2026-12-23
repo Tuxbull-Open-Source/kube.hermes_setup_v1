@@ -109,6 +109,6 @@ class Planning(InitialSelection):
             del self.actions[name]
 
     def updates(self):
-        for name, state in self.states.items():
-            if state == 'Update':
+        for name in self.entries:
+            if self.states[name] == 'Update' and '+' not in (self.local[name] or {}):
                 self.actions.setdefault(name, 'Update')

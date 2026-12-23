@@ -55,7 +55,7 @@ The [Architect](examples/profiles/universal-system-architect/SOUL.md) and [Admin
 | Goal | What to do |
 | --- | --- |
 | Customize a new installation | After configuration, run `./maintenance.sh skill manage`. For example, start with Administrator and add two [optional skills](#optional-skills). Save with **S**, then **Y**. `./install.sh` delivers the selection once. |
-| Compare a running gateway | Run `./maintenance.sh skill manage` to compare the default profile with this checkout. Use **Enter** for file details, **Space** to cycle actions, then **S** and **Y** to save a local plan. |
+| Compare a running gateway | Run `./maintenance.sh skill manage` for the [default-profile inventory](docs/CMD_MAINTENANCE.md#live-inventory). Use **F** to filter, **Enter** for details, **Space** to cycle TBO actions, then **S** and **Y** to save a local plan. |
 | Apply a saved plan | Check your Velero backup, then run `./maintenance.sh skill apply`. Review the target and actions before confirming. Replacing or removing a directory can discard local edits. There is no automatic backup, rollback or restart. |
 
 [Skill Manager screenshot](docs/images/skill-manage.png) · [Status meanings and interrupted operations](docs/CMD_MAINTENANCE.md#tbo-skill-manager) · [Delivery and updates](docs/MANUAL_SKILLS.md#delivery-and-updates)
