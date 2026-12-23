@@ -69,6 +69,7 @@ class ClusterChecks(unittest.TestCase):
             if kind == 'ConfigMap':
                 obj = next(o for o in objects if o['kind'] == kind and o['metadata']['name'] == name)
                 if fields == ['metadata.labels.' + app.OWNER, 'immutable']: return c['installation_id'] + '|true'
+                if fields == ['binaryData']: return ''
                 return __import__('json').dumps(obj['data'])
             raise ValueError('other checks deliberately fail')
         with patch.object(app, 'kube', return_value='ok'), patch.object(app, 'lookup', side_effect=lookup), \
