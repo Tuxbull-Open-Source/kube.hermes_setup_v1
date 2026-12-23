@@ -62,7 +62,7 @@ def data_restore(c, namespace, name, backup, modifiers, policy=None):
                                 'allowPrivilegeEscalation': False,
                                 'capabilities': {'drop': ['ALL'], 'add': ['CHOWN', 'DAC_OVERRIDE', 'FOWNER', 'SETFCAP']}},
             'resources': {'requests': {'cpu': '10m', 'memory': '32Mi'},
-                          'limits': {'memory': '512Mi'}}}
+                          'limits': {'memory': '4Gi'}}}
     return {'apiVersion': 'velero.io/v1', 'kind': 'Restore',
             'metadata': {'name': name, 'namespace': namespace,
                          'labels': {OWNER: c['installation_id']}},

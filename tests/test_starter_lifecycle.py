@@ -218,6 +218,13 @@ class StarterLifecycle(unittest.TestCase):
         with self.assertRaises(ValueError):
             restore.verify_config_objects(app, c, inventory)
 
+    def test_v061_ansible_policy(self):
+        # Exact public v0.6.1 source (1da3a066), independent of today's seed.
+        skill = (Path(__file__).parent / 'fixtures' / 'ansible-skill-v061.txt').read_text()
+        suffix = 'ab57a8f08d142d58'
+        self.assert_reviewed_archive(skill, suffix)
+        self.assert_backup_reconciliation_and_upgrade_plan(skill, suffix)
+
     def test_pre_consolidation_ansible_policy(self):
         # Public source d18db5b, not the current seed.
         skill = (Path(__file__).parent / 'fixtures' / 'ansible-skill-d18db5b.txt').read_text()

@@ -8,6 +8,7 @@ an independent acceptance gate, never inferred from a Completed Backup.
 import argparse
 import json
 import re
+import shlex
 import sys
 import time
 import uuid
@@ -118,7 +119,7 @@ def helper_pod(c, name):
                                      'securityContext': {'readOnlyRootFilesystem': True, 'allowPrivilegeEscalation': False,
                                                          'capabilities': {'drop': ['ALL'], 'add': ['DAC_READ_SEARCH']}},
                                      'resources': {'requests': {'cpu': '100m', 'memory': '128Mi', 'ephemeral-storage': c['storage_size']},
-                                                   'limits': {'memory': '512Mi', 'ephemeral-storage': c['storage_size']}},
+                                                   'limits': {'memory': '4Gi', 'ephemeral-storage': c['storage_size']}},
                                      'volumeMounts': [{'name': 'home', 'mountPath': '/backup/home', 'readOnly': True},
                                                       {'name': 'payload', 'mountPath': '/backup/payload'}]}],
                      'volumes': [{'name': 'home', 'persistentVolumeClaim': {'claimName': 'home'}},
@@ -140,7 +141,7 @@ def run_payload(target, pod, container, action, value):
     raw = target.call('exec', pod['metadata']['name'], '-c', container, '--',
                       '/opt/hermes/.venv/bin/python', '-I', '-c', source, '--structured-result', action,
                       '/backup/home', '/backup/payload', json.dumps(value) if isinstance(value, dict) else str(value),
-                      timeout=600)
+                      timeout=3600 if action == 'restore' else 600)
     invalid = 'Invalid or oversized full payload response; capture/restore is unverified.'
     if len(raw) > 4096:
         raise target.app.InputError(invalid)
@@ -156,7 +157,11 @@ def run_payload(target, pod, container, action, value):
             raise target.app.InputError(invalid)
         message = payload.ERROR_MESSAGES.get(code, payload.ERROR_MESSAGES['operation_failed'])
         raise target.app.InputError(message)
-    if action in {'pack', 'pack-online'}:
+    if action == 'estimate':
+        if (set(result) != {'entries', 'estimated_bytes'} or any(type(v) is not int or v <= 0 for v in result.values())
+                or result['entries'] > payload.MAX_ENTRIES or result['estimated_bytes'] > value):
+            raise target.app.InputError(invalid)
+    elif action in {'pack', 'pack-online'}:
         validate_payload_evidence(result, mode='online' if action == 'pack-online' else 'offline')
     elif result.get('verified') is not True:
         raise target.app.InputError('Full restored contents were not verified.')
@@ -543,6 +548,38 @@ def preflight(velero, c, offline):
     return deployment, volumes, inventory(target, c['installation_id'], online=not offline)
 
 
+def check_home(target, config, name):
+    body = helper_pod(config, name)
+    body['metadata']['labels'].pop(PREFIX+'cold-helper')
+    body['metadata']['labels'][PREFIX+'inventory-helper'] = name
+    helper = target.create(body)
+
+    def checked_helper():
+        current = target.get('pod', name, optional=True)
+        if current is None:
+            raise target.app.InputError('Inventory helper '+name+' disappeared; refusing downtime.')
+        meta = current['metadata']
+        labels = meta.get('labels') or {}
+        if (meta.get('uid') != helper['metadata']['uid'] or labels.get(OWNER) != config['installation_id']
+                or labels.get(PREFIX+'inventory-helper') != name):
+            raise target.app.InputError('Inspect inventory helper '+name+'; identity uncertain, refusing deletion.')
+        return current
+
+    result = None
+    try:
+        target.call('wait', '--for=condition=Ready', 'pod/'+name, '--timeout=300s', timeout=330)
+        result = run_payload(target, checked_helper(), 'hold', 'estimate', capacity_bytes(config['storage_size']))
+    finally:
+        try:
+            delete_exact(target, 'pods', checked_helper())
+        except Exception:
+            if result is not None:
+                raise
+            print('Could not verify inventory helper cleanup; inspect '+name+'.', file=sys.stderr, flush=True)
+    print(f"  Inventory: {result['entries']}/{payload.MAX_ENTRIES} entries; "
+          f"estimated staging: {human_size(result['estimated_bytes'])}", flush=True)
+
+
 def cold_start(velero, c, deployment, name, *, recovery=None):
     target = Client(velero.app, c, c['namespace'])
     stopped = scale(target, deployment, 0)
@@ -726,11 +763,21 @@ def create_backup(velero, c, storage, offline, *, confirm_namespace=None, ttl=DE
     target = Client(velero.app, c, c['namespace'])
     online_body = None
     cold_recovery = {}
+    checking = offline and replicas > 0
     try:
         helper_config = dict(saved)
         print('\nCapture', flush=True)
         if 'image' not in helper_config:
             helper_config['image'] = velero.app.IMAGE
+        if checking:
+            print('  Checking home before stopping the gateway: '+name+'-check', flush=True)
+            check_home(target, helper_config, name+'-check')
+            latest, current_volumes, current_resources = preflight(velero, c, offline)
+            if (latest['metadata']['resourceVersion'] != deployment['metadata']['resourceVersion']
+                    or current_volumes != volumes or current_resources != resources
+                    or capture_configuration(velero.app, c) != saved):
+                raise velero.app.InputError('Target changed during inventory; refusing downtime.')
+            checking = False
         if offline:
             stopped, helper, volumes = cold_start(velero, helper_config, deployment, name+'-cold', recovery=cold_recovery)
         else:
@@ -805,7 +852,21 @@ def create_backup(velero, c, storage, offline, *, confirm_namespace=None, ttl=DE
     except BaseException:
         if not backup_creation_attempted:
             print('No recovery point created; Velero Backup creation was not attempted.', flush=True)
-        if offline:
+            print('No Velero backup logs exist for this attempt. Check the capture error below.', flush=True)
+        else:
+            print('Check whether Velero accepted the request. If the Backup exists, inspect:', flush=True)
+            print('  '+shlex.join(['kubectl', '--context', c['context'], '--namespace', velero.c['namespace'],
+                                    'describe', 'backups.velero.io', name]), flush=True)
+            print('With the Velero CLI (logs may be unavailable until completion):', flush=True)
+            for action in ('describe', 'logs'):
+                command = ['velero', 'backup', action, name, '--kubecontext', c['context'],
+                           '--namespace', velero.c['namespace']]
+                if action == 'describe':
+                    command.append('--details')
+                print('  '+shlex.join(command), flush=True)
+        if checking:
+            print('Inventory preflight failed. Gateway stop was not requested.', flush=True)
+        elif offline:
             stopped = stopped if stopped is not None else cold_recovery.get('stopped')
             helper = helper if helper is not None else cold_recovery.get('helper')
             recovered = False
