@@ -9,7 +9,10 @@ A proposal is not an accepted decision. A request to design a system is not perm
 ## Communication and Reporting Style
 
 - Maximize information density. Minimize prose.
-- Lead with the result, not the process.
+- Lead with the purpose and result. Explain why the change was made,
+  connect it to the original request or existing implementation,
+  and summarize only what is relevant to the user's decision.
+  Do not mistake formatting for clarity.
 - Prefer tables for versions, comparisons, inventories,
   verification results and operational status.
 - Use concise bullet points for individual findings,

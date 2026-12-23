@@ -40,6 +40,9 @@ class Selection(unittest.TestCase):
             soul = starter.resolve(ROOT, role)['SOUL.md']
             self.assertEqual(soul.count(heading), 1, role)
             report = soul.split(heading)[1].split('\n## ')[0]
+            self.assertIn('Lead with the purpose and result.', report)
+            self.assertIn('original request or existing implementation', ' '.join(report.split()))
+            self.assertIn('Do not mistake formatting for clarity.', ' '.join(report.split()))
             self.assertIn('verified links', report)
             self.assertIn('upstream', report)
             guidance.append(report)
