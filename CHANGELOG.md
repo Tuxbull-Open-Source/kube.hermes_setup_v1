@@ -8,6 +8,8 @@
   The existing destructive restore confirmation and other recovery limitations still apply.
 - Replace `tbo-markdown-pdf` with `tbo-document-publishing` in fresh specialist defaults.
   Hand off Markdown to the native PDF skill instead of shipping a second renderer.
+- Replace both specialist starter reviewers with `tbo-jourfix` for joint skill and memory
+  review. Existing profiles and approval settings are unchanged.
 - **Native login change:** restore keeps the username, issues a new random password and signing key,
   and displays the password once on a private terminal. No extra prompt or CLI flag. OIDC login
   stays with the identity provider. Protect older archives: they may still contain historical keys.

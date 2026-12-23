@@ -130,9 +130,9 @@ class Guidance(unittest.TestCase):
                         self.assertEqual(app.load(side), record)
                         continue
                     app.configure(args)
-                self.assertIn('14 selected', str(screen.choose.call_args_list[0]))
+                self.assertIn('13 selected', str(screen.choose.call_args_list[0]))
                 saved = app.load(path)
                 self.assertEqual(saved['starter_role'], starter.ARCHITECT)
                 self.assertEqual(saved['ansible_bootstrap'], 'disabled')
                 files = selection.resolve(app, root, path, saved)
-                self.assertEqual(sum(f.endswith('/SKILL.md') for f in files), 14 if choice == 'keep' else 11)
+                self.assertEqual(sum(f.endswith('/SKILL.md') for f in files), 13 if choice == 'keep' else 10)

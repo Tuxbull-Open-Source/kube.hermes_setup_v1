@@ -1,0 +1,16 @@
+# Evidence and coverage
+
+Confirm the installed Hermes version, active profile, interfaces and access. Keep the working ledger private and transient. Do not export transcripts, raw stores, credentials or unrelated personal details. Use permitted redacted reads; do not bypass access restrictions. Report inaccessible evidence as a gap.
+
+## Snapshot both queues
+
+- Check `/skills pending` and `/memory pending` or equivalent complete read-only listings. Check the installed implementation for pagination, skipped files and disabled gates. In versions exposing `approval.write_approval`, use `list_pending('skills')` (plural) and `list_pending('memory')`. Reconcile IDs against the pending file inventory for each subsystem when supported. A disabled approval gate does not imply an empty queue.
+- Record subsystem, exact ID, origin, time, action, target, payload identity and ordered operation indices. Expand batches, including supporting files, removals and multi-target skill edits. Count standalone operations too. Reconcile unique IDs, payloads and operation totals programmatically. Duplicates, malformed or unreadable records, unknown operations, partial listings and lookup errors are not zero.
+- Maintain a row per operation: request/index → current target → actual effect → source session IDs and evidence → dependencies → proposed disposition. Track each distinct session once with links back to every relevant row. Process large sets in bounded chunks across turns, not a smaller sample.
+
+## Reconstruct the entire history
+
+1. Verify explicit provenance when available. Origin labels, proximity in time and generated summaries do not identify a session. Search for request IDs, distinctive safe text, tool results, affected names, original user corrections and later reversals. Include user, assistant and tool roles. Do not invent a date filter. Follow references to other affected sessions, continuations and relevant child sessions until no new links remain.
+2. `session_search` matches are ranked discovery windows, not a complete history even with full detail. Vary searches and exhaust available results; use an authorized exhaustive history index if ranking limits prevent reconciliation. Verify the actual staging event or a reliable source mapping. Distinguish direct user statements from model inference. Flag ambiguous, absent or untraceable background origins.
+3. Read each identified session by `session_id` without a query, from start to end. For head/tail results scroll with `around_message_id` using real returned IDs and overlapping windows in both directions. Never increment IDs by arithmetic. Reconcile unique messages against reported totals and boundaries per session. Check tool outcomes, compression lineage, missing spans, `truncated` and individual `content_truncated` flags. Retrieve omitted content through authorized complete reads or mark incomplete. A summary is not the original.
+4. Record the request, context, correction, action, verified result and subsequent exceptions. Cite safe session titles with the exact returned link when available; otherwise use verified IDs. Do not quote private conversations. Recheck ID sets and payload identity before presenting decisions. A changed set invalidates the affected coverage even when totals match.

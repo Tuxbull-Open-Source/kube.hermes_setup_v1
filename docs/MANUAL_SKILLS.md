@@ -58,19 +58,25 @@ run during installation or change the approval policy.
 
 ## Review pending changes
 
-Both specialist starters include these chat commands. Choose the active
-profile's queue by what would change:
+Both specialist starters offer [`/tbo-jourfix`](../examples/skills/tbo-jourfix/SKILL.md).
+It reviews all pending skill, USER and MEMORY operations together. Before the
+first recommendation it requires full affected session histories, actual diffs,
+memory previews and cross-checks. Missing provenance or incomplete history
+means a coverage report, not a decision. A skill guides the agent; it does not
+enforce a server-side gate or guarantee history retention.
 
-- [`/tbo-skill-reviewer`](../examples/skills/tbo-skill-reviewer/SKILL.md) checks
-  the actual diff, whether the rule would change a decision, and whether a mixed
-  batch contains independent edits worth preserving.
-- [`/tbo-memory-reviewer`](../examples/skills/tbo-memory-reviewer/SKILL.md)
-  compares proposed facts and preferences with current entries, including
-  what a replacement would lose. It does not enable memory approvals.
+Choose one decision at a time. You run native approval or rejection commands.
+The skill checks results on continuation. It does not change policy, monitor
+in the background, inspect other profiles or edit SOUL.
 
-Review one decision at a time. Neither reviewer applies decisions for you,
-monitors in the background or inspects another profile. Inaccessible proposals
-are not an empty queue. Verify the resulting files or entries after deciding.
+**Migration:** This replaces `tbo-skill-reviewer` and `tbo-memory-reviewer`
+for fresh specialist defaults only. Revisit saved `.skills.json` selections
+with retired names in Skill Manager before a fresh install. For interrupted
+installs use the original matching checkout; do not reset the receipt.
+Existing profiles are not migrated. Compare local customizations, install the
+new skill and all references separately if desired, verify discovery and a
+read-only review, then retire old copies only with explicit approval. Keep the
+previous copies available for rollback.
 
 ## Git previews and shared checkouts
 

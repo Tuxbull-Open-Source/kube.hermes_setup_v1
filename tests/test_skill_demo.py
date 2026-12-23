@@ -25,16 +25,16 @@ class SkillDemo(unittest.TestCase):
     def test_catalog_and_two_extras(self):
         import skill_catalog as catalog
         demo = catalog.Demo(ROOT)
-        self.assertEqual(len(demo.entries), 21)
-        self.assertEqual(len(demo.selection), 12)
+        self.assertEqual(len(demo.entries), 20)
+        self.assertEqual(len(demo.selection), 11)
         for name in ('tbo-installer-testing', 'tbo-git-publication-safety'):
             demo.toggle(name)
-        self.assertEqual(len(demo.selection), 14)
+        self.assertEqual(len(demo.selection), 13)
         self.assertEqual(len(demo.entries['tbo-git-publication-safety'].files), 5)
         demo.reset()
-        self.assertEqual(len(demo.selection), 12)
-        demo.next_role()
         self.assertEqual(len(demo.selection), 11)
+        demo.next_role()
+        self.assertEqual(len(demo.selection), 10)
         demo.next_role()
         self.assertFalse(demo.selection)
 
@@ -73,6 +73,6 @@ class SkillDemo(unittest.TestCase):
     def test_line_mode_review_is_only_a_preview(self):
         result = self.run_demo('--demo', keys='/installer-testing\nx\ns\nb\nm\nu\ns\nq\n')
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn('13 selected', result.stdout)
+        self.assertIn('12 selected', result.stdout)
         self.assertIn('Update  tbo-workspace-git', result.stdout)
         self.assertIn('Nothing saved or applied', result.stdout)

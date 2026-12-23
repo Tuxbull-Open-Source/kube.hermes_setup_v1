@@ -13,8 +13,7 @@ sys.path.insert(0, str(ROOT / 'lib'))
 ARCH = 'universal-system-architect'
 ADMIN = 'universal-system-administrator'
 COMMON = {'tbo-workspace-manager', 'tbo-workspace-git', 'tbo-ansible-role-template',
-          'tbo-hetzner-ansible-lab', 'tbo-document-publishing', 'tbo-skill-reviewer',
-          'tbo-memory-reviewer',
+          'tbo-hetzner-ansible-lab', 'tbo-document-publishing', 'tbo-jourfix',
           'tbo-linux-package-verification', 'tbo-security-standards-verification'}
 
 
@@ -70,12 +69,21 @@ class Selection(unittest.TestCase):
             self.assertEqual(paths, {'SKILL.md', 'references/NOTICE.md'})
         self.assert_skill_delivery('tbo-ansible-role-template')
 
-    def test_reviewer_delivery_preserves_operator_edits_and_deletion(self):
-        readme = (ROOT / 'README.md').read_text()
-        for name in ('tbo-skill-reviewer', 'tbo-memory-reviewer'):
-            with self.subTest(skill=name):
-                self.assert_skill_delivery(name)
-                self.assertIn(f'[`{name}`](examples/skills/{name}/SKILL.md)', readme)
+    def test_jourfix_replaces_reviewers_and_preserves_local_changes(self):
+        import starter
+        name = 'tbo-jourfix'
+        self.assertIn(f'[`{name}`](examples/skills/{name}/SKILL.md)', (ROOT / 'README.md').read_text())
+        prefix = f'skills/{name}/'
+        expected = {'SKILL.md', 'references/evidence.md', 'references/skills.md',
+                    'references/memory.md', 'references/routing.md'}
+        for role in (ARCH, ADMIN, 'none'):
+            files = starter.resolve(ROOT, role)
+            self.assertEqual({key[len(prefix):] for key in files if key.startswith(prefix)},
+                             set() if role == 'none' else expected, role)
+        for previous in ('tbo-skill-reviewer', 'tbo-memory-reviewer'):
+            self.assertFalse((ROOT / 'examples' / 'skills' / previous).exists())
+        for path in sorted(expected):
+            self.assert_skill_delivery(name, relative=path)
 
     def test_package_verification_delivery_preserves_operator_edits_and_deletion(self):
         self.assert_skill_delivery('tbo-linux-package-verification')

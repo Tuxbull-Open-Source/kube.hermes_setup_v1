@@ -135,13 +135,13 @@ class Demo(Planning):
             if name in ('tbo-workspace-git', 'tbo-linux-change-safety'):
                 local['SKILL.md'] += b'\nPrevious catalog example.\n'
                 original = digest(local)
-            if name in ('tbo-skill-reviewer', 'tbo-linux-change-safety'):
+            if name in ('tbo-jourfix', 'tbo-linux-change-safety'):
                 local['SKILL.md'] += b'\nLocal example edit.\n'
             if name == 'tbo-document-publishing':
                 local.pop('scripts/prepare.py')
             if name == 'tbo-hetzner-ansible-lab':
                 local = None
-            if name == 'tbo-memory-reviewer':
+            if name == 'tbo-linux-package-verification':
                 original = None
                 local['SKILL.md'] += b'\nUnknown origin.\n'
             self.local[name] = local
