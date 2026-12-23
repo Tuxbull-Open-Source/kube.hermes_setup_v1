@@ -5,6 +5,8 @@
 - Give both specialist starters a single handoff for agreed skill reviews.
   Check whole packages and pending references before retiring a skill, and
   report new proposals separately from the completed review.
+  Reconcile delegated evidence by message ID and replay the full sequence
+  before handing over individual approval commands.
 
 - Keep recovery, session, resolver and delivery checks independent of local products.
   Replace product references with coverage and resolver guides. Preserve local
