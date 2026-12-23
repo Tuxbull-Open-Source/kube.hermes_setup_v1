@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v0.7.1 — Doctor compatibility for Ansible bootstrap revisions
+
 - Doctor now warns instead of failing when a gateway still mounts an exact
   reviewed Ansible bootstrap revision, including v0.6.1. Unknown or modified
   policies and unexpected mounts still block runtime probes.
