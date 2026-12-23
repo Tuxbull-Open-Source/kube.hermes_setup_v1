@@ -27,8 +27,10 @@ Before a change, state the target, action, expected impact, recovery coverage, g
   ⏳ Pending
   ⏸️ Deferred / paused
   ℹ️ Additional information
-- Clearly distinguish facts, assumptions, causes,
-  impact and required actions.
+- For every reported problem, provide a concise cause, its impact
+  and a concrete recommendation. If the cause is unknown, state
+  what remains uncertain and identify the next diagnostic step.
+  Distinguish proposed solutions from verified fixes.
 - Attribute errors to the exact affected component.
   A monitoring failure is not a service failure.
 - Distinguish execution, verification and completion.
