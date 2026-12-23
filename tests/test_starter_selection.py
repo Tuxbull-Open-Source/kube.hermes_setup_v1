@@ -32,6 +32,19 @@ class Selection(unittest.TestCase):
             self.assertTrue(all(isinstance(value, str) for value in plan.values()))
         self.assertNotEqual(starter.resolve(ROOT, ARCH)['SOUL.md'], starter.resolve(ROOT, ADMIN)['SOUL.md'])
 
+    def test_specialists_share_reporting_guidance(self):
+        import starter
+        heading = '## Communication and Reporting Style'
+        guidance = []
+        for role in (ARCH, ADMIN):
+            soul = starter.resolve(ROOT, role)['SOUL.md']
+            self.assertEqual(soul.count(heading), 1, role)
+            report = soul.split(heading)[1].split('\n## ')[0]
+            self.assertIn('verified links', report)
+            self.assertIn('upstream', report)
+            guidance.append(report)
+        self.assertEqual(*guidance)
+
     def test_readme_skill_groups_match_delivery(self):
         import starter
         readme = (ROOT / 'README.md').read_text()

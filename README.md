@@ -48,6 +48,8 @@ For an **existing installation**, use its original checkout and saved configurat
 
 Choose a [starter profile](examples/profiles/bootstrap-profiles.json) in `./configure.sh`. Stock Hermes starts without specialist skills. Architect and Administrator include the shared skills below plus their own group. Both suggest Ansible and SSH; you can disable either independently.
 
+The [Architect](examples/profiles/universal-system-architect/SOUL.md) and [Administrator](examples/profiles/universal-system-administrator/SOUL.md) profiles ask Hermes to lead with results, compare versions in tables, and link fixes to upstream issues or pull requests. These defaults apply to new installations only; existing `SOUL.md` files stay untouched.
+
 | Goal | What to do |
 | --- | --- |
 | Customize a new installation | After configuration, run `./maintenance.sh skill manage`. For example, start with Administrator and add two [optional skills](#optional-skills). Save with **S**, then **Y**. `./install.sh` delivers the selection once. |

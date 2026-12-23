@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Give new Systems Architect and Systems Administrator profiles shared reporting guidance: lead with results, distinguish failures by component and link to verified upstream fixes.
+
 - Restore compatible installer backups taken with session-token access enabled using only the
   primary login. Validate the archived configuration first, then verify the token-free policy,
   stopped gateway and saved settings before resuming. No old token is restored or new token issued.
