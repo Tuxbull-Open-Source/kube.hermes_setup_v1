@@ -14,7 +14,7 @@ Identify what must work after deletion, host or site loss, or compromise. Record
 
 Trace data, configuration, identities, keys, versions, catalogs, dependencies, incremental chains and logs. Would they survive this failure? Credentials available only on the failed host are insufficient. Accept exclusions only when reconstruction fits the required outcome. Verify access without exposing secrets or application data.
 
-For BackupPC, use [client and pool checks](references/backuppc.md). For latency, use `tbo-linux-triage`.
+For coverage gaps, shared storage or retention changes, use [coverage and expiry checks](references/recovery-coverage.md). For latency, use `tbo-linux-triage`.
 
 ## Check a specific recovery point
 

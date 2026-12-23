@@ -46,6 +46,7 @@ class Seed(unittest.TestCase):
         self.assertLessEqual(len(description), 60)
         self.assertTrue(body.strip())
         self.assertIn('Test reversible policy changes', body)
+        self.assertIn('outer deadline', body)
         self.assertNotIn('profiles/', '\n'.join(templates))
         for path in templates:
             self.assertTrue(path.startswith('workspace/ansible/') or path in ('skills/tbo-ansible/SKILL.md', 'home/.profile', 'home/.bash_profile', 'home/.bashrc'))

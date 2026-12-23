@@ -5,6 +5,11 @@ Keep essential safety boundaries local, not a second copy of the full procedure.
 Describe the task clearly enough to choose the right guide from the README.
 See [skill QA](../steering/SKILLS_QA.md) for independent reader exercises.
 
+Start from the expected outcome, failure mode and independent evidence of success.
+Check that another installation using different software could still apply the procedure.
+Keep product internals and deployment policy in a separate private runbook.
+A redacted product recipe is not automatically reusable.
+
 Publish a reusable decision, not a copy of an agent profile. Write a new example using fictional data. Keep private drafts, original transcripts, credentials, backups and local deny lists outside the checkout and its history.
 
 ## Before the first push

@@ -23,3 +23,12 @@ On a repeat review, compare the exact installed content and pending replacements
 Choose one authoritative home per distinct lesson. Keep permissions and safety boundaries intact. Explain why the alternative would be less effective. Replay the original situation: old action → proposed action → observable success check. Include a counterexample where behavior must remain unchanged.
 
 Example: a personal preference for tables belongs in USER; a profile-wide reporting style can belong in SOUL. The check proving a backup completed belongs in its operational skill. A request to use a table once changes none of them. If a batch mixes all three, map every part, propose separate wording and keep the original pending until preservation is verified.
+
+## Separate the capability from the implementation
+
+Give each distinct lesson one owner. Extract the outcome, failure mode, transferable procedure and observable acceptance check first. Ask whether an unrelated operator could use it with a different implementation. A public license or a redacted hostname does not make a product-specific recipe portable.
+
+- Put general methods and common tools in an existing framework skill. Put details in a linked reference only when they still serve a broad audience. Prefer native capabilities over another tool wrapper.
+- Keep product internals, local policy, fixed settings, topology and deployment commands in an authorized private runbook or site skill. Never require that private skill, a particular account or private infrastructure for the generic procedure. Never turn a temporary mandate into standing permission.
+- Example: comparing configured assets with successful recovery points and verifying a historical restore is portable. The catalog layout, local retention knobs and commands to inspect one installation are not. Preserve the latter before removing them from the general guide. Check the generic procedure with a different tool and a counterexample.
+- Route personal preferences, durable facts and profile-wide communication separately. A proposal does not authorize edits to identity, project policy or memory. Do not publish private examples, even as tests.

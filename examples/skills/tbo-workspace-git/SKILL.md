@@ -12,7 +12,7 @@ metadata:
 
 # Repository placement and closeout
 
-Follow project instructions. Place general repositories under `<workspace>/git/<repository-name>` using their established names. Route Ansible-native projects by purpose, not filename, to `tbo-ansible` when enabled. Respect explicit checkout choices. Before cloning, check active and archived locations for the same repository. Never overwrite or expose credentials.
+Follow project instructions and consult the approved local runbook before using an established test checkout or publishing to a shared repository. Place general repositories under `<workspace>/git/<repository-name>` using their established names. Route Ansible-native projects by purpose, not filename, to `tbo-ansible` when enabled. Respect explicit checkout choices. Before cloning, check active and archived locations for the same repository. Never overwrite or expose credentials.
 
 ## Inspect before deciding what to keep
 

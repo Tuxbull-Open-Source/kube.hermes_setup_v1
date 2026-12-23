@@ -63,7 +63,7 @@ The [Architect](examples/profiles/universal-system-architect/SOUL.md) and [Admin
 - [`tbo-workspace-manager`](examples/skills/tbo-workspace-manager/SKILL.md) — Keep task files together and remove only verified temporary output.
 - [`tbo-workspace-git`](examples/skills/tbo-workspace-git/SKILL.md) — Protect local Git work, preview a specific commit and update shared checkouts safely.
 - [`tbo-ansible-role-template`](examples/skills/tbo-ansible-role-template/SKILL.md) — Develop and test roles from the canonical Tuxbull template.
-- [`tbo-hetzner-ansible-lab`](examples/skills/tbo-hetzner-ansible-lab/SKILL.md) — Plan temporary Hetzner labs, verify which role was tested and check for billable resources after cleanup.
+- [`tbo-hetzner-ansible-lab`](examples/skills/tbo-hetzner-ansible-lab/SKILL.md) — Plan temporary cloud labs, verify which role was tested and check for billable resources after cleanup.
 - [`tbo-document-publishing`](examples/skills/tbo-document-publishing/SKILL.md) — Prepare Markdown reports for the native `pdf` skill and verify the result.
 - [`tbo-jourfix`](examples/skills/tbo-jourfix/SKILL.md) — Review all pending skill and memory changes against full session histories before deciding one at a time.
 - [`tbo-linux-package-verification`](examples/skills/tbo-linux-package-verification/SKILL.md) — Verify package availability and provenance.
@@ -136,7 +136,7 @@ application automatically.
 - An existing **Ingress controller with a valid certificate** and DNS for the Webapp hostname. The installer creates only the route; TLS remains your responsibility.
 - **Velero backup**, configured by you to protect the deployment and its persistent data. The installer does not install or configure Velero.
 - **Automatic storage provisioning** through a working Kubernetes StorageClass.
-- For SSO: an existing **OIDC provider**, such as Authelia, with the Webapp client and access policy registered. See [Group-restricted login with Authelia (FreeIPA or AD)](docs/starting_point_helper_authelia_oicd.md).
+- For SSO: an existing **OIDC provider** with the Webapp client and access policy registered. See [Group-restricted login with Authelia (FreeIPA or AD)](docs/starting_point_helper_authelia_oicd.md).
 
 Missing local tools are reported with installation commands for you to run. The scripts never install local packages automatically. Username/password means the Webapp's native login form, not HTTP Basic Auth. This mode is intended for trusted LAN/VPN environments.
 

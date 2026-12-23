@@ -83,7 +83,7 @@ single passing check does not establish the entire control's effectiveness.
 
 ### 5. Treat scanner and SIEM mappings as claims
 
-For Wazuh or any other tool, distinguish the reported event/finding, its technical
+For every scanner or monitoring tool, distinguish the reported event/finding, its technical
 validation and its normative mapping. Record the relevant rule/check identifier,
 tool/ruleset or benchmark version, target and observation time when available.
 An alert's compliance labels are candidate mappings, not verified violations.
