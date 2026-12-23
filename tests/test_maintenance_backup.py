@@ -339,7 +339,7 @@ class CreateTests(unittest.TestCase):
                 return body
             def wait(self, *args, **kwargs):
                 raise ValueError('timeout')
-        with patch.object(b, 'preflight', return_value=(deployment, volumes, [])), patch.object(b, 'confirm'), patch.object(b, 'cold_start', return_value=(deployment, {'metadata': {'name': 'helper'}}, volumes)), patch.object(b, 'cold_finish') as finish, patch.object(b, 'run_payload', return_value={'entries': 2}):
+        with patch.object(b, 'check_home'), patch.object(b, 'preflight', return_value=(deployment, volumes, [])), patch.object(b, 'confirm'), patch.object(b, 'cold_start', return_value=(deployment, {'metadata': {'name': 'helper'}}, volumes)), patch.object(b, 'cold_finish') as finish, patch.object(b, 'run_payload', return_value={'entries': 2}):
             with self.assertRaisesRegex(ValueError, 'timeout'):
                 b.create_backup(Fake(), c, 'rustfs', True)
             finish.assert_not_called()

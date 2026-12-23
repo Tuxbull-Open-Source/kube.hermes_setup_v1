@@ -2,7 +2,18 @@
 
 ## Unreleased
 
-## v0.7.0 — Specialist starter skills and reviews
+## v0.7.0 — Large home backups and specialist starter skills
+
+**Backups and recovery:** The inventory limit rises from 100,000 to 1,000,000
+entries. Before stopping a running gateway, offline backup checks the home
+inventory and estimates staging space with a temporary read-only helper.
+Capture errors now distinguish local failures from submitted Velero requests.
+The exact v0.6.1 Ansible bootstrap policy is accepted again; modified content
+is still rejected.
+
+Check node capacity and quotas for the 4 GiB helper memory limit. Use v0.7.0
+or later to restore archives above 100,000 entries. See the
+[maintenance manual](docs/CMD_MAINTENANCE.md#diagnosing-backup-failures).
 
 **Fresh installations:** Systems Architect and Systems Administrator now share
 reporting guidance: lead with results, identify the affected component and link

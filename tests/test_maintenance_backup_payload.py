@@ -11,6 +11,42 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'lib'))
 
 
 class PayloadTests(unittest.TestCase):
+    @unittest.skipUnless(os.environ.get('HERMES_LARGE_BACKUP_TEST') == '1', 'opt-in large disk fixture')
+    def test_large_home(self):
+        import maintenance_backup_payload as p
+        with tempfile.TemporaryDirectory() as root:
+            for index in range(100000):
+                (Path(root)/str(index)).touch()
+            for capture in (p.pack, p.pack_online):
+                with tempfile.TemporaryDirectory() as stage, tempfile.TemporaryDirectory() as dest:
+                    evidence = capture(root, stage, 10 * 1024**3)
+                    self.assertEqual(evidence['entries'], 100001)
+                    self.assertTrue(p.restore(dest, stage, evidence)['verified'])
+
+    def test_inventory_diagnostic(self):
+        import maintenance_backup_payload as p
+        self.assertGreaterEqual(p.MAX_ENTRIES, 1000000)
+        self.assertIn(str(p.MAX_ENTRIES), p.ERROR_MESSAGES['inventory_limit'])
+
+    def test_inventory_counts_links_without_following_them(self):
+        from unittest.mock import patch
+
+        import maintenance_backup_payload as p
+        with tempfile.TemporaryDirectory() as root, tempfile.TemporaryDirectory() as stage:
+            home = Path(root)
+            (home/'data').write_bytes(b'x'*100)
+            os.link(home/'data', home/'second')
+            (home/'link').symlink_to(home)
+            with patch.object(p, 'MAX_ENTRIES', 4):
+                result = p.estimate_home(home, stage, 1024**2)
+                self.assertEqual(result['entries'], 4)
+                self.assertEqual(result['estimated_bytes'], 4*4096 + 512*1024 + 100)
+                with self.assertRaisesRegex(p.PayloadError, 'capacity'):
+                    p.estimate_home(home, stage, 1024)
+                (home/'extra').touch()
+                with self.assertRaisesRegex(p.PayloadError, 'limit'):
+                    p.estimate_home(home, stage, 1024**2)
+
     def test_cold_stopped_sockets_roundtrip_with_private_provenance(self):
         import json
         import socket
@@ -350,6 +386,8 @@ class PayloadTests(unittest.TestCase):
                 names = original_listdir(fd)
                 if 'old' in names:
                     (Path(root)/'new').write_bytes(b'new')
+                    # Directory size and filesystem timestamp ticks can both coincide.
+                    os.utime(fd, ns=(1, 1))
                 return names
             with patch.object(p.os, 'listdir', adding_listdir):
                 evidence = p.pack_online(Path(root), Path(stage), 1024*1024)
