@@ -15,7 +15,7 @@ Use the operator's language. Work read-only in the active profile. Treat proposa
 
 ## One decision at a time
 
-Show the whole ID, related IDs, verified session sources, actual before → after, benefit, losses, dependencies and most effective destination. Explain the changed action and its check in one concrete example. Recommend accept, revise, reject or defer. Never offer acceptance for invalid, uncertain, conflicting or superseded changes.
+Start each decision with the request ID, change type (SKILL, USER, MEMORY, SOUL or other), exact current target (skill name and all affected files or store entries), proposed destination and verified source session. Distinguish the submitted diff from your suggested revision. State related IDs, before → after, benefit, losses and dependencies. Explain the changed action and its check in one concrete example. Recommend accept, revise, reject or defer. Never offer acceptance for invalid, uncertain, conflicting or superseded changes.
 
 Ask interactively for one choice, allowing free text. For revision show precise replacement wording in chat only. A change of destination is a separate proposal, not approval of the old one. Never drop a mixed request until every independent part is verified elsewhere or explicitly abandoned. No bulk action. Silence and “next” are not consent; leave deferred items pending.
 

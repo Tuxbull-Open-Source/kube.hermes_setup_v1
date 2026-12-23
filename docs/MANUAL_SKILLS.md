@@ -94,6 +94,8 @@ test runs during skill installation.
 For an unexplained outage, use `tbo-linux-triage` to reconstruct the
 [host timeline](../examples/skills/tbo-linux-triage/references/host-outage-restart.md)
 without attempting a repair. An enabled watchdog alone cannot explain a reset.
+For unexpected sign-ins, use [SSO session evidence](../examples/skills/tbo-linux-triage/references/sso-sessions.md)
+to distinguish application sessions, authorization grants and fresh authentication.
 
 For planned work, `tbo-linux-change-safety` checks recovery coverage per system
 and compares actual service behavior after a reboot with the agreed baseline.
