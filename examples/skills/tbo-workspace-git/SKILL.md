@@ -33,6 +33,10 @@ Remove only verified task-created scratch. Retain dirty or unknown files, unveri
 
 Follow [the preview and update guide](references/safe-previews.md). Preview in isolation; report the tested commit separately from the PR head. Inspection does not authorize execution. Shared updates require a verified fast-forward preserving local work, including ignored files.
 
+## Mirroring selected skills
+
+Establish which side is authoritative before copying. A reference mirror is not an installation source by default. Compare the approved paths recursively, including supporting files, against committed and local work. Exclude pending drafts, private profile data and unrelated skills. Stop on conflicts or unexplained deletions. Review the exact public diff before any approved push and verify the resulting revision and retained local changes separately.
+
 ## Verification for approved archival
 
 Record HEAD, status and expected paths. Check linked worktrees and alternate object stores; stop for a migration plan if moving would break dependencies. Move a standalone repository including `.git` to a free `<workspace>/git_archive/<repository-name>` path. Verify source absence, working tree validity, unchanged HEAD and preserved contents.

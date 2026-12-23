@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Add SSH, mail delivery and resolver checks to Administrator guides. Refine
+  change verification, skill mirroring and reversible Ansible policy testing.
+  Existing installations are not overwritten.
+
 - Give new Systems Architect and Systems Administrator profiles shared reporting guidance: lead with results, distinguish failures by component and link to verified upstream fixes.
 
 - Restore compatible installer backups taken with session-token access enabled using only the

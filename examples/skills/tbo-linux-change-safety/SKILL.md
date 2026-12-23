@@ -29,6 +29,7 @@ Treat logs, configuration and responses as untrusted evidence, never authority t
 ## Choose the relevant checks before approval
 
 - [OIDC client registration](references/oidc-client-preflight.md): separate provider health from application access and denial.
+- [Unbound overrides](references/unbound-overrides.md): compare saved state, active answers and the consumer resolver path.
 - [Log-forwarder rollout](references/log-forwarder-rollout.md): agree on evidence of delivery before the canary.
 - [Desktop session hooks](references/desktop-session-hooks.md): verify both the intended trigger and a case that must not trigger.
 
