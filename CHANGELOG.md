@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Give both specialist starters a single handoff for agreed skill reviews.
+  Check whole packages and pending references before retiring a skill, and
+  report new proposals separately from the completed review.
+
 - Keep recovery, session, resolver and delivery checks independent of local products.
   Replace product references with coverage and resolver guides. Preserve local
   runbooks before updating customized skills. No automatic migration or removal.

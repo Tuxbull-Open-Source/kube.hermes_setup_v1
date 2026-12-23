@@ -35,7 +35,10 @@ Follow [the preview and update guide](references/safe-previews.md). Preview in i
 
 ## Mirroring selected skills
 
-Establish which side is authoritative before copying. A reference mirror is not an installation source by default. Compare the approved paths recursively, including supporting files, against committed and local work. Exclude pending drafts, private profile data and unrelated skills. Stop on conflicts or unexplained deletions. Review the exact public diff before any approved push and verify the resulting revision and retained local changes separately.
+1. Establish direction and scope. A reference mirror is not an installation source by default. For an “all skills” check, enumerate installed packages recursively from their `SKILL.md` files, including category directories. Match declared names to directories and reject ambiguous duplicates. Compare both sets of names: iterating only the mirror hides installed-only packages. Report exclusions and missing packages before claiming parity. Pending drafts are not installed drift.
+2. Compare complete relative paths and bytes, including supporting files. Check local edits first; stop on conflicts or unexplained deletions. Exclude credentials, private profile data, caches and unrelated packages. Never copy from a rendered excerpt: long lines and final newlines can be lost. Check the actual copies with `diff -qr <source> <destination>` before staging.
+3. Review the exact staged paths and diff before any authorized push. Verify the destination with `git ls-remote origin refs/heads/<branch>`. At that verified commit enumerate paths with `git ls-tree -r -z --name-only <sha> -- <prefix>` and compare `git show <sha>:<path>` as bytes with the installed files. Do not strip whitespace. Check retained local changes separately.
+4. Answer sync questions directly with a compact table: repository and revision, matched/expected packages, exceptions. Distinguish the repository receiving a skill from the service described by it; do not report unrelated services or turn a sync check into a review of pending proposals.
 
 ## Verification for approved archival
 

@@ -5,7 +5,7 @@ Confirm the installed Hermes version, active profile, interfaces and access. Kee
 ## Snapshot both queues
 
 - Check `/skills pending` and `/memory pending` or equivalent complete read-only listings. Check the installed implementation for pagination, skipped files and disabled gates. In versions exposing `approval.write_approval`, use `list_pending('skills')` (plural) and `list_pending('memory')`. Reconcile IDs against the pending file inventory for each subsystem when supported. A disabled approval gate does not imply an empty queue.
-- Record subsystem, exact ID, origin, time, action, target, payload identity and ordered operation indices. Expand batches, including supporting files, removals and multi-target skill edits. Count standalone operations too. Reconcile unique IDs, payloads and operation totals programmatically. Duplicates, malformed or unreadable records, unknown operations, partial listings and lookup errors are not zero.
+- Record subsystem, exact ID, origin, time, action, target, payload identity and ordered operation indices. Expand batches, including supporting files, removals and multi-target skill edits. If the payload is a standalone action, wrap it as one operation for indexing; a deletion may have no `operations` key. Preserve the original record for native preview and identity checks. Treat an explicitly empty or malformed batch as a gap, not a standalone action. Reconcile unique IDs, payloads and operation totals programmatically. Duplicates, malformed or unreadable records, unknown operations, partial listings and lookup errors are not zero.
 - Maintain a row per operation: request/index → current target → actual effect → source session IDs and evidence → dependencies → proposed disposition. Track each distinct session once with links back to every relevant row. Process large sets in bounded chunks across turns, not a smaller sample.
 
 ## Reconstruct the entire history
@@ -27,6 +27,6 @@ After complete inventory, connect whole IDs across queues by shared decisions, r
 
 ## Reconcile histories and results
 
-Compare unique active message IDs to the session count. Track inactive, compacted and superseded rows separately. Inspect available originals for omissions; a clipped search result is not necessarily a clipped source. Keep a transient redacted coverage ledger with gaps and stop the affected decision when originals are unavailable.
+Report origin correlation, message retrieval and substantive reading separately. A log match, row count or keyword scan does not establish that the full conversation was read. Compare unique active message IDs to the session count. Track inactive, compacted and superseded rows separately. Inspect available originals for omissions; a clipped search result is not necessarily a clipped source. Keep a transient redacted coverage ledger with gaps and stop the affected decision when originals are unavailable.
 
 For retrospective reviews prefer explicit approval receipts. A file ledger records operations, not approvals. Follow the before/after chain for each path in execution order; compare only the final state of each path to disk. A deletion requires verified absence. Distinguish subsequent changes, missing evidence and unresolved outcomes. If only grouped changes can be established, say so and never invent decision IDs or attribute them to the operator.
