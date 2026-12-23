@@ -160,11 +160,25 @@ class Selection(unittest.TestCase):
         self.assertIn(f'](../examples/{key})', (ROOT / 'docs/MANUAL_SKILLS.md').read_text())
         self.assert_skill_delivery(name, relative=relative)
 
+    def test_storage_evidence_is_routed_to_existing_skills(self):
+        import starter
+        for role in (ARCH, ADMIN):
+            plan = starter.resolve(ROOT, role)
+            packages = plan['skills/tbo-linux-package-verification/SKILL.md']
+            self.assertIn('dnf.rpm.log', packages)
+        plan = starter.resolve(ROOT, ADMIN)
+        triage = 'skills/tbo-linux-triage/references/'
+        self.assertIn('](latency-and-storage.md)', plan[triage + 'host-outage-restart.md'])
+        self.assertIn('zero completions', plan[triage + 'latency-and-storage.md'])
+        self.assertIn('FillCycle', plan['skills/tbo-backup-recovery-verification/references/backuppc.md'])
+        self.assertIn('## VM storage migration', plan['skills/tbo-linux-change-safety/SKILL.md'])
+
     def test_linux_guides_are_linked_admin_only_and_preserved(self):
         import starter
         guides = {
             'tbo-linux-triage': ['host-outage-restart', 'sso-sessions',
-                                 'ssh-authentication', 'mail-delivery'],
+                                 'ssh-authentication', 'mail-delivery', 'latency-and-storage'],
+            'tbo-backup-recovery-verification': ['backuppc'],
             'tbo-linux-change-safety': ['oidc-client-preflight', 'log-forwarder-rollout',
                                         'desktop-session-hooks', 'unbound-overrides'],
         }

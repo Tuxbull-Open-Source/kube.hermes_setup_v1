@@ -70,6 +70,8 @@ credential-bearing repository configuration into chat.
 
 ## DNF/RPM checks
 
+For a failed DNF dependency resolution, compare `rpm -q --last` for the exact conflicting packages with bounded transaction and completion records in `dnf.log` and `dnf.rpm.log` before proposing a retry. A later matching installed set does not establish the earlier cause or job success. Verify current dependency resolution independently.
+
 Verify the installed DNF version and supported options first. With classic DNF,
 use existing cache only; never retry a cache failure with automatic refresh:
 
