@@ -31,6 +31,18 @@ There is no repair option. Do not reinstall over unexplained ownership or drift
 errors. Inspect the named object on the **saved context and execution host** first.
 Only normal `install.sh`, after separate review/approval, can apply supported edits.
 
+### Ansible bootstrap after switching installer releases
+
+Switching installer source does not redeploy the gateway. If the mounted Ansible
+ConfigMap is an exact reviewed predecessor, Doctor checks its full data digest,
+ownership, immutability and deployment mounts. It reports `WARN` with the active
+and available ConfigMap names and continues the normal checks. This warning alone
+does not require a rollout or change the exit status.
+
+Unknown revisions, changed content, unexpected projections or an ownership
+mismatch still fail verification and block dependent runtime probes. A verified
+bootstrap does not attest to operator-edited files on the home volume.
+
 ## What is checked
 
 | Saved fields | Check or explicit limit |

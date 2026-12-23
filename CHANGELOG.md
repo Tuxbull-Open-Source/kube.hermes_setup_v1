@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## v0.7.1 — Doctor compatibility for Ansible bootstrap revisions
+
+- Doctor now warns instead of failing when a gateway still mounts an exact
+  reviewed Ansible bootstrap revision, including v0.6.1. Unknown or modified
+  policies and unexpected mounts still block runtime probes.
+
 ## v0.7.0 — Large home backups and specialist starter skills
 
 **Backups and recovery:** The inventory limit rises from 100,000 to 1,000,000

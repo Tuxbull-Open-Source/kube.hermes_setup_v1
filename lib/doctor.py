@@ -1,5 +1,6 @@
 """Configuration-aware, bounded read-only diagnostics. Never used by install."""
 import collections
+import copy
 import http.client
 import json
 import os
@@ -174,6 +175,34 @@ def runtime_checks(app, c, r, available):
     r.info('Absolute command probes run as UID 10000 with a clean environment; they do not prove effective agent or login-shell command resolution.')
 
 
+def ansible_policy(objects):
+    return next((o['metadata']['name'] for o in objects if o['kind'] == 'ConfigMap'
+                 and o['metadata']['name'].startswith('gateway-ansible-')), None)
+
+
+def reviewed_objects(app, c, expected, pod):
+    # Keep the saved revision and current templates untouched. Passing read_policy
+    # limits compatibility to reviewed Ansible data, not legacy commands or SSH.
+    def read_policy(name):
+        app.require(app.lookup(c, 'ConfigMap', name, ['metadata.labels.' + app.OWNER, 'immutable']) ==
+                    c['installation_id'] + '|true', 'Untrusted Ansible bootstrap.')
+        return json.loads(app.lookup(c, 'ConfigMap', name, ['data']))
+
+    reviewed = app.reviewed_feature_baseline(c, copy.deepcopy(expected), pod, read_policy=read_policy)
+    mounted = [v['configMap']['name'] for v in pod['volumes'] if v['name'] == 'ansible-bootstrap']
+    app.require(mounted == [ansible_policy(reviewed)], 'Unknown Ansible bootstrap revision.')
+    return reviewed
+
+
+def matches_deployment(app, pod, deploy):
+    # Apply the same complete ConfigMap projection checks as backup, including
+    # items, optional sources and subPath mounts, to the bounded Pod projection.
+    from maintenance_backup import matches_managed_configuration
+    actual = {'kind': 'Deployment', 'spec': {'template': {'spec': pod}}}
+    wanted = {'kind': 'Deployment', 'spec': {'template': {'spec': deploy['spec']['template']['spec']}}}
+    return matches_managed_configuration(app, actual, wanted)
+
+
 def run(app, c, stream=None):
     from reconcile import selected_objects
     r = Report(stream)
@@ -210,22 +239,29 @@ def run(app, c, stream=None):
         r.skip('Managed configuration and saved revision', 'owned active namespace not verified', required=True)
     expected = selected or objects
     policies_ok = bool(selected)
+    current = ansible_policy(expected)
+    pod = ready = mounts_ok = fingerprint = None
     if ns:
-        r.check('Namespace saved-configuration fingerprint', lambda: app.namespace_state(c, expected))
+        fingerprint = r.check('Namespace saved-configuration fingerprint', lambda: app.namespace_state(c, expected))
+        owned = r.check('Deployment/gateway ownership', lambda:
+            app.lookup(c, 'Deployment', 'gateway', ['metadata.labels.' + app.OWNER]) == c['installation_id'])
+        if owned:
+            pod = r.check('Deployment/gateway projected specification', lambda: app.deployment_spec(c, expected))
+        if pod and selected and current:
+            reviewed = r.check('Ansible bootstrap revision', lambda: reviewed_objects(app, c, expected, pod))
+            policies_ok = bool(reviewed)
+            expected = reviewed or expected
         for policy in (o for o in expected if o['kind'] == 'ConfigMap'):
             name = policy['metadata']['name']
             def policy_matches(policy=policy, name=name):
                 return (app.lookup(c, 'ConfigMap', name, ['metadata.labels.' + app.OWNER, 'immutable']) ==
                         c['installation_id'] + '|true' and
+                        (not name.startswith('gateway-ansible-') or not app.lookup(c, 'ConfigMap', name, ['binaryData'])) and
                         json.loads(app.lookup(c, 'ConfigMap', name, ['data'])) == policy['data'])
             policy_ok = r.check('ConfigMap/' + name + ' managed data and ownership', policy_matches)
             policies_ok = policies_ok and bool(policy_ok)
     deploy = next(o for o in expected if o['kind'] == 'Deployment')
-    pod = None
-    ready = None
     if ns:
-        owned = r.check('Deployment/gateway ownership', lambda:
-            app.lookup(c, 'Deployment', 'gateway', ['metadata.labels.' + app.OWNER]) == c['installation_id'])
         if owned:
             def rollout():
                 values = app.lookup(c, 'deployment', 'gateway', ['metadata.generation', 'status.observedGeneration',
@@ -233,13 +269,18 @@ def run(app, c, stream=None):
                 return len(values) == 6 and int(values[1]) >= int(values[0]) and values[2:] == ['1'] * 4
             ready = r.check('Deployment/gateway current rollout readiness', rollout,
                             'inspect kubectl rollout status deployment/gateway --timeout=10s on the saved target')
-            pod = r.check('Deployment/gateway projected specification', lambda: app.deployment_spec(c, expected))
             if pod:
                 r.check('Saved image digest (gateway and init)', lambda: all(
                     entry.get('image') == c.get('image', app.IMAGE)
                     for group in ('containers', 'initContainers') for entry in pod[group]))
-                r.check('Deployment managed fields and expected mounts', lambda:
-                    app.contains(pod, deploy['spec']['template']['spec']))
+                mounts_ok = r.check('Deployment managed fields and expected mounts', lambda:
+                                    matches_deployment(app, pod, deploy))
+                active = ansible_policy(expected)
+                if fingerprint and policies_ok and mounts_ok and active and active != current:
+                    r.emit('WARN', 'Ansible bootstrap uses a verified previous revision.')
+                    r.info('Active: ' + active)
+                    r.info('Available: ' + current)
+                    r.info('No immediate action required.')
         else:
             r.skip('Deployment runtime and specification', 'ownership not verified', required=True)
         for claim in (o for o in objects if o['kind'] == 'PersistentVolumeClaim'):
@@ -287,7 +328,7 @@ def run(app, c, stream=None):
         settings = None
         r.skip('Authentication and proxy managed policy', 'active revision not verified', required=True)
     r.info('Proxy-setting equality does not prove the actual ingress peer network; verify the observed source separately.')
-    available = bool(ns and ready and pod and policies_ok and app.contains(pod, deploy['spec']['template']['spec']))
+    available = bool(ns and fingerprint and ready and policies_ok and mounts_ok)
     if available:
         r.check('Internal application health and anonymous gate', lambda: runtime_probe(app, c, 'health'),
                 'inspect gateway readiness and loopback /api/status as UID 10000')
