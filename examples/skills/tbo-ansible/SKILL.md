@@ -31,6 +31,13 @@ Expect only localhost and `ok=1 changed=0 unreachable=0 failed=0`. This proves n
 
 Before approved inventory migration, protect a rollback copy outside inventory sources and Git from creation. Set retention and verify before cleanup. Compare membership and effective identity, transport, port, interpreter and escalation including types. INI group values may be strings instead of YAML booleans. Stop on unintended changes.
 
+## Scope and uncertain outcomes
+
+- Honor the approved inventory, local access policy and narrower target restrictions. Distinguish inventory membership, authorization and successful authentication. Do not retry denied access with a guessed account or a substitute inventory. For dynamic sources, keep credentials confined to the inventory process; use an allowlist, verified transport and a cache-independent test within scope. Never dump a complete inventory or environment.
+- Keep raw diagnostics short and text-only; reject embedded NULs before dispatch. Preserve verified transport identity across comparisons and stop on authentication failure. Never guess a new account.
+- Set an outer deadline covering the whole operation, not just connection setup. For an approved reboot budget for both reboot detection and the post-boot test. Verify the exact target, previous boot identity, consumer baseline and recovery path before dispatch. Compare the new boot identity and actual service results afterwards.
+- A local argument error before dispatch differs from a dropped connection. A remote child may survive its shell. Check process identity, start time, owned artifacts and actual postconditions before a retry. Process absence alone proves nothing about success. When authorized, compare a harmless read with and without escalation under the same transport identity to isolate delays.
+
 ## Reversible fleet changes
 
 1. Preflight every target before writes: identity, OS, capability, dependencies, file ownership and recovery coverage. Neither `serial: 1` nor check mode guarantees safety. A missing module listing cannot exclude built-in support. Stop on uncertainty or drift; recheck each host before mutation.
@@ -44,6 +51,12 @@ Before approved inventory migration, protect a rollback copy outside inventory s
 - Require real booleans for apply and restart switches. Keep restart off by default. Compare before and after with `ansible.builtin.stat`, `follow: false`, a content checksum and an explicit absent state. On cleanup verify removal even if the running capability has changed. Never remove independent restrictions.
 - For a module policy distinguish disabled, built-in and loadable features on the running kernel. Check active consumers and early boot requirements. A loader dry run cannot prove a loaded module is inactive or that startup policy changed.
 - In a disposable fixture retain real file tasks and restart conditions but substitute a recorded action for the restart. Include check mode, verification failure after a write and an unchanged retry. None should restart. Report a partially written policy separately from a verified runtime change.
+
+When restricting kernel capabilities, check the exact running kernel and distribution advisory. Separate an explicitly disabled feature from built-in or loadable support and unknown status. Missing module metadata is inconclusive. Verify dependencies, running consumers and early boot behavior. Stop before a fleet write on unsupported or conflicting results. Rollback removes only owned configuration; it does not remove independent restrictions or force a reload.
+
+For an approved singleton reboot prefer `ansible.builtin.reboot` with the verified inventory limit. Use a typed argument object so multiword messages stay intact. Never use a different execution path to evade a denial. If access fails distinguish authentication failure from target selection. Keep the controller interpreter local; global interpreter pins affect targets as well. On localhost verify the effective escalation variable rather than assuming a play keyword doubles as an inventory variable.
+
+For synthetic integration tests exercise the actual file tasks, checksum comparisons and restart predicates. Keep host observations and restart actions mocked. Test both toggle values, absent state, ownership conflicts, missing exclusion groups and a failing verification after a write. Exercise real classifier logic separately with controlled input. A successful fixture proves neither live enforcement nor recovery. Never leave configuration copies as a side effect of disable; preserve independent recovery material.
 
 ## Placement and closeout
 

@@ -7,3 +7,5 @@ Use the installed version's matching and size logic on private copies only. Wher
 Compute final usage per target including actual entry delimiters and character limits, not token estimates or a sum of standalone deltas. Compare interacting batches in both orders, including independent additions competing for space. Distinguish budget failures from stale matches. Show redacted changes and verified final usage. If exact simulation is unavailable, report the gap.
 
 Native commands when supported: `/memory approve <id>` and `/memory reject <id>`. Never assume that a memory write would merely stage a proposal. Keep revisions in chat and verify relocated content before recommending removal.
+
+For a mixed replacement, show which independent facts and qualifiers survive. Recheck after each decision; several individually valid proposals may exhaust a shared budget. Never remove a distinct fact merely to make space. Separate the operator's wording from a background inference. Present only redacted examples.

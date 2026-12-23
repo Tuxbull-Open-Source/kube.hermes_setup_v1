@@ -7,10 +7,10 @@ license: MIT
 platforms: [linux]
 metadata:
   hermes:
-    tags: [hetzner, testing, teardown]
+    tags: [cloud, testing, teardown]
 ---
 
-# Disposable Hetzner lab
+# Disposable cloud lab
 
 Default to an **offline plan**: use fictional resources, no credentials, provider requests, provisioning or cost. A skill selection, role test request, available token, or successful simulation is not approval for live use. Never install tools or change access as part of seeding.
 

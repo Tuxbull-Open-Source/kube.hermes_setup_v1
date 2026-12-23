@@ -1,10 +1,10 @@
-# Verify an Unbound override from a Linux consumer
+# Verify a DNS override from a Linux consumer
 
 A Linux host, its resolver frontend and an upstream appliance are separate targets. This guide grants no access to the latter. Verify platform, configuration owner, listener, approved access window and applicable API version. Stop if scope, identity or TLS trust is uncertain. Do not follow redirects or expose configuration exports.
 
 ## Establish the baseline
 
-From the affected client compare application resolution, the OS lookup and the configured resolver. Where authorized, compare a direct query to the verified Unbound listener, including its port. Record response status, answer and negative SOA TTL. Check relevant record types and an unrelated control. Distinguish a missing name from an existing name with no matching data or a resolver failure.
+From the affected client compare application resolution, the OS lookup and the configured resolver. Where authorized, compare a direct query to the verified upstream listener, including its port. Record response status, answer and negative SOA TTL. Check relevant record types and an unrelated control. Distinguish a missing name from an existing name with no matching data or a resolver failure.
 
 ## Separate persistence from activation
 

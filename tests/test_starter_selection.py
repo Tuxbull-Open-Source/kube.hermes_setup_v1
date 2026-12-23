@@ -20,8 +20,24 @@ COMMON = {'tbo-workspace-manager', 'tbo-workspace-git', 'tbo-ansible-role-templa
 class Selection(unittest.TestCase):
     def test_publishing_replaces_legacy_exporter(self):
         self.assertFalse((ROOT / 'examples/skills/tbo-markdown-pdf/SKILL.md').exists())
-        for path in ('SKILL.md', 'scripts/prepare.py'):
+        for path in ('SKILL.md', 'scripts/prepare.py', 'references/illustrated-revisions.md'):
             self.assert_skill_delivery('tbo-document-publishing', relative=path)
+
+    def test_portable_skills_keep_outcomes_not_local_implementations(self):
+        import starter
+        for role in (ARCH, ADMIN):
+            plan = starter.resolve(ROOT, role)
+            self.assertIn('product-specific', plan['skills/tbo-jourfix/references/routing.md'])
+            self.assertIn('one owner', plan['skills/tbo-jourfix/references/routing.md'])
+            self.assertIn('drifted', plan['skills/tbo-ansible-role-template/SKILL.md'])
+            self.assertIn('overlay', plan['skills/tbo-workspace-git/references/safe-previews.md'])
+            for path, text in plan.items():
+                if path.startswith('skills/'):
+                    self.assertNotRegex(path + text, r'(?i)\b(backuppc|authelia|opnsense|wazuh|graylog|ascender|postfix|dovecot|virtnbdbackup|unbound)\b')
+        admin = starter.resolve(ROOT, ADMIN)
+        self.assertIn('absolute', admin['skills/tbo-linux-triage/references/sso-sessions.md'])
+        self.assertIn('consumer', admin['skills/tbo-linux-change-safety/references/resolver-overrides.md'])
+        self.assertIn('one variable at a time', admin['skills/tbo-linux-triage/references/latency-and-storage.md'])
 
     def test_shipping_bundles(self):
         import starter
@@ -170,7 +186,9 @@ class Selection(unittest.TestCase):
         triage = 'skills/tbo-linux-triage/references/'
         self.assertIn('](latency-and-storage.md)', plan[triage + 'host-outage-restart.md'])
         self.assertIn('zero completions', plan[triage + 'latency-and-storage.md'])
-        self.assertIn('FillCycle', plan['skills/tbo-backup-recovery-verification/references/backuppc.md'])
+        recovery = plan['skills/tbo-backup-recovery-verification/references/recovery-coverage.md']
+        self.assertIn('shared objects', recovery)
+        self.assertIn('historical restore', recovery)
         self.assertIn('## VM storage migration', plan['skills/tbo-linux-change-safety/SKILL.md'])
 
     def test_linux_guides_are_linked_admin_only_and_preserved(self):
@@ -178,9 +196,9 @@ class Selection(unittest.TestCase):
         guides = {
             'tbo-linux-triage': ['host-outage-restart', 'sso-sessions',
                                  'ssh-authentication', 'mail-delivery', 'latency-and-storage'],
-            'tbo-backup-recovery-verification': ['backuppc'],
+            'tbo-backup-recovery-verification': ['recovery-coverage'],
             'tbo-linux-change-safety': ['oidc-client-preflight', 'log-forwarder-rollout',
-                                        'desktop-session-hooks', 'unbound-overrides'],
+                                        'desktop-session-hooks', 'resolver-overrides'],
         }
         readme = (ROOT / 'README.md').read_text()
         manual = (ROOT / 'docs/MANUAL_SKILLS.md').read_text()

@@ -3,7 +3,8 @@
 ## Publishing Markdown reports
 
 Both specialist defaults use [`tbo-document-publishing`](../examples/skills/tbo-document-publishing/SKILL.md)
-for editorial review and Markdown preparation. The native `pdf` skill owns PDF operations.
+for editorial review and Markdown preparation. See the [illustrated revision checks](../examples/skills/tbo-document-publishing/references/illustrated-revisions.md)
+for stable numbering and visual acceptance. The native `pdf` skill owns PDF operations.
 The installer does not install Python dependencies or enable missing native skills.
 For integration tests set `PDF_CREATE` to the trusted native `pdf_create.py` path.
 
@@ -67,6 +68,11 @@ dependents; continue independent cases only. Unbounded gaps stop the review.
 A skill guides the agent; it does not
 enforce a server-side gate or guarantee history retention.
 
+Use the [routing guide](../examples/skills/tbo-jourfix/references/routing.md)
+to separate reusable outcomes from site instructions. Preserve private procedures
+in an approved local runbook and verify them before retiring old references.
+Compare whole trees including draft conflicts. A merge does not update a live profile.
+
 Choose one decision at a time. You run native approval or rejection commands.
 The skill checks results on continuation. It does not change policy, monitor
 in the background, inspect other profiles or edit SOUL.
@@ -106,7 +112,7 @@ to distinguish application sessions, authorization grants and fresh authenticati
 For planned work, `tbo-linux-change-safety` checks recovery coverage per system
 and compares actual service behavior after a reboot with the agreed baseline.
 Choose additional checks for
-[resolver overrides](../examples/skills/tbo-linux-change-safety/references/unbound-overrides.md),
+[resolver overrides](../examples/skills/tbo-linux-change-safety/references/resolver-overrides.md),
 [OIDC sign-in](../examples/skills/tbo-linux-change-safety/references/oidc-client-preflight.md),
 [log delivery](../examples/skills/tbo-linux-change-safety/references/log-forwarder-rollout.md) or
 [desktop triggers](../examples/skills/tbo-linux-change-safety/references/desktop-session-hooks.md).
@@ -159,7 +165,7 @@ checks the exact reference edition/profile and applicability; and evaluates clai
 accuracy separately from evidence of fulfillment. Missing evidence is not
 silently treated as either a passed control or a demonstrated technical failure.
 
-Scanner/SIEM mappings, including Wazuh findings, are assessed as claims. Technical
+Scanner/SIEM mappings are assessed as claims. Technical
 log/CVE validation remains a separate workflow; an alert is not proof of a
 vulnerability, exploitation or a standards violation. This skill grants no access,
 installs no tools, starts no scans and authorizes no remediation or certification.
@@ -173,8 +179,8 @@ Only Systems Administrator selects
 /tbo-backup-recovery-verification
 ```
 
-For [BackupPC](../examples/skills/tbo-backup-recovery-verification/references/backuppc.md),
-check client coverage, retention and pool warnings before planning a restore.
+Check [asset coverage, retention and integrity](../examples/skills/tbo-backup-recovery-verification/references/recovery-coverage.md)
+before planning a restore. Reconcile exclusions and protect historical points.
 
 This product-independent procedure evaluates recovery scope, dependencies,
 consistency, concrete recovery points, appropriate restore checks and functional
@@ -199,7 +205,8 @@ verify the actual host set and delegated tasks before a rollout. Disabling a
 managed policy is not permission to delete previously provisioned assets.
 
 Both specialist profiles include the
-[Hetzner lab guide](../examples/skills/tbo-hetzner-ansible-lab/SKILL.md).
+[temporary cloud lab guide](../examples/skills/tbo-hetzner-ansible-lab/SKILL.md).
+The existing skill identifier is retained for compatibility; the checks are provider-neutral.
 Start offline. A successful role test and a completed teardown are separate
 results: an allocated primary IP may still incur charges after server deletion.
 Neither skill grants remote access or permission to create or delete resources.

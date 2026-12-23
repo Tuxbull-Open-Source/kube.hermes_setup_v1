@@ -2,7 +2,13 @@
 
 ## Unreleased
 
-- Separate Linux latency triage, BackupPC recovery checks, DNF transaction
+- Keep recovery, session, resolver and delivery checks independent of local products.
+  Replace product references with coverage and resolver guides. Preserve local
+  runbooks before updating customized skills. No automatic migration or removal.
+- Teach joint reviews to separate reusable decisions from private procedures;
+  add illustrated revision checks, incremental previews and role lifecycle checks.
+
+- Separate Linux latency triage, backup recovery checks, DNF transaction
   evidence and VM storage change controls in the existing starter skills.
 
 - Add SSH, mail delivery and resolver checks to Administrator guides. Refine

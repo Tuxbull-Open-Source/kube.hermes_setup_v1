@@ -78,6 +78,8 @@ within scope, preserving its real tasks, variables and operator changes.
 
 ## 3. Translate requirements into role behavior
 
+Before implementing a role that changes managed state, review its proposed defaults and a small use-case matrix with the operator. Cover fresh, compliant, drifted, and unknown state. For each, say what the role would change, what it would preserve, and when it would stop. Choose lifecycle modes based on those cases rather than copying them from another role.
+
 Build a concise requirements matrix before implementing:
 
 | Target OS/version/architecture | Application requirement | Task step/location | Variables/defaults | Verification |

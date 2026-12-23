@@ -9,6 +9,7 @@ Own the editorial workflow and Markdown handoff only. For PDF creation, inspecti
 ## Prepare the source
 
 - Keep Markdown authoritative. Confirm audience, scope, revision, owner, date and draft or approved status. Do not invent missing approvals or branding.
+- For a revision, confirm the requested deliverables and their order. Present the decision artifact first when requested, followed by its editable source.
 - Start with one title and the decision or impact. Use a short metadata line and a compact summary table. Distinguish evidence, recommendation and open questions. Finish with owners, next actions and verified sources.
 - For a long report add a cover and contents in the reviewed specification; check section names and page references after pagination. Use consistent heading levels, readable tables with units, page numbers and meaningful captions. Redact secrets and remove private metadata.
 
@@ -23,6 +24,8 @@ From this skill directory, in a private workspace with fresh output paths:
 ```
 
 The adapter produces A4 JSON for the native `pdf_create.py`, not a PDF. Review every element before rendering. It supports headings, paragraphs, flat lists, plain rectangular tables, fenced code and explicit HTTP(S) links. Use plain Markdown, not raw HTML. It never fetches assets. For diagrams and pictures use only individually approved local image files as native image elements, with captions. Never pass untrusted markup or resource paths directly to the renderer. Stop on unsupported content rather than stripping evidence.
+
+For revisions, stable numbering and figures use [illustrated revision checks](references/illustrated-revisions.md).
 
 ## Release check
 

@@ -14,6 +14,7 @@ Confirm the installed Hermes version, active profile, interfaces and access. Kee
 2. `session_search` matches are ranked discovery windows, not a complete history even with full detail. Vary searches and exhaust available results; use an authorized exhaustive history index if ranking limits prevent reconciliation. Verify the actual staging event or a reliable source mapping. Distinguish direct user statements from model inference. Flag ambiguous, absent or untraceable background origins.
 3. Read each identified session by `session_id` without a query, from start to end. For head/tail results scroll with `around_message_id` using real returned IDs and overlapping windows in both directions. Never increment IDs by arithmetic. Reconcile unique messages against reported totals and boundaries per session. Check tool outcomes, compression lineage, missing spans, `truncated` and individual `content_truncated` flags. Retrieve omitted content through authorized complete reads or mark incomplete. A summary is not the original.
 4. Record the request, context, correction, action, verified result and subsequent exceptions. Cite safe session titles with the exact returned link when available; otherwise use verified IDs. Do not quote private conversations. Recheck ID sets and payload identity before presenting decisions. A changed set invalidates the affected coverage even when totals match.
+
 ## Correlate missing session IDs locally
 
 Use authorized, read-only logs for this profile only. Confirm the installed log format, runtime clock, time zone and rotation coverage. Stream agent.log and its available rotations; retain only timestamp, session ID, tool type, duration and review start/end markers. Do not copy log lines, prompts or tool arguments. Missing logs are a gap, not evidence that no request exists.
@@ -23,3 +24,9 @@ Match each creation time to the execution interval ending at the corresponding s
 ## Isolate gaps without losing the global view
 
 After complete inventory, connect whole IDs across queues by shared decisions, required evidence, conflicting edits, replacements, ordering constraints and shared memory capacity. Include every part of mixed batches. Block missing or ambiguous histories and propagate to all dependent decisions until stable. Recompute after each change. An unreadable record with unknown scope blocks the whole pass. A missing session for A also blocks B relying on A and C relying on B, but not a fully verified unrelated D. Keep blocked IDs pending, name the missing evidence and continue unrelated work. If evidence returns, reread the full history before unblocking.
+
+## Reconcile histories and results
+
+Compare unique active message IDs to the session count. Track inactive, compacted and superseded rows separately. Inspect available originals for omissions; a clipped search result is not necessarily a clipped source. Keep a transient redacted coverage ledger with gaps and stop the affected decision when originals are unavailable.
+
+For retrospective reviews prefer explicit approval receipts. A file ledger records operations, not approvals. Follow the before/after chain for each path in execution order; compare only the final state of each path to disk. A deletion requires verified absence. Distinguish subsequent changes, missing evidence and unresolved outcomes. If only grouped changes can be established, say so and never invent decision IDs or attribute them to the operator.
