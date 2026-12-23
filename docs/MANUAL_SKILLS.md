@@ -1,5 +1,17 @@
 # Using and reviewing skills
 
+## Publishing Markdown reports
+
+Both specialist defaults use [`tbo-document-publishing`](../examples/skills/tbo-document-publishing/SKILL.md)
+for editorial review and Markdown preparation. The native `pdf` skill owns PDF operations.
+The installer does not install Python dependencies or enable missing native skills.
+For integration tests set `PDF_CREATE` to the trusted native `pdf_create.py` path.
+
+Existing profiles are not changed. Before fresh installation reselect saved choices
+that still name `tbo-markdown-pdf`. Resume interrupted installs with their original
+checkout. For a manual migration preserve local edits, verify native PDF availability
+and the new workflow, then retire the previous skill with explicit permission.
+
 ## Delivery and updates
 
 | Source | When files appear | What happens after an edit or deletion |

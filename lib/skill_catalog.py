@@ -137,8 +137,8 @@ class Demo(Planning):
                 original = digest(local)
             if name in ('tbo-skill-reviewer', 'tbo-linux-change-safety'):
                 local['SKILL.md'] += b'\nLocal example edit.\n'
-            if name == 'tbo-markdown-pdf':
-                local.pop('scripts/render.py')
+            if name == 'tbo-document-publishing':
+                local.pop('scripts/prepare.py')
             if name == 'tbo-hetzner-ansible-lab':
                 local = None
             if name == 'tbo-memory-reviewer':

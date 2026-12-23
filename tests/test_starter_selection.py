@@ -13,12 +13,17 @@ sys.path.insert(0, str(ROOT / 'lib'))
 ARCH = 'universal-system-architect'
 ADMIN = 'universal-system-administrator'
 COMMON = {'tbo-workspace-manager', 'tbo-workspace-git', 'tbo-ansible-role-template',
-          'tbo-hetzner-ansible-lab', 'tbo-markdown-pdf', 'tbo-skill-reviewer',
+          'tbo-hetzner-ansible-lab', 'tbo-document-publishing', 'tbo-skill-reviewer',
           'tbo-memory-reviewer',
           'tbo-linux-package-verification', 'tbo-security-standards-verification'}
 
 
 class Selection(unittest.TestCase):
+    def test_publishing_replaces_legacy_exporter(self):
+        self.assertFalse((ROOT / 'examples/skills/tbo-markdown-pdf/SKILL.md').exists())
+        for path in ('SKILL.md', 'scripts/prepare.py'):
+            self.assert_skill_delivery('tbo-document-publishing', relative=path)
+
     def test_shipping_bundles(self):
         import starter
         self.assertEqual(starter.resolve(ROOT, 'none'), {})
@@ -28,7 +33,7 @@ class Selection(unittest.TestCase):
             plan = starter.resolve(ROOT, role)
             self.assertEqual({k for k in plan if not k.startswith('skills/')}, {'SOUL.md', 'workspace/AGENTS.md'})
             self.assertEqual({k.split('/')[1] for k in plan if k.startswith('skills/')}, COMMON | extra)
-            self.assertIn('skills/tbo-markdown-pdf/scripts/render.py', plan)
+            self.assertIn('skills/tbo-document-publishing/scripts/prepare.py', plan)
             self.assertTrue(all(isinstance(value, str) for value in plan.values()))
         self.assertNotEqual(starter.resolve(ROOT, ARCH)['SOUL.md'], starter.resolve(ROOT, ADMIN)['SOUL.md'])
 
