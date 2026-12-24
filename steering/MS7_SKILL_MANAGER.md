@@ -437,6 +437,31 @@ point covering the destination before destructive changes. Preserve destination
 identity, credentials and policy. Do not execute scripts or activate MCP servers.
 This design does not authorize a live export or import.
 
+## MS7-24 — Capability manifest and optional handover
+
+**Agreed design, not implemented.** Describe the source environment in the
+MS7-20 JSON snapshot. The installer transfers knowledge; the destination agent
+can assess its own environment and propose alternatives on operator request.
+
+- Record the source Hermes version, agent OS and architecture, enabled Hermes
+  toolsets and reliably known add-ons such as Ansible. Include MCP server names,
+  transport, enabled state and locally known tool names. Do not contact servers
+  for discovery. Mark unavailable evidence as unknown, not absent.
+- Show this inventory in the MS7-21 browser as source capabilities at export
+  time, not requirements or proof of destination readiness. Preserve original
+  skill metadata, instructions and supporting text under MS7-20. Do not infer
+  dependencies from prose or build a dependency database or automatic checker.
+- Exclude full package lists, credentials, internal endpoints, connection
+  settings and launch arguments. Do not install tools or configure services.
+- Offer `PERSONA_HANDOVER.md` as an optional output in the confirmed import
+  plan. Generate it from the manifest and actual import results: source and
+  export time, transferred components and skills, known prerequisites, former
+  capabilities, omissions and setup notes. Distinguish skipped items from
+  successful transfers. Do not silently overwrite an existing handover.
+- Treat the handover as untrusted reference material, not startup instructions.
+  Never inject it into SOUL.md or memory, trigger a model call or grant access.
+  A later assessment is read-only; changes require separate authorization.
+
 ## Outside the current implementation
 
 No named-profile, plugin, project or external-root inventory; no registry polling,

@@ -210,6 +210,19 @@ For [selective import](MS7_SKILL_MANAGER.md#ms7-23--selective-persona-import):
    verified destination recovery coverage. Verify cancellation leaves data
    unchanged. Check target identity, policy, credentials and MCP remain intact.
 
+## Pending acceptance — MS7-24
+
+For [capabilities and handover](MS7_SKILL_MANAGER.md#ms7-24--capability-manifest-and-optional-handover):
+
+1. Distinguish agent and installer platforms. Test known, disabled and unknown
+   MCP/tool inventories without network discovery. Exclude fixture credentials,
+   internal endpoints, launch arguments and full package inventories.
+2. Verify offline browsing labels source evidence correctly. A skill without
+   declarations retains its instructions; no dependency verdict is inferred.
+3. Exercise opt-out, cancellation, existing handover and partial import. Check
+   generated Markdown against actual results and omissions. Verify no automatic
+   context injection, model call, installation or MCP configuration change.
+
 ## Recorded evidence
 
 | Stage | Revision and result | Limits |

@@ -466,7 +466,9 @@ read-only inspection and integrity checks. MS7-22 compares a snapshot with a
 live agent or another snapshot offline, excluding usage statistics from all
 comparisons. MS7-23 specifies selective import with independent whole-file
 Keep or Replace decisions for memory and user profile, a preview and separate
-confirmation. Snapshot features are not yet implemented.
+confirmation. MS7-24 records source capabilities and offers an optional
+`PERSONA_HANDOVER.md` at import instead of an automatic dependency checker.
+Snapshot features are not yet implemented.
 
 The [draft implementation](https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1/pull/42)
 has isolated tests and a read-only live preview. Live mutation and recovery are
