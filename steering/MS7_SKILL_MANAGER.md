@@ -187,6 +187,12 @@ the current `D` shortcut for details. Keep `F` contextual to each view.
   including the all-files view. Show metadata only for binary files. Explain
   limits and omissions explicitly; never present partial output as complete.
 
+## MS7-15 — Withdrawn
+
+No separate Needs Review filter, shortcut or review flag. Use the existing
+state filters and search, plus the ordering specified in MS7-11. No new
+acceptance case is required. Keep this ID reserved.
+
 ## MS7-18 — Update or Reset for packages with local-only files
 
 **Agreed behavior, not implemented or accepted.** This defines the choice for
@@ -227,7 +233,6 @@ Review one item at a time. Keep reserved IDs stable as decisions are recorded.
 
 | ID | Topic |
 | --- | --- |
-| MS7-15 | Needs Review filter |
 | MS7-16 | Stock execution path and native Hermes behavior |
 | MS7-17 | TBO execution path and compatibility with existing actions and plans |
 
