@@ -139,6 +139,16 @@ once the corresponding execution path is agreed. See the [decision table](MS7_SK
 4. Verify bulk updates bypass neither the individual choice nor the recovery
    confirmation. Hub and Custom packages remain untouched.
 
+## Pending scope — MS7-19
+
+The [persona portability goal](MS7_SKILL_MANAGER.md#ms7-19--portable-persona-snapshot)
+is agreed; detailed acceptance cases are not. A future isolated trial should
+use a different installation and synthetic data. Verify knowledge and skill
+discovery in a new session, report missing dependencies, and distinguish copied
+files from demonstrated capabilities. Check that project files, binaries and
+credentials stay out and no MCP connection starts as a side effect. No trial
+has been performed.
+
 ## Recorded evidence
 
 | Stage | Revision and result | Limits |

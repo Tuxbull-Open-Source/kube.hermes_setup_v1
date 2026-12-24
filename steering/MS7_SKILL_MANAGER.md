@@ -307,6 +307,24 @@ also have dropped a previously shipped file.
   Never use it to resolve `Modified`, `Diverged` or local-only files. Hub and
   Custom packages are out of scope.
 
+## MS7-19 — Portable persona snapshot
+
+**Agreed goal only.** Transfer an agent's learned knowledge, personality and
+skills to another Hermes installation without transferring its technical
+environment. The operator should be able to tell what the destination can use
+immediately, what was omitted and which dependencies must be provided separately.
+
+The starting scope is skills, `SOUL.md`, `memories/USER.md`, `memories/MEMORY.md`
+and an inventory of MCP servers. An inventory is not a connection configuration
+or authorization to run a server. Exclude project trees, binaries, credentials
+and runtime environments. Treat even plain-text knowledge as sensitive.
+This is a portability feature, not a replacement for Velero disaster recovery.
+
+**Open for discussion:** package contents by source, handling of scripts and
+local additions, optional metadata, file format, import conflicts and verification.
+No export, import, expansion of write permissions or implementation is approved
+by recording this goal.
+
 ## Outside the current implementation
 
 No named-profile, plugin, project or external-root inventory; no registry polling,
