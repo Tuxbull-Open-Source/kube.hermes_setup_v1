@@ -139,15 +139,19 @@ once the corresponding execution path is agreed. See the [decision table](MS7_SK
 4. Verify bulk updates bypass neither the individual choice nor the recovery
    confirmation. Hub and Custom packages remain untouched.
 
-## Pending scope — MS7-19
+## Pending acceptance — MS7-19
 
-The [persona portability goal](MS7_SKILL_MANAGER.md#ms7-19--portable-persona-snapshot)
-is agreed; detailed acceptance cases are not. A future isolated trial should
-use a different installation and synthetic data. Verify knowledge and skill
-discovery in a new session, report missing dependencies, and distinguish copied
-files from demonstrated capabilities. Check that project files, binaries and
-credentials stay out and no MCP connection starts as a side effect. No trial
-has been performed.
+Use one synthetic snapshot on separate disposable destinations for both
+[import modes](MS7_SKILL_MANAGER.md#one-snapshot-two-import-modes). No trial has been performed.
+
+1. Compare proposed selections before any writes. Verify Migration offers
+   available user, learning and usage data. Clone must allow independent opt-in
+   for user and learning data but never copy source usage or clear target counts.
+2. Verify that absent components are reported, deselected data stays untouched
+   and cancellation makes no changes. Preserve destination identity and policy.
+3. Check that project files, binaries and credentials stay out and no MCP
+   connection starts. Verify knowledge and skill discovery in a new session,
+   report missing dependencies and distinguish copied files from working capabilities.
 
 ## Recorded evidence
 

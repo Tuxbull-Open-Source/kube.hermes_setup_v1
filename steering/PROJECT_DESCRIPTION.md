@@ -457,7 +457,9 @@ agreed requirements, not a declaration of implementation or acceptance.
 
 MS7-19 adds a [persona portability goal](MS7_SKILL_MANAGER.md#ms7-19--portable-persona-snapshot):
 transfer learned knowledge, personality and skills to another installation
-without copying the source environment. The detailed scope remains open.
+without copying the source environment. One snapshot supports Migration and
+Clone, with component selection at import and the destination's technical
+identity preserved. The detailed payload and format remain open.
 
 The [draft implementation](https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1/pull/42)
 has isolated tests and a read-only live preview. Live mutation and recovery are

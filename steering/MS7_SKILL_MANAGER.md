@@ -309,7 +309,7 @@ also have dropped a previously shipped file.
 
 ## MS7-19 — Portable persona snapshot
 
-**Agreed goal only.** Transfer an agent's learned knowledge, personality and
+**Agreed goal and import modes, not implemented.** Transfer an agent's learned knowledge, personality and
 skills to another Hermes installation without transferring its technical
 environment. The operator should be able to tell what the destination can use
 immediately, what was omitted and which dependencies must be provided separately.
@@ -320,10 +320,27 @@ or authorization to run a server. Exclude project trees, binaries, credentials
 and runtime environments. Treat even plain-text knowledge as sensitive.
 This is a portability feature, not a replacement for Velero disaster recovery.
 
+### One snapshot, two import modes
+
+Use the same export format for both workflows. Choose the mode at import time,
+then review the individual components before confirming. The mode proposes a
+selection, not permission to overwrite the destination. Report missing components
+and do not invent absent history.
+
+| Component | Migration: continue the same agent | Clone: start a new agent |
+| --- | --- | --- |
+| Personality, long-term memory and skills | Selected | Selected |
+| User profile | Selected | Optional, off by default |
+| Learning history, when present | Selected | Optional, off by default |
+| Usage statistics, when present | Selected | Do not import source usage |
+| Technical identity, credentials and security policy | Keep destination | Keep destination |
+
+Clone must not clear existing destination counters. A new clone starts its own
+usage history. Neither mode activates MCP connections or grants permissions.
+
 **Open for discussion:** package contents by source, handling of scripts and
-local additions, optional metadata, file format, import conflicts and verification.
-No export, import, expansion of write permissions or implementation is approved
-by recording this goal.
+local additions, optional metadata fields, file encoding, import conflicts and
+verification. This design does not authorize a live export, import or deployment.
 
 ## Outside the current implementation
 
