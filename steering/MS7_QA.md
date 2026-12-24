@@ -168,6 +168,22 @@ No export or import test has been performed.
    environment fixtures. Confirm their contents are absent and omissions are
    reported. A partial package must not be described as fully restorable.
 
+## Pending acceptance — MS7-21
+
+Test the [offline browser](MS7_SKILL_MANAGER.md#ms7-21--interactive-offline-snapshot-browser)
+with synthetic snapshots. No implementation or test pass is claimed.
+
+1. Without a configured instance, agent or network, open the overview, filter
+   and sort skills, inspect files, browse memory and dependencies, search text,
+   toggle wrap, return and quit. No content should appear before explicit selection.
+2. Verify summary-only JSON and exit codes for valid input, warnings, invalid
+   input and CLI errors. Distinguish omitted files from corrupted files.
+3. Reject duplicate keys and paths, unsafe paths, unknown schemas, missing
+   required fields, altered bytes and excessive inputs. Identify incomplete
+   packages without presenting them as ready to import.
+4. Include inert script and terminal-control fixtures. Verify no execution,
+   network access, persistent output, saved plan or modification of input bytes.
+
 ## Recorded evidence
 
 | Stage | Revision and result | Limits |

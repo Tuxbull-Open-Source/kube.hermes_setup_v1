@@ -362,7 +362,33 @@ time. Both MS7-19 import modes consume the same document.
   Never execute scripts automatically or overwrite destination files merely
   because they are present in the snapshot. Checksums do not establish trust.
 
-Optional metadata, inspection, import conflicts and security controls remain
+## MS7-21 — Interactive offline snapshot browser
+
+**Agreed design, not implemented.** `bash maintenance.sh persona inspect FILE`
+opens a read-only browser. It requires the installer and its local runtime,
+not an instance configuration, running agent, Kubernetes access or network.
+
+- First show format, schema, export time, size, source versions, component and
+  skill counts by source, omissions, scripts and validation results. Treat
+  recorded state as export-time evidence, not a check of the destination.
+- `S` opens the searchable, filterable and sortable skill list. `Enter` opens
+  details and the file inventory with sizes, timestamps and checksum results.
+  `M` opens the personality, user profile and memory list. `D` shows declared
+  dependencies without contacting any provider. `B` returns and `Q` exits.
+- Display unmasked text only on deliberate selection in a private terminal.
+  Support scrolling, search and `W` for wrapping. Escape terminal controls.
+  Never execute or interpret snapshot instructions or scripts, follow external
+  references, install, import, edit, save a plan or persist viewed content.
+- Bound input size, nesting, file counts and lengths. Validate JSON, schema,
+  required fields, unique keys and paths, safe relative paths, package structure
+  and per-file SHA-256. Reject malformed or unsupported snapshots and mismatched
+  hashes. Identify incomplete or invalid packages and block their import. Report
+  omissions and missing optional information separately. Integrity is not trust.
+- `--json` returns only a machine-readable validation summary, never file bodies.
+  Exit 0 for valid input with optional warnings, 1 for failed validation and 2
+  for CLI misuse. No signing, encryption or key management in this feature.
+
+Destination comparison, import conflicts and further security controls remain
 open for discussion. This design does not authorize a live export or import.
 
 ## Outside the current implementation
