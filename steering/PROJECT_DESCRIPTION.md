@@ -462,7 +462,9 @@ Clone, with component selection at import and the destination's technical
 identity preserved. MS7-20 specifies a single versioned UTF-8 JSON document
 containing eligible text files from all installed default-profile skills,
 including unmodified Stock packages. MS7-21 specifies interactive offline,
-read-only inspection and integrity checks. Snapshot features are not yet implemented.
+read-only inspection and integrity checks. MS7-22 compares a snapshot with a
+live agent or another snapshot offline, excluding usage statistics from all
+comparisons. Snapshot features are not yet implemented.
 
 The [draft implementation](https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1/pull/42)
 has isolated tests and a read-only live preview. Live mutation and recovery are

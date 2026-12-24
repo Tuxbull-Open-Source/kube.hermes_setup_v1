@@ -184,6 +184,19 @@ with synthetic snapshots. No implementation or test pass is claimed.
 4. Include inert script and terminal-control fixtures. Verify no execution,
    network access, persistent output, saved plan or modification of input bytes.
 
+## Pending acceptance — MS7-22
+
+For [persona comparison](MS7_SKILL_MANAGER.md#ms7-22--read-only-persona-comparison):
+
+1. Compare snapshot → agent and offline snapshot → snapshot. Reverse inputs
+   and verify Added/Removed direction, filters, conflicts and omission handling.
+2. Change only Usage Count and Last Used. Expect no differences or statistics
+   comparison in the UI or JSON; confirm both remain visible in inspection.
+   Timestamp-only changes must not count as content edits.
+3. Check text and skill changes, line counts, activation and dependencies.
+   Verify bounded, escaped diffs, summary-only JSON and no writes or execution.
+   Reject invalid snapshots and distinguish unavailable data from removal.
+
 ## Recorded evidence
 
 | Stage | Revision and result | Limits |

@@ -388,7 +388,28 @@ not an instance configuration, running agent, Kubernetes access or network.
   Exit 0 for valid input with optional warnings, 1 for failed validation and 2
   for CLI misuse. No signing, encryption or key management in this feature.
 
-Destination comparison, import conflicts and further security controls remain
+- Show recorded Usage Count and Last Used in skill details when available.
+
+## MS7-22 — Read-only persona comparison
+
+**Agreed design, not implemented.** Compare a validated snapshot against the
+configured live agent (`bash maintenance.sh persona diff FILE`) or compare two
+validated snapshots fully offline (`bash maintenance.sh persona diff OLD NEW`).
+Always label the direction: first snapshot → live agent or second snapshot.
+
+- Start with differences only. Offer All, Added, Modified, Removed and Conflict
+  filters. Distinguish Identical, Unknown and Excluded. An explicitly omitted
+  file is not a removal; incomplete evidence is not proof of absence.
+- Compare SOUL.md, MEMORY.md and USER.md as text, skill file trees by content,
+  and activation and declared MCP/dependency inventories separately. Reuse
+  MS7-13/14 file details, line statistics and bounded, terminal-safe colour
+  diffs on explicit selection. Timestamps alone do not mark content modified.
+- Never compare Usage Count or Last Used, including in totals, filters or JSON.
+  No statistics comparison view. Retain inspection and MS7-19 transfer rules.
+- Apply MS7-21 input safeguards. Return summaries only with `--json`. Never
+  execute snapshot code, merge, invoke a model, save a plan or apply changes.
+
+Import conflicts and further security controls remain
 open for discussion. This design does not authorize a live export or import.
 
 ## Outside the current implementation
