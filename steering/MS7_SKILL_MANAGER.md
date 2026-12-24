@@ -193,11 +193,38 @@ No separate Needs Review filter, shortcut or review flag. Use the existing
 state filters and search, plus the ordering specified in MS7-11. No new
 acceptance case is required. Keep this ID reserved.
 
+## MS7-16 — Native Hermes adapter for Stock actions
+
+**Agreed design (option B), not implemented or qualified.** Keep MS7-08 as the
+current boundary. Once qualified, allow individual `Update` and `Reset` for
+verified Stock packages through a separate adapter, never through the TBO writer.
+No Stock install, removal or bulk update. Hub and Custom stay read-only.
+
+- Run a version-checked Python adapter in the gateway's Hermes environment.
+  Reuse native Hermes package, fingerprint and tracking functions. Verify the
+  supported implementation, required interfaces and metadata formats before
+  planning and again before apply. A matching function name alone is not proof
+  of compatibility. On uncertainty, explain why Stock is read-only and keep
+  inspection available. Never fall back to hand-editing Hermes metadata.
+- Use only the selected package from the running image. Verify unique ownership,
+  canonical paths, safe file types and no Hub, external or category collision.
+  Do not execute package code, fetch remote content or invoke a global sync.
+  The native CLI reset is not a scoped substitute: it runs a general sync.
+- Reuse the MS7-09 plan, drift checks and confirmation, with the MS7-18 choice
+  bound to the exact package and reference. Refuse concurrent or unsafe writes.
+  Preserve local-only files on Update; Reset restores the exact image copy.
+- Track the unmodified image package as baseline, never the combined tree with
+  local additions. Verify installed contents, manifest and reference inventory
+  after apply. Do not change other packages, Hub registrations or usage counters.
+  If files and tracking cannot be reconciled, preserve evidence and block blind
+  retries. Compatibility requires isolated tests with real Hermes, including a
+  subsequent native sync. No live change is authorized by this specification.
+
 ## MS7-18 — Update or Reset for packages with local-only files
 
 **Agreed behavior, not implemented or accepted.** This defines the choice for
 Stock and TBO skills. It does not expand the current MS7-08 write boundary.
-Stock remains read-only until its execution path is separately agreed and tested.
+Stock remains read-only until the MS7-16 adapter is implemented and qualified.
 
 A local-only file is present in the installed package but absent from the
 selected reference (running image for Stock, installer checkout for TBO).
@@ -233,7 +260,6 @@ Review one item at a time. Keep reserved IDs stable as decisions are recorded.
 
 | ID | Topic |
 | --- | --- |
-| MS7-16 | Stock execution path and native Hermes behavior |
 | MS7-17 | TBO execution path and compatibility with existing actions and plans |
 
 ## Outside the current implementation

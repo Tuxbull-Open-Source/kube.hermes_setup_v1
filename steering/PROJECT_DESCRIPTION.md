@@ -449,9 +449,9 @@ MS7-11 specifies read-only package and usage metadata with sorting. MS7-12 uses
 existing fingerprints and current reference files without a historical archive.
 MS7-13 defines file comparisons, UTC modification times and change statistics.
 MS7-14 specifies an on-demand, read-only color diff with switchable wrapping.
-MS7-18 specifies the Update/Reset choice for local-only files. These decisions
-do not enable Stock writes. MS7-15 was withdrawn. MS7-16 and MS7-17 remain
-discussion items.
+MS7-15 was withdrawn. MS7-16 specifies a version-checked native Hermes adapter
+for individual Stock updates and resets. Stock remains read-only until qualified.
+MS7-18 defines how to handle local-only files. MS7-17 remains open for discussion.
 
 The [draft implementation](https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1/pull/42)
 has isolated tests and a read-only live preview. Live mutation and recovery are

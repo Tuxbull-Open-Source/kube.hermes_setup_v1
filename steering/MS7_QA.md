@@ -84,6 +84,25 @@ No live content or credentials are required. These checks are pending.
 4. Exercise binary files, symlinks, input and aggregate output limits at and
    beyond each boundary. Every omission must be visible. No Hub or Custom diff.
 
+## Pending acceptance — MS7-16
+
+Test the [Stock adapter](MS7_SKILL_MANAGER.md#ms7-16--native-hermes-adapter-for-stock-actions)
+in disposable profiles using the actual Hermes implementation for each supported
+version. No version is qualified by this design decision alone.
+
+1. Verify unsupported versions, missing functions, incompatible metadata and a
+   version change between plan and apply prevent writes but not inspection.
+2. Verify ambiguous ownership, Hub aliases, external shadows, unsafe paths,
+   concurrent changes and stale plans block writes. Stock must not enter the
+   TBO writer, bulk update, install or removal paths.
+3. Run both MS7-18 strategies. Compare the full result and verify that the
+   native baseline and shipped reference list describe only the image package.
+   Confirm no global sync during apply and unchanged unrelated packages, usage
+   records and Hub registrations. Then test a separate native sync against a
+   changed image fixture and document how retained additions are handled.
+4. Interrupt between package replacement and tracking updates. Require explicit
+   reporting of the uncertain result, retained evidence and no automatic retry.
+
 ## Pending acceptance — MS7-18
 
 **Specification only. No implementation, test pass or live approval claimed.**
