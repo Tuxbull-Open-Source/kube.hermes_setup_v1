@@ -25,6 +25,21 @@ The test links identify relevant coverage, not proof of every live scenario.
 | MS7-09 | Check cancel, save, reopen, clear, target drift, changed files, abandoned staging and lost acknowledgements. No implicit apply or blind retry. | [Apply](../tests/test_skill_apply.py), [selection](../tests/test_skill_selection.py) |
 | MS7-10 | Check invalid paths, symlink markers, malformed locks, private fixture strings and a package named like a confirmation panel. Verify no private content is displayed or action confirmed by a name. | [Inventory](../tests/test_skill_inventory.py) |
 
+## Pending acceptance — MS7-11
+
+**Specification only.** Use disposable fixtures for [metadata and sorting](MS7_SKILL_MANAGER.md#ms7-11--package-metadata-usage-and-sorting).
+
+1. Cover Stock, TBO, Hub and Custom packages, duplicate names, absent packages,
+   explicit zero, missing fields, malformed values and an unreadable usage file.
+   Inventory remains usable. Unknown usage never appears as zero or as never used.
+2. Verify UTC conversion, list and detail precision, narrow layout and the three
+   learning fields. Change a nested reference and a generated cache separately;
+   only the reference affects package count, size or latest modification time.
+3. Cycle all seven orders with `O` while filtered. Check numeric order with
+   0, 2 and 10, unknown values last, stable ties and unchanged plan selections.
+4. Open details, sort and quit. Compare telemetry and saved plan bytes before
+   and after. Changing only telemetry must not affect eligibility or stale a plan.
+
 ## Pending acceptance — MS7-18
 
 **Specification only. No implementation, test pass or live approval claimed.**

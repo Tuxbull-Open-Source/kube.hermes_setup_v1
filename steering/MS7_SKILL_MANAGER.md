@@ -71,6 +71,33 @@ The three inputs are the recorded baseline, installed copy and available copy
   Preserve evidence after uncertain delivery; never infer rollback or retry blindly.
   See [planning and recovery](../docs/CMD_MAINTENANCE.md#planning-tbo-changes).
 
+## MS7-11 — Package metadata, usage and sorting
+
+**Agreed behavior, not yet implemented or accepted.** Extend the live inventory
+for all sources without expanding write access. Keep the existing identity,
+category, source, state and activation information.
+
+| Display | Evidence | Location |
+| --- | --- | --- |
+| `USED`, `LAST USED` | Native `use_count` and `last_used_at` | List and details; details only on narrow terminals |
+| Files, size, last modified | Count regular package files, sum their logical sizes and take the latest file modification time, including supporting files but excluding generated caches | Details |
+| Patch count, last patched, first seen | Native `patch_count`, `last_patched_at` and `first_seen_at` | Details |
+
+- Read the default profile's `skills/.usage.json` as optional, bounded, read-only
+  metadata. Match only unambiguous installed skills. Do not write counters,
+  persist a second history or expose the raw record. Missing or corrupt telemetry
+  must not block inventory. Show `0` only for an explicit zero and `–` for
+  missing, invalid or ambiguous values. Do not infer use from file timestamps.
+- Display dates in UTC (`YYYY-MM-DD` in the list, through seconds in details).
+  Uses are recorded loads, not completed tasks. First seen is not an install
+  date. Patch events are not a complete file history. Omit separate view counters.
+- `O` cycles Name (default), Source, State, Most used, Least used, Last used
+  and Last modified. Show the current order. Sort counts numerically and dates
+  newest first. Keep unknown values last, including for Least used. Break ties
+  by name and relative path. Preserve the active filter, search and plan.
+- Never use usage or timestamps to infer provenance, decide updates, select
+  deletions or invalidate a saved plan. Comparison remains content-based.
+
 ## MS7-18 — Update or Reset for packages with local-only files
 
 **Agreed behavior, not implemented or accepted.** This defines the choice for
@@ -107,11 +134,10 @@ also have dropped a previously shipped file.
 
 ## Discussion queue — proposals, not approved features
 
-Review one item at a time. The IDs are reserved so MS7-18 can be discussed first.
+Review one item at a time. Keep reserved IDs stable as decisions are recorded.
 
 | ID | Topic |
 | --- | --- |
-| MS7-11 | Package metadata and timestamps: which values are reliable and where to display them |
 | MS7-12 | Reference version and comparison evidence |
 | MS7-13 | File inventory and change statistics |
 | MS7-14 | On-demand, protected unified diff |
