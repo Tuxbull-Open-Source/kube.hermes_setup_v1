@@ -474,8 +474,9 @@ MS7-26 keeps export and planning online, with offline import writes and
 verification followed by gateway and consumer health checks. MS7-27 gates
 compatibility on schema support and retains destination skill ownership and
 update references. MS7-28 defaults exports to the active installer's `personas/`
-and offers `--global` for per-user storage. `persona list` combines only these
-two locations. Snapshot features are not yet implemented.
+and offers `--global` for per-user storage. MS7-29 combines only these two
+locations in `persona manage`, following Skill Manager navigation without a
+separate listing command. Snapshot features are not yet implemented.
 
 The [draft implementation](https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1/pull/42)
 has isolated tests and a read-only live preview. Live mutation and recovery are

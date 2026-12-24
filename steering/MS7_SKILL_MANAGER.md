@@ -534,14 +534,35 @@ Use `persona-<namespace>-<UTC YYYYMMDDTHHMMSSZ>.json` for generated names and
 store an optional `--note` in metadata. Create private storage directories
 with mode `0700` and files with `0600` per MS7-25.
 
-`persona list` reads only direct regular JSON files in these two locations.
+`persona manage` reads only direct regular JSON files in these two locations.
 Never follow symlinks, recurse, scan sibling installers, repositories or other
 profiles, or remember extra search paths from `--output`. Missing directories
 are empty; listing must not create them. Global entries intentionally shared
 by other setups of the same user remain visible. Show Setup/Global, namespace,
 UTC time, skill count, size and note. Keep equal filenames distinct by location.
-Bind selection to the exact file; Enter inspects, D compares and I opens the
-MS7-23 import preview, never Apply. No database, retention or background job.
+Bind selection to the exact file. No database, retention or background job.
+
+## MS7-29 — Interactive Persona Manager
+
+**Agreed design, not implemented.** `bash maintenance.sh persona manage` is
+the sole snapshot overview. Do not add a separate `list` subcommand or alias.
+Keep `export`, `inspect`, `diff` and `import` independently callable. Show the
+MS7-28 inventory even when live agent details are unavailable. Only actions
+that require a live target depend on its availability.
+
+- Follow MS7-17 navigation in full-screen and line modes. Arrows navigate,
+  `Enter` inspects, `Space` opens contextual actions, `/` searches, `F` filters
+  and `E` starts export even with no snapshots. Preserve selection, scroll,
+  search, filter and ordering on return. `Q` quits from the overview only.
+- Offer eligible actions: inspect, compare with the current agent or another
+  snapshot, preview import, copy to the opposite store, delete or return.
+  Focus a safe action. `Enter` selects; `Esc`, `B` or `Q` dismisses the menu.
+  Opening it or repeating `Space` must never write. Import still requires the
+  separate MS7-23 confirmation. Reuse the direct commands' validation rules.
+- Identify the exact source and destination for copies. Preserve the original,
+  enforce MS7-25 protections and never silently overwrite. Require explicit
+  confirmation naming the file and store before deleting a single snapshot.
+  Reject changed selections and refresh the overview after operations.
 
 ## Outside the current implementation
 

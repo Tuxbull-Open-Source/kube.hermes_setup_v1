@@ -267,12 +267,24 @@ For [snapshot storage](MS7_SKILL_MANAGER.md#ms7-28--setup-and-global-snapshot-st
 1. Invoke from outside the checkout. Verify setup default, Git exclusion,
    global opt-in, explicit output, mutually exclusive flags, timestamp, note,
    private modes and exactly one output per export.
-2. Use two installer roots and a shared per-user store. Verify each list shows
+2. Use two installer roots and a shared per-user store. Verify each manager shows
    only its own setup plus global entries. Exclude nested files, symlinks,
    foreign profiles and arbitrary output paths. Do not create missing stores.
 3. Give both stores identical filenames with different contents. Verify source
    labels and exact selection for inspection, comparison and import preview;
    selecting import must not write or interrupt the gateway.
+
+## Pending acceptance — MS7-29
+
+For the [Persona Manager](MS7_SKILL_MANAGER.md#ms7-29--interactive-persona-manager):
+
+1. Verify one `manage` overview, no separate listing command, and direct export,
+   inspect, diff and import. Test offline browsing and export from an empty view.
+2. Check MS7-17 navigation in both modes, preserved filters and selection, safe
+   defaults, repeated Space, cancellation and import preview without writes.
+3. Exercise copying in both directions, collisions, changed selections and
+   explicit deletion with duplicate filenames. Check private modes, unchanged
+   originals on copy, isolation of the other store on delete and refreshed rows.
 
 ## Recorded evidence
 
