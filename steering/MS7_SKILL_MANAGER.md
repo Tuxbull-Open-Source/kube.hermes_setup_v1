@@ -334,12 +334,18 @@ and do not invent absent history.
 | --- | --- | --- |
 | Personality, long-term memory and skills | Selected | Selected |
 | User profile | Selected | Optional, off by default |
-| Learning history, when present | Selected | Optional, off by default |
-| Usage statistics, when present | Selected | Do not import source usage |
+| Skill activity counters | Reset to zero on import | Reset to zero on import |
 | Technical identity, credentials and security policy | Keep destination | Keep destination |
 
-Clone must not clear existing destination counters. A new clone starts its own
-usage history. Neither mode activates MCP connections or grants permissions.
+For every installed or replaced skill, reset `use_count`, `view_count` and
+`patch_count` to zero, including existing destination counts. Clear associated
+last-event timestamps; do not import historical first-seen dates. Show the reset
+in the preview. Neither mode offers a statistics or learning-history choice.
+Snapshot statistics remain available for inspection only. Never copy or merge
+source ledgers, generation markers or management state. Verify the reset before
+restart. Keep, Skip and unrelated skills retain their counters. This rule applies
+only to persona import, not Skill Manager operations. Neither mode activates MCP
+connections or grants permissions.
 
 ## MS7-20 — Persona export format and skill contents
 

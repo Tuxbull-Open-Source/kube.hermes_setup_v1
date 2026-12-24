@@ -149,9 +149,11 @@ once the corresponding execution path is agreed. See the [decision table](MS7_SK
 Use one synthetic snapshot on separate disposable destinations for both
 [import modes](MS7_SKILL_MANAGER.md#one-snapshot-two-import-modes). No trial has been performed.
 
-1. Compare proposed selections before any writes. Verify Migration offers
-   available user, learning and usage data. Clone must allow independent opt-in
-   for user and learning data but never copy source usage or clear target counts.
+1. Verify Migration preselects the user profile and Clone makes it opt-in.
+   In both modes preview the mandatory reset. Seed nonzero source and target
+   statistics; verify installed and replaced skills have zero use, view and
+   patch counts and no previous last-event timestamps before restart. Confirm
+   Keep, Skip and unrelated entries remain unchanged. Never copy source ledgers.
 2. Verify that absent components are reported, deselected data stays untouched
    and cancellation makes no changes. Preserve destination identity and policy.
 3. Check that project files, binaries and credentials stay out and no MCP

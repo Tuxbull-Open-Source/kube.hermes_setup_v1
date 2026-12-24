@@ -460,7 +460,8 @@ MS7-19 adds a [persona portability goal](MS7_SKILL_MANAGER.md#ms7-19--portable-p
 transfer learned knowledge, personality and skills to another installation
 without copying the source environment. One snapshot supports Migration and
 Clone, with component selection at import and the destination's technical
-identity preserved. MS7-20 specifies a single versioned UTF-8 JSON document
+identity preserved. Both modes reset all activity counters of imported skills
+to zero, leaving skipped skills untouched. MS7-20 specifies a single versioned UTF-8 JSON document
 containing eligible text files from all installed default-profile skills,
 including unmodified Stock packages. MS7-21 specifies interactive offline,
 read-only inspection and integrity checks. MS7-22 compares a snapshot with a
