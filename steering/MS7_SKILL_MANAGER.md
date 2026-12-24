@@ -435,9 +435,16 @@ deduplication or AI merge. Check destination limits; never silently truncate.
 
 Show the final plan including replacements and blocked items. Require explicit
 resolution or exclusion of selected conflicts and a separate Apply confirmation.
-Revalidate the target and plan before writing. Require a verified Velero recovery
-point covering the destination before destructive changes. Preserve destination
+Revalidate the target and plan before writing. Preserve destination
 identity, credentials and policy. Do not execute scripts or activate MCP servers.
+
+**Option C — advisory recovery information.** Recommend an offline Velero backup
+before overwriting data. Before Apply, show available destination backup evidence,
+including age, mode, completion, expiry, consistency and known restore-test status.
+Warn about online consistency limits. Distinguish no suitable point from Velero
+being unavailable or evidence being unknown. Completion is not proof of recovery.
+None of these backup conditions alone blocks import or adds a second confirmation,
+even on a fresh installation. Never create a backup automatically.
 This design does not authorize a live export or import.
 
 ## MS7-24 — Capability manifest and optional handover
@@ -491,8 +498,8 @@ file changes and retry reads within a bound. Report persistent instability
 as incomplete, never as a consistent point-in-time capture.
 
 - Keep the destination online for validation, comparison, selection, preview,
-  explicit confirmation and the required MS7-23 Velero recovery check. Cancel
-  or reject unmet prerequisites before downtime. No separate backup mechanism.
+  the advisory MS7-23 recovery summary and explicit confirmation. Cancel or
+  reject unmet non-backup prerequisites before downtime. No separate backup mechanism.
 - For a confirmed import, stop the gateway, verify exclusive write access and
   revalidate the destination against the plan before writing. Abort on drift.
   Apply only selected changes and verify their checksums while offline.

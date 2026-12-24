@@ -472,7 +472,8 @@ confirmation. MS7-24 records source capabilities and offers an optional
 MS7-25 specifies private `0600` plaintext exports with a confidentiality
 warning, no secret scanner and no automatic redaction of eligible content.
 MS7-26 keeps export and planning online, with offline import writes and
-verification followed by gateway and consumer health checks. MS7-27 gates
+verification followed by gateway and consumer health checks. Velero backup
+advice is non-blocking; explicit import confirmation remains mandatory. MS7-27 gates
 compatibility on schema support and retains destination skill ownership and
 update references. Portable import has separate permissions: eligible TBO
 packages absent from the target catalog and unregistered Hub packages may be

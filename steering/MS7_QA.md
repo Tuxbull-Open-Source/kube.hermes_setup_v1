@@ -211,9 +211,11 @@ For [selective import](MS7_SKILL_MANAGER.md#ms7-23--selective-persona-import):
 2. Keep MEMORY.md and replace USER.md, then reverse the choices. Check exact
    bytes, no merged entries, no model calls and rejection rather than truncation
    for oversized replacements.
-3. Reject stale plans, unconfirmed writes and destructive changes without
-   verified destination recovery coverage. Verify cancellation leaves data
+3. Reject stale plans and unconfirmed writes. Verify cancellation leaves data
    unchanged. Check target identity, policy, credentials and MCP remain intact.
+4. Exercise offline, online, expired, missing and inaccessible backup evidence.
+   Verify accurate advice before the regular Apply confirmation, no automatic
+   backup, no extra acknowledgement and no backup-only block on replacement.
 
 ## Pending acceptance — MS7-24
 
@@ -246,7 +248,8 @@ For [online export and offline import](MS7_SKILL_MANAGER.md#ms7-26--online-expor
 
 1. Export without Velero or gateway interruption. Simulate transient and
    persistent changes; verify bounded retries and explicit incompleteness.
-2. Verify preview, cancellation and failed recovery checks cause no downtime.
+2. Verify preview and cancellation cause no downtime. An unavailable Velero
+   check must not bypass normal confirmation or prevent an eligible import.
    Reject competing writers and post-confirmation drift before any write.
 3. Check offline writes and checksum verification precede replica restoration.
    Verify chat preservation and distinguish readiness from consumer health.
