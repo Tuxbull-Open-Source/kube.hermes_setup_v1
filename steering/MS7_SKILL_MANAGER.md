@@ -25,7 +25,7 @@ No next patch number has been assigned.
 | MS7-07 | `F` cycles All, Installed, TBO, Stock, Hub, Custom, Modified, Available, Disabled and Conflict. `/` searches names, categories, sources and states. `Enter` or `D` opens live details. Show the catalog group and file comparisons for TBO, read-only status for other packages. |
 | MS7-08 | Restrict planning and writes to eligible TBO catalog entries. Noncatalog skills remain read-only through selection, bulk update, saved-plan validation and apply. A conflicting path or registration blocks the affected target. |
 | MS7-09 | Keep first-install selection, local live planning and confirmed live apply separate. Preserve unrelated edits, existing delivery evidence and recovery safeguards. Viewing, filtering and quitting must not save a plan or change a skill. |
-| MS7-10 | Reuse existing Hermes and installer metadata. Bound traversal and responses, do not follow symlink directories or execute skill code, and do not send skill contents, credentials or registry URLs to the UI. No new service, provider integration or provenance database. |
+| MS7-10 | Reuse existing Hermes and installer metadata. Bound traversal and responses, do not follow symlink directories or execute skill code, and keep skill contents, credentials and registry URLs out of inventory responses. Only the explicitly requested MS7-14 viewer may display skill text. No new service, provider integration or provenance database. |
 
 ## Interpreting the inventory
 
@@ -161,6 +161,32 @@ Keep the complete path and timestamp accessible on narrow terminals.
 The preview describes MS7-18, not authorization to write. A missing line count
 alone does not make the file state unknown if its contents were compared safely.
 
+## MS7-14 — On-demand color unified diff
+
+**Agreed design, not implemented.** For Stock and TBO only, compare the current
+reference (`---`) to the installed copy (`+++`) with three context lines.
+`D` in the live list opens the file overview; `Enter` opens skill details and
+`F` there opens the file overview. From that overview, `Enter` requests one
+file and `A` requests all differences in the selected skill. This supersedes
+the current `D` shortcut for details. Keep `F` contextual to each view.
+
+- Show unmasked text on explicit request, without a reveal step. The viewer can
+  expose sensitive content; use a private terminal. Do not fetch text during
+  inventory, execute skill code, follow symlinks, log or persist diffs, export
+  files, edit, merge or apply changes. Escape untrusted terminal controls before
+  rendering. Only the viewer generates styling.
+- Use standard-library `difflib` and the existing terminal UI. Show additions
+  in green, removals in red, hunk headers in cyan and file headers in yellow.
+  Dim line numbers, reverse-highlight search hits and emphasize warnings.
+  Keep markers readable without color and honor `NO_COLOR`.
+- Wrap by default. `W` toggles wrapping; horizontal scrolling in unwrapped mode
+  must expose the full line. Preserve logical line numbers and diff markers.
+  Use arrows, Page Up/Down, Home/End, `N`/`P` for next/previous hunk, `/` for
+  search, `B` or Escape to go back and `Q` to quit.
+- Limit each input file to 512 KiB and each diff request to 1 MiB of output,
+  including the all-files view. Show metadata only for binary files. Explain
+  limits and omissions explicitly; never present partial output as complete.
+
 ## MS7-18 — Update or Reset for packages with local-only files
 
 **Agreed behavior, not implemented or accepted.** This defines the choice for
@@ -201,7 +227,6 @@ Review one item at a time. Keep reserved IDs stable as decisions are recorded.
 
 | ID | Topic |
 | --- | --- |
-| MS7-14 | On-demand, protected unified diff |
 | MS7-15 | Needs Review filter |
 | MS7-16 | Stock execution path and native Hermes behavior |
 | MS7-17 | TBO execution path and compatibility with existing actions and plans |

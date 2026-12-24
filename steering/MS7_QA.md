@@ -70,6 +70,20 @@ These are planned checks, not recorded passes.
 4. Verify Update and Reset previews against the decision table, including blocked
    paths. Confirm no eager content transfer at startup, persistent diff or write.
 
+## Pending acceptance — MS7-14
+
+Use synthetic Stock and TBO fixtures for the [diff viewer](MS7_SKILL_MANAGER.md#ms7-14--on-demand-color-unified-diff).
+No live content or credentials are required. These checks are pending.
+
+1. Verify list, detail and file shortcuts, single-file and all-files scope,
+   reference-to-installed direction, three context lines and hunk navigation.
+2. Check colors, monochrome and `NO_COLOR`. Toggle `W` on a long line, scroll
+   horizontally, search, resize and return. Confirm no text becomes inaccessible.
+3. Use a harmless mock token and terminal escape sequences. Verify unmasked
+   text only after explicit request, inert controls and no log, plan or file writes.
+4. Exercise binary files, symlinks, input and aggregate output limits at and
+   beyond each boundary. Every omission must be visible. No Hub or Custom diff.
+
 ## Pending acceptance — MS7-18
 
 **Specification only. No implementation, test pass or live approval claimed.**
