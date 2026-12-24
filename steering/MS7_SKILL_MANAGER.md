@@ -98,6 +98,32 @@ category, source, state and activation information.
 - Never use usage or timestamps to infer provenance, decide updates, select
   deletions or invalidate a saved plan. Comparison remains content-based.
 
+## MS7-12 — Current reference and comparison evidence
+
+**Agreed design.** Reuse the status logic in MS7-05. The comparison must work
+without retrieving an old image, checking out an earlier release or restoring
+a backup. Do not retain historical package contents or maintain a new baseline
+database. This does not remove recovery checks before destructive actions.
+
+| Source | Current reference | Baseline evidence, when available |
+| --- | --- | --- |
+| Stock | Bundled package in the running Hermes image | Existing Hermes manifest fingerprint |
+| TBO | Catalog package in the current installer checkout | Verified delivery receipt or existing skill history |
+
+- Identify the reference in details. Show the installed agent version or the
+  installer tag/revision when verifiable. Flag local checkout changes; never
+  imply that a tag describes uncommitted content. Use `Unknown` for missing evidence.
+- Report installed versus baseline, reference versus baseline and installed
+  versus reference as `Identical`, `Different` or `Unknown`. Use compatible
+  fingerprints only. A missing baseline does not prevent direct comparison
+  when both current packages are readable.
+- `Diverged` is a review state, not a technical failure. It does not identify
+  who changed a particular line. Any future diff compares only the current
+  reference with the installed copy. No historical diff or automatic merge.
+- Leave the installed copy intact unless the operator explicitly chooses an
+  authorized action. This requirement does not enable writes or change native
+  Hermes synchronization or Managed Learning policy.
+
 ## MS7-18 — Update or Reset for packages with local-only files
 
 **Agreed behavior, not implemented or accepted.** This defines the choice for
@@ -138,7 +164,6 @@ Review one item at a time. Keep reserved IDs stable as decisions are recorded.
 
 | ID | Topic |
 | --- | --- |
-| MS7-12 | Reference version and comparison evidence |
 | MS7-13 | File inventory and change statistics |
 | MS7-14 | On-demand, protected unified diff |
 | MS7-15 | Needs Review filter |

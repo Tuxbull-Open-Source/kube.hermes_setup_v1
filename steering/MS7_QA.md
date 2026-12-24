@@ -40,6 +40,21 @@ The test links identify relevant coverage, not proof of every live scenario.
 4. Open details, sort and quit. Compare telemetry and saved plan bytes before
    and after. Changing only telemetry must not affect eligibility or stale a plan.
 
+## Pending acceptance — MS7-12
+
+The existing state tests cover part of the [comparison design](MS7_SKILL_MANAGER.md#ms7-12--current-reference-and-comparison-evidence).
+The following checks remain open for the reference display:
+
+1. Use Stock and TBO fixtures with three distinct fingerprints but only two
+   current packages. Expect `Diverged`, three `Different` results and no request
+   for historical files, network sources or recovery media.
+2. Remove the baseline. Both historical comparisons must be `Unknown`. Verify
+   that direct equality and inequality remain distinguishable. Make a current
+   package unreadable and check that no equality is inferred from missing data.
+3. Check a running image, tagged checkout, untagged commit and locally edited
+   checkout. Verify reference labels and ensure that inspection changes neither
+   package, existing evidence nor plan. Do not attribute edits to an author.
+
 ## Pending acceptance — MS7-18
 
 **Specification only. No implementation, test pass or live approval claimed.**
