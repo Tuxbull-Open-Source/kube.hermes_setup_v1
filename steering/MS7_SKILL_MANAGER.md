@@ -444,7 +444,10 @@ including age, mode, completion, expiry, consistency and known restore-test stat
 Warn about online consistency limits. Distinguish no suitable point from Velero
 being unavailable or evidence being unknown. Completion is not proof of recovery.
 None of these backup conditions alone blocks import or adds a second confirmation,
-even on a fresh installation. Never create a backup automatically.
+even on a fresh installation. Warn when the latest eligible destination recovery
+point is **older than 24 hours** (UTC capture time; exactly 24 hours does not
+trigger the age warning). Report unknown age explicitly. Never automatically
+create a Velero backup. The MS7-26 local persona export is a separate prerequisite.
 This design does not authorize a live export or import.
 
 ## MS7-24 — Capability manifest and optional handover
@@ -499,9 +502,10 @@ as incomplete, never as a consistent point-in-time capture.
 
 - Keep the destination online for validation, comparison, selection, preview,
   the advisory MS7-23 recovery summary and explicit confirmation. Cancel or
-  reject unmet non-backup prerequisites before downtime. No separate backup mechanism.
+  reject unmet prerequisites before downtime. No separate backup engine.
 - For a confirmed import, stop the gateway, verify exclusive write access and
-  revalidate the destination against the plan before writing. Abort on drift.
+  revalidate the destination against the plan and pre-import snapshot before
+  writing. Abort on drift and require a fresh review and export.
   Apply only selected changes and verify their checksums while offline.
 - After successful verification restore the prior replica count. Report write
   verification, gateway readiness and a consumer-facing health check separately.
@@ -510,6 +514,30 @@ as incomplete, never as a consistent point-in-time capture.
   Never automatically start a partially written or unverified persona. Report
   the actual gateway state, affected items and concrete recovery steps; never
   report partial success as completion or trigger an automatic restore.
+
+### Pre-import protection — option D
+
+1. Preview is read-only. Once the operator proceeds with a validated import plan,
+   automatically export the **current destination persona** to the active
+   installer's private `personas/` directory, never the global store. Use a
+   unique `-pre-import.json` suffix, label it in the manager and retain it.
+   Reopen and validate the saved file. A failed, incomplete or unverifiable
+   export **must abort** before gateway shutdown or destination writes. Show
+   the cause and retry guidance; no override. Never overwrite another snapshot.
+2. Offer an isolated restore test of that exact snapshot, default Yes. Reuse
+   import reconstruction in a protected temporary tree, verify package structure,
+   file inventory and checksums, disclose omissions and clean up on every exit.
+   Do not execute content or touch the live persona. Record Passed, Failed or
+   Not performed against the tested snapshot. This does not test gateway startup.
+3. On test failure warn and offer Retry, Cancel or explicit Continue; a failed
+   export or invalid snapshot cannot use this exception. After passing or
+   skipping, offer the intended import, never automatic Apply. Retain staging,
+   operation locking, interruption detection and the offline checks above.
+4. On partial failure identify the retained snapshot, test result and actual
+   gateway state. Allow deliberate recovery with the gateway stopped using the
+   verified snapshot bound to the interrupted operation, without recursively
+   exporting the damaged state. Reconcile before writing; no automatic rollback
+   or resume. Reimport does not remove new packages or restore excluded content.
 
 ## MS7-27 — Persona compatibility and destination ownership
 

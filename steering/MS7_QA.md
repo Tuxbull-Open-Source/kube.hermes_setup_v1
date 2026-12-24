@@ -216,6 +216,9 @@ For [selective import](MS7_SKILL_MANAGER.md#ms7-23--selective-persona-import):
 4. Exercise offline, online, expired, missing and inaccessible backup evidence.
    Verify accurate advice before the regular Apply confirmation, no automatic
    backup, no extra acknowledgement and no backup-only block on replacement.
+5. Test the latest eligible destination Velero point below, at and above 24h.
+   Only the last triggers an age warning. Report unknown age separately; never
+   let a newer failed or foreign backup hide the warning.
 
 ## Pending acceptance — MS7-24
 
@@ -255,6 +258,14 @@ For [online export and offline import](MS7_SKILL_MANAGER.md#ms7-26--online-expor
    Verify chat preservation and distinguish readiness from consumer health.
 4. Inject interruption, partial writes and checksum failures. Check recovery
    guidance, no unsafe restart, no automatic restore and no false success.
+5. Simulate an unwritable local store, full disk, unstable capture and invalid
+   readback. Require hard abort with no override, downtime or live writes.
+6. Verify setup-local retention and labeling. Test the exact saved snapshot
+   in isolation, including success, skip, retry, failure, explicit continuation,
+   cancellation and cleanup. No test outcome implicitly confirms Apply.
+7. Interrupt a write. Verify controlled stopped-gateway recovery from the bound
+   snapshot without recursive export or automatic rollback. Reject stale or
+   substituted snapshots and report limits of persona-only recovery.
 
 ## Pending acceptance — MS7-27
 
