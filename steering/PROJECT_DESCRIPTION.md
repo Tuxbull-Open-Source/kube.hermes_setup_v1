@@ -463,7 +463,9 @@ Clone, with component selection at import and the destination's technical
 identity preserved. Both modes reset all activity counters of imported skills
 to zero, leaving skipped skills untouched. MS7-20 specifies a single versioned UTF-8 JSON document
 containing eligible text files from all installed default-profile skills,
-including unmodified Stock packages. MS7-21 specifies interactive offline,
+including unmodified Stock packages. Deliberately omitted binary resources
+trigger warnings without blocking import; read failures remain incomplete
+captures. MS7-21 specifies interactive offline,
 read-only inspection and integrity checks. MS7-22 compares a snapshot with a
 live agent or another snapshot offline, excluding usage statistics from all
 comparisons. MS7-23 specifies selective import with independent whole-file

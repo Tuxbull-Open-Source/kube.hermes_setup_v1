@@ -366,6 +366,13 @@ time. Both MS7-19 import modes consume the same document.
   and virtual environments. Report omissions by package and reason without
   exposing excluded content. Never present an incomplete package as fully
   restorable. Plain text may still contain sensitive information.
+- **Option B:** ignore routine cache exclusions for readiness. Record deliberately
+  excluded binary resources (e.g. PDFs, images and templates) by safe relative
+  path and reason. Warn in inspection, import preview and the handover that
+  functionality may be limited. These omissions alone neither block import nor
+  invalidate a pre-import export or its isolated reconstruction test. Never
+  interpret omissions as instructions to delete destination assets. A read
+  failure is an incomplete capture, not an intentional exclusion.
 - Included content must be available offline without fetching old images,
   repositories or registry entries. This does not bundle runtime dependencies.
   Never execute scripts automatically or overwrite destination files merely
@@ -432,6 +439,7 @@ any write. Snapshot source labels alone never establish destination ownership.
 | Modified | Review; no implicit replacement |
 | Local only | Keep; never delete because absent from the snapshot |
 | Conflict or Incomplete | Block the affected item; explain why |
+| Excluded binary assets only | Warn and allow otherwise eligible imports; not an Incomplete capture |
 
 For modified items offer the MS7-22 diff, Keep, Replace or Skip. **Option A:**
 decide independently for `memories/MEMORY.md` and `memories/USER.md`. Keep
@@ -528,7 +536,8 @@ as incomplete, never as a consistent point-in-time capture.
    installer's private `personas/` directory, never the global store. Use a
    unique `-pre-import.json` suffix, label it in the manager and retain it.
    Reopen and validate the saved file. A failed, incomplete or unverifiable
-   export **must abort** before gateway shutdown or destination writes. Show
+   export **must abort** before gateway shutdown or destination writes. Apply
+   the MS7-20 distinction between deliberate exclusions and read failures. Show
    the cause and retry guidance; no override. Never overwrite another snapshot.
 2. Offer an isolated restore test of that exact snapshot, default Yes. Reuse
    import reconstruction in a protected temporary tree, verify package structure,

@@ -174,6 +174,11 @@ No export or import test has been performed.
 3. Use synthetic credential, project, binary, symlink, cache, Git and virtual
    environment fixtures. Confirm their contents are absent and omissions are
    reported. A partial package must not be described as fully restorable.
+4. Verify cache exclusions cause no readiness warning. Exclude PDF and template
+   fixtures, report relative paths and reasons, allow import with a warning and
+   preserve existing destination assets. Verify these exclusions alone do not
+   fail pre-import export or isolated reconstruction. A missing SKILL.md blocks
+   the package; a read error must still abort the pre-import export.
 
 ## Pending acceptance — MS7-21
 
