@@ -452,8 +452,9 @@ MS7-14 specifies an on-demand, read-only color diff with switchable wrapping.
 MS7-15 was withdrawn. MS7-16 specifies a version-checked native Hermes adapter
 for individual Stock updates and resets. Stock remains read-only until qualified.
 MS7-17 specifies a contextual action menu, a shared plan preview and separate
-apply confirmation. MS7-18 defines how to handle local-only files. These are
-agreed requirements, not a declaration of implementation or acceptance.
+apply confirmation. Under MS7-18, files dropped upstream count as local-only:
+Update preserves them, Reset deletes them and bulk update skips the package.
+These are agreed requirements, not a declaration of implementation or acceptance.
 
 MS7-19 adds a [persona portability goal](MS7_SKILL_MANAGER.md#ms7-19--portable-persona-snapshot):
 transfer learned knowledge, personality and skills to another installation

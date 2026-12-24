@@ -138,6 +138,11 @@ once the corresponding execution path is agreed. See the [decision table](MS7_SK
    block stale apply. A file/directory collision must not trigger silent deletion.
 4. Verify bulk updates bypass neither the individual choice nor the recovery
    confirmation. Hub and Custom packages remain untouched.
+5. Remove a previously shipped file from the new reference only. With the
+   installed tree still identical to the old baseline, verify bulk `U` skips
+   the package. Repeat with a local edit to that file and without historical
+   hashes. In each case show its path, require an individual choice, preserve
+   its exact bytes on Update and delete it only on confirmed Reset.
 
 ## Pending acceptance — MS7-19
 

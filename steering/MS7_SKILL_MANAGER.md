@@ -281,8 +281,11 @@ Stock remains read-only until the MS7-16 adapter is implemented and qualified.
 
 A local-only file is present in the installed package but absent from the
 selected reference (running image for Stock, installer checkout for TBO).
-This describes a path difference, not who created the file. The reference may
-also have dropped a previously shipped file.
+**Option A:** compare paths against the current reference, not the historical
+baseline. Treat previously shipped files removed upstream exactly like local
+additions, even if unchanged. Show each in the file diff and preview. Exclude
+the entire package from bulk `U` even when it still matches the old baseline
+and its state is `Update`. No historical per-file evidence is required.
 
 | File relative to the reference | Update | Reset |
 | --- | --- | --- |
