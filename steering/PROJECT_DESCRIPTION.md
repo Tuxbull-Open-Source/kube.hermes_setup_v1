@@ -1,4 +1,9 @@
-# kube.hermes_setup_v1 — v0.4.2 — MS4 reached
+# kube.hermes_setup_v1 — MS7 in progress (v0.7.x)
+
+**Released baseline:** [v0.7.1](https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1/releases/tag/v0.7.1).
+**Current work:** [MS7 requirements](MS7_SKILL_MANAGER.md) and [acceptance record](MS7_QA.md).
+The MS1–MS4 sections below describe earlier milestones, not the current release
+inventory. See the [changelog](../CHANGELOG.md) for intervening releases.
 
 ## Goal and document ownership
 
@@ -434,6 +439,18 @@ Do not seed `github-setup-access` or `hermes-log-watchdog` with the Architect. S
 Use the same prepare → confirm → execute → record workflow for a manual change or an operator-requested automation run. A workspace preference such as `tbo-prefs/tbo-linux-change-safety/changes.md` maps a target and change type to its change record, recovery owner, and backup method. It is routing guidance, not a backup, proof of recoverability, a history of jobs, or standing approval. Do not ship real site mappings. Ask when ownership or routing is unknown.
 
 Before approval, name the exact targets, proposed manual action or automation job and effective limit, expected effects, possible outage/reboot, and recovery coverage and gaps. Separate configuration recovery from application data and external storage. Identify who can initiate recovery and which reversals require separate approval. Record each agent-executed or agent-dispatched operation in the agent worklog with approval scope, evidence, result and a link or run ID. Keep manual change history and automation-native audit records distinct; preserve mandatory target audit requirements. Do not transcribe every automation task into a human-maintained changelog. Do not ship a separate `tbo-ansible-fleet-change` skill: `tbo-linux-change-safety` covers one or many targets. For fleet jobs, (1) show the resolved host list before approval; (2) reconcile the controller run ID and per-host outcomes against that approved list afterward. If the launch response times out, check Ascender for the original run before retrying. If dispatch remains uncertain, record it as unverified and do not relaunch.
+
+## Milestone 7 — Skill Manager
+
+Inventory the default profile, distinguish source from comparison state, and
+keep live write access limited to eligible TBO catalog entries. First-install
+selection, live planning and confirmed apply remain separate operations.
+
+The [draft implementation](https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1/pull/42)
+has isolated tests and a read-only live preview. Live mutation and recovery are
+not established by that preview. Scope remains open; final operator acceptance
+is pending. Track agreed changes in [MS7 requirements](MS7_SKILL_MANAGER.md)
+and record verification separately in [MS7 QA](MS7_QA.md).
 
 ## Scope boundaries
 

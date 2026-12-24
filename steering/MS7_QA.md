@@ -1,0 +1,60 @@
+# MS7 — Skill Manager acceptance record
+
+**Status: in progress. Operator sign-off and release are pending.**
+
+Use the IDs in [MS7 requirements](MS7_SKILL_MANAGER.md). The [operator manual](../docs/CMD_MAINTENANCE.md#tbo-skill-manager)
+explains the commands. [Skill QA](SKILLS_QA.md) covers the separate question of
+skill content and delivery quality. A passing inventory test does not qualify
+live writes, recovery or the behavior of an installed skill.
+
+## Acceptance matrix
+
+The items below are implemented in [PR #42](https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1/pull/42).
+The test links identify relevant coverage, not proof of every live scenario.
+
+| ID | Check and expected result | Isolated coverage |
+| --- | --- | --- |
+| MS7-01 | Help retains `--initial`, omits `--demo`; the removed flag exits 2 before configuration access. | [Screen](../tests/test_skill_screen.py), [selection](../tests/test_skill_selection.py) |
+| MS7-02 | Confirm full names in both modes and previews. At 62 columns the longest catalog name and source remain visible. Inspect state and action on the second row. | [Screen](../tests/test_skill_screen.py), [live](../tests/test_skill_live.py) |
+| MS7-03 | Mix nested, disabled, installed and absent packages. Check summary totals, distinct paths, and agreement between filter and conflict count. | [Inventory](../tests/test_skill_inventory.py) |
+| MS7-04 | Check a Hub registration, unknown provider, uncatalogued `tbo-` name and a catalog match without delivery history. No origin claim from the prefix alone. | [Inventory](../tests/test_skill_inventory.py), [live](../tests/test_skill_live.py) |
+| MS7-05 | Exercise a local edit, support-file edit, image change, divergent edits and missing baseline. Cache-only changes must not appear as edits. | [Inventory](../tests/test_skill_inventory.py), [screen](../tests/test_skill_screen.py) |
+| MS7-06 | Disabled names and paths remain listed and searchable. When policy status is unavailable, inspect for Unknown rather than a positive enablement claim. | [Inventory fixtures](../tests/test_skill_inventory.py); unavailable reader still needs live qualification |
+| MS7-07 | Cycle filters, search by category and source, inspect details and quit. Verify Modified includes Diverged and Hub includes registered providers. | [Inventory](../tests/test_skill_inventory.py), [live](../tests/test_skill_live.py) |
+| MS7-08 | Try a Stock update, a Hub alias claiming a catalog path, nested collisions and duplicate names. Noncatalog rows must not enter plans. Reader and writer reject conflicting targets. | [Inventory](../tests/test_skill_inventory.py), [apply](../tests/test_skill_apply.py) |
+| MS7-09 | Check cancel, save, reopen, clear, target drift, changed files, abandoned staging and lost acknowledgements. No implicit apply or blind retry. | [Apply](../tests/test_skill_apply.py), [selection](../tests/test_skill_selection.py) |
+| MS7-10 | Check invalid paths, symlink markers, malformed locks, private fixture strings and a package named like a confirmation panel. Verify no private content is displayed or action confirmed by a name. | [Inventory](../tests/test_skill_inventory.py) |
+
+## Recorded evidence
+
+| Stage | Revision and result | Limits |
+| --- | --- | --- |
+| Implementation | [647e646](https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1/commit/647e646f475903eb346ec1b657699613d6a89311) added live inventory. [f3201ee](https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1/commit/f3201eea233e915ef13c8676e57212604ffaf17c) integrated v0.7.1. | Draft, not a released patch. |
+| Isolated | Combined revision: 496 passed, one opt-in large backup fixture skipped. Focused MS7 documentation check: 55 skill tests passed on Python 3.14.9. | Apply used disposable fixtures. The skipped backup test is not a pass. |
+| Live, read-only | Inventory preview at `647e646`: confirmed source counts, Installed filter, search, Stock details and quit. Combined revision `f3201ee`: confirmed the list still opened, quit without saving, unchanged protected-state metadata and gateway readiness. | No live apply, recovery exercise or proof of platform-specific availability. No operator data or fixed site counts required for reproduction. |
+| Operator acceptance | Positive feedback on the inventory preview. Further requirements expected. | Not final acceptance. Do not mark MS7 reached. |
+
+## Reproduction and follow-up
+
+Use a trusted isolated checkout, without operator credentials or cluster access.
+Review test code before executing. Record the exact revision, Python version,
+local changes, command, pass count and skips. These commands do not approve a
+live operation.
+
+```sh
+git rev-parse HEAD
+git status --short
+python3 -B -m unittest discover -s tests -p 'test_skill*.py' -v
+python3 -B -m unittest discover -s tests -v
+```
+
+Additional fixtures have their own prerequisites. See [Skill QA](SKILLS_QA.md).
+For an approved live preview, verify the saved target, checkout, profile and
+protected-state metadata. Open `bash maintenance.sh skill manage`, compare the
+summary with an independent inventory, inspect a read-only row, then quit with
+`Q`. Recheck saved state and gateway readiness. Do not save or apply a plan.
+
+Before closing MS7, record any added requirements, verify the final candidate,
+review remaining skips and live coverage with the operator, and record the
+acceptance decision. Keep untested scenarios explicit. A draft update does not
+authorize deployment, merge or publication of a release.

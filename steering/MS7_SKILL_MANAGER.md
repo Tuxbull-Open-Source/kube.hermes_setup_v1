@@ -1,0 +1,86 @@
+# MS7 — Skill Manager requirements
+
+**In progress · v0.7.x · [Draft PR #42](https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1/pull/42)**
+
+An operator should be able to answer three questions before changing a skill:
+Where did this package come from? How does it differ from the available copy?
+What, if anything, can the installer change? Listing a package must not grant
+permission to manage it.
+
+This is the agreed scope, not a release announcement. See the [project overview](PROJECT_DESCRIPTION.md),
+[acceptance record](MS7_QA.md) and [operator manual](../docs/CMD_MAINTENANCE.md#tbo-skill-manager).
+The baseline is [v0.7.1](https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1/releases/tag/v0.7.1).
+No next patch number has been assigned.
+
+## Agreed requirements
+
+| ID | Operator-visible contract |
+| --- | --- |
+| MS7-01 | Remove `skill manage --demo`, simulation data and demo-only controls. Reject the retired option before reading instance settings. Keep `--initial` for real offline first-install selection. It is not a sandbox. |
+| MS7-02 | Show full package directory names, including `tbo-`, in first-install and live views. Keep names, source, state and action readable on narrow terminals. Preserve line mode and keyboard navigation. |
+| MS7-03 | In the live view, inventory installed packages in the default profile, including disabled packages and nested categories. Combine them with available TBO catalog entries without counting an installed catalog package twice. Show installed, source, available and pending counts. |
+| MS7-04 | Show source separately from state, category, catalog group and action. Preserve source when a local package changes. Never infer ownership from a name prefix, author or description. |
+| MS7-05 | Compare whole packages, including supporting files, when reliable evidence exists. Distinguish a known local change from a changed reference and from missing evidence. Do not fetch updates from the network. |
+| MS7-06 | Mark disabled packages with `!` using the gateway's native policy reader where available. Report unknown when unavailable. Not disabled does not mean usable on every platform or in the current session. No enable/disable action. |
+| MS7-07 | `F` cycles All, Installed, TBO, Stock, Hub, Custom, Modified, Available, Disabled and Conflict. `/` searches names, categories, sources and states. `Enter` or `D` opens live details. Show the catalog group and file comparisons for TBO, read-only status for other packages. |
+| MS7-08 | Restrict planning and writes to eligible TBO catalog entries. Noncatalog skills remain read-only through selection, bulk update, saved-plan validation and apply. A conflicting path or registration blocks the affected target. |
+| MS7-09 | Keep first-install selection, local live planning and confirmed live apply separate. Preserve unrelated edits, existing delivery evidence and recovery safeguards. Viewing, filtering and quitting must not save a plan or change a skill. |
+| MS7-10 | Reuse existing Hermes and installer metadata. Bound traversal and responses, do not follow symlink directories or execute skill code, and do not send skill contents, credentials or registry URLs to the UI. No new service, provider integration or provenance database. |
+
+## Interpreting the inventory
+
+| Source | Evidence and limits |
+| --- | --- |
+| Stock | Hermes bundled manifest; compare against the corresponding package in the running image. A missing comparison is not proof of modification. |
+| TBO | Entry in this checkout's catalog. Delivery receipts or saved history provide stronger evidence than a catalog match. Show Administrator, Architect, Both, Optional or Add-on in details, not as the live source. |
+| Hub | Use the registered provider when known: Official, GitHub, Skills.sh, ClawHub, LobeHub, Browse.sh, URL or Well-known. Group these under Hub; use Hub for unknown provider labels. Do not guess from a copied URL. |
+| Custom | No recognized source. Includes manually copied or agent-created packages without a recognized record, even if the name starts with `tbo-`. |
+
+`Conflict` signals ambiguity, not a new provider. A registry alias claiming a
+catalog path, duplicate names across categories or a nested name collision must
+not become a writable TBO target. Show the category so the operator can tell
+same-name packages apart. Conflict is a cross-source filter, not an extra package.
+
+### Comparison rules
+
+The three inputs are the recorded baseline, installed copy and available copy
+(checkout for TBO, running image for Stock). `Update` means different, not newer.
+
+| State | Meaning |
+| --- | --- |
+| Original | All three agree. |
+| Modified | Only the installed copy differs. |
+| Update | Installed copy matches the baseline; the available copy differs. |
+| Diverged | Installed and available copies both changed and differ from each other. Include in Modified filter. |
+| Matches | Installed and available copies agree without a matching verified baseline. Do not claim original delivery. |
+| Installed | Present, without a managed comparison (normally Custom or Hub). |
+| Available / Removed | No installed catalog package, without / with prior delivery evidence. Both appear in Available. |
+| Incomplete | A known catalog package lacks required or previously tracked files. |
+| Unknown | Evidence is insufficient for a reliable comparison. |
+| Conflict | Ambiguous identity, conflicting ownership or unsafe inventory. No automatic action. |
+
+## Planning boundary
+
+- `Space` or `X` cycles eligible TBO actions. `U` selects only verified unchanged
+  TBO packages with a different catalog copy, across filters. It must not select
+  a Stock update. Modified or unverified packages require individual review.
+- `S` then `Y` saves a local plan. `R`, `S`, `Y` clears it locally. `Q` leaves
+  the saved plan alone. A package name must never act as a confirmation control.
+- Only `skill apply` can dispatch a live plan, after target and content checks,
+  a recovery warning and explicit confirmation (default No). Reject stale plans.
+  Preserve evidence after uncertain delivery; never infer rollback or retry blindly.
+  See [planning and recovery](../docs/CMD_MAINTENANCE.md#planning-tbo-changes).
+
+## Not agreed for this iteration
+
+No named-profile, plugin, project or external-root inventory; no registry polling,
+Git remote inference, manual source labels or third-party package management.
+Stock reset, content diffs, changing activation and Hub updates are deferred.
+A separate approval is needed to expand write access or run live mutation tests.
+
+## Adding the next requirement
+
+Discuss the operator workflow, affected sources, read/write boundary, failure
+behavior and observable acceptance result first. Once agreed, append the next
+MS7 ID and add a matching case to [MS7 QA](MS7_QA.md). Update evidence with the
+implementation. Keep the PR in draft until the operator accepts the scope.
