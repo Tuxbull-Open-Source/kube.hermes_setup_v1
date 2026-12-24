@@ -471,8 +471,9 @@ confirmation. MS7-24 records source capabilities and offers an optional
 MS7-25 specifies private `0600` plaintext exports with a confidentiality
 warning, no secret scanner and no automatic redaction of eligible content.
 MS7-26 keeps export and planning online, with offline import writes and
-verification followed by gateway and consumer health checks. Snapshot features
-are not yet implemented.
+verification followed by gateway and consumer health checks. MS7-27 gates
+compatibility on schema support and retains destination skill ownership and
+update references. Snapshot features are not yet implemented.
 
 The [draft implementation](https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1/pull/42)
 has isolated tests and a read-only live preview. Live mutation and recovery are

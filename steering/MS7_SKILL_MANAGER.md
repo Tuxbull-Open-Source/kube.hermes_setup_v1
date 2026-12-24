@@ -501,6 +501,27 @@ as incomplete, never as a consistent point-in-time capture.
   the actual gateway state, affected items and concrete recovery steps; never
   report partial success as completion or trigger an automatic restore.
 
+## MS7-27 — Persona compatibility and destination ownership
+
+**Agreed design, not implemented.** Gate import on supported persona schemas,
+not matching application versions. Reject unsupported schemas before writing.
+Within a valid snapshot, block an unsupported component format individually
+and explain the exclusion. Report installer differences, flag a newer target
+Hermes version and warn about compatibility on an older target. Never infer
+version order from unequal checksums.
+
+Refine MS7-23 defaults after identity and safety checks. Skip identical items.
+For differing content, keep installed destination Stock and TBO packages by
+default when the source copy is verified unmodified. Review a missing Stock
+package rather than automatically installing it. Show a diff for local edits,
+uncertain baselines and differing Hub or Custom packages; require a decision.
+Eligible missing Custom packages default to Import. Conflicts remain blocked.
+
+Use the destination image for Stock references and its catalog for TBO.
+Preserve imported local changes as differences against those references.
+Never copy source baseline databases or registry files, or grant Hub ownership
+based on snapshot claims. If ownership cannot be resolved safely, block the item.
+
 ## Outside the current implementation
 
 No named-profile, plugin, project or external-root inventory; no registry polling,

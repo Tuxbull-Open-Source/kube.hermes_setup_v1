@@ -248,6 +248,18 @@ For [online export and offline import](MS7_SKILL_MANAGER.md#ms7-26--online-expor
 4. Inject interruption, partial writes and checksum failures. Check recovery
    guidance, no unsafe restart, no automatic restore and no false success.
 
+## Pending acceptance — MS7-27
+
+For [persona compatibility](MS7_SKILL_MANAGER.md#ms7-27--persona-compatibility-and-destination-ownership):
+
+1. Vary installer and Hermes versions independently of schema support. Reject
+   unknown schemas before writes and isolate unsupported component formats.
+2. Verify Keep for installed targets with unchanged Stock/TBO sources, Review
+   for missing Stock or differing local edits and Import for eligible missing
+   Custom packages. Never rank versions by hash or trust ambiguous ownership.
+3. Check post-import differences against destination references and confirm
+   no source baseline database, registry or Hub ownership was adopted.
+
 ## Recorded evidence
 
 | Stage | Revision and result | Limits |
