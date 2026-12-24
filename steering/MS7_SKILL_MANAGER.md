@@ -59,7 +59,7 @@ The three inputs are the recorded baseline, installed copy and available copy
 | Unknown | Evidence is insufficient for a reliable comparison. |
 | Conflict | Ambiguous identity, conflicting ownership or unsafe inventory. No automatic action. |
 
-## Planning boundary
+## Current planning behavior before MS7-17
 
 - `Space` or `X` cycles eligible TBO actions. `U` selects only verified unchanged
   TBO packages with a different catalog copy, across filters. It must not select
@@ -220,6 +220,59 @@ No Stock install, removal or bulk update. Hub and Custom stay read-only.
   retries. Compatibility requires isolated tests with real Hermes, including a
   subsequent native sync. No live change is authorized by this specification.
 
+## MS7-17 — Contextual skill actions and TBO plans
+
+**Agreed design, not implemented.** Replace action cycling in the live list
+with an explicit choice. Keep first-install selection separate. MS7-14 defines
+the new `D` shortcut; MS7-16 gates Stock writes; MS7-18 defines file effects.
+
+### Interaction
+
+1. `Space` opens a centered menu for the selected package, or an equivalent
+   keyboard menu in line mode. Show its full name, source, state, reference,
+   pending action and available counts of modified, local-only and missing files.
+   List only eligible actions with a short explanation. For a read-only package,
+   show why it cannot be changed and offer inspection and return only.
+2. Select with arrows and `Enter` or press a shortcut directly. Focus a safe
+   item such as View, Diff or Back by default. Opening the menu, pressing Enter
+   on the default or pressing Space repeatedly must never stage a change.
+3. Selecting a change stages it in memory without another confirmation. Return
+   to the same skill and retain cursor, scroll position, search, filter and order.
+   Show the pending action on the row and totals by action. Reopening the menu
+   marks the pending choice. A different choice replaces it; `C` clears only
+   this skill's pending action. `Esc`, `B` or `Q` closes the menu unchanged.
+
+| Key | Live list | Selected skill's menu |
+| --- | --- | --- |
+| `Enter` | Details | Select focused item |
+| `V` / `D` | `D` opens the file overview | View details / inspect differences where supported |
+| `I` | No action | Install a missing TBO package |
+| `U` | Add eligible TBO updates across filters | Update one package, keeping local-only files |
+| `R` | Start the existing clear-plan flow | Reset one package to the exact reference, deleting local-only files |
+| `X` | No action | Remove the entire eligible TBO package |
+| `C` | No action | Clear this pending choice, if any |
+| `Q` | Quit without saving | Close menu only |
+
+### Eligibility and confirmation
+
+- TBO `Available` or `Removed`: Install. `Original` or `Matches`: no content
+  replacement needed. `Modified`, `Diverged`, `Update` or `Incomplete`: offer
+  Update and Reset when safe. Existing eligible TBO packages may be removed,
+  except `tbo-ansible` while Ansible bootstrap is enabled.
+- `Unknown` requires individual review and verified identity and affected paths;
+  otherwise block writes. `Conflict`, Hub and Custom stay read-only. Stock never
+  offers Install or Remove. Never use a hidden shortcut to bypass eligibility.
+- `S` opens the combined preview. Show the target, source, skill, action and
+  per-skill and total files added, overwritten, deleted and preserved. Identify
+  local losses explicitly. `B` returns to editing; `Q` quits without saving;
+  `Y` saves only the local plan. No action in this menu dispatches a write.
+- Only a separately confirmed `skill apply` may change packages. Revalidate
+  current eligibility, identity, inputs and intended effects before dispatch.
+  Keep the Velero warning and default No. Replace `Replace`, `Reinstall` and
+  `Repair` with the four explicit actions above. Reject obsolete plan formats
+  with instructions to review and recreate them. Never reinterpret an old plan
+  as Reset or discard evidence of a previous uncertain apply.
+
 ## MS7-18 — Update or Reset for packages with local-only files
 
 **Agreed behavior, not implemented or accepted.** This defines the choice for
@@ -253,14 +306,6 @@ also have dropped a previously shipped file.
 - Bulk `U` remains limited to eligible, verified, unchanged TBO installations.
   Never use it to resolve `Modified`, `Diverged` or local-only files. Hub and
   Custom packages are out of scope.
-
-## Discussion queue — proposals, not approved features
-
-Review one item at a time. Keep reserved IDs stable as decisions are recorded.
-
-| ID | Topic |
-| --- | --- |
-| MS7-17 | TBO execution path and compatibility with existing actions and plans |
 
 ## Outside the current implementation
 

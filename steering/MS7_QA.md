@@ -103,6 +103,24 @@ version. No version is qualified by this design decision alone.
 4. Interrupt between package replacement and tracking updates. Require explicit
    reporting of the uncertain result, retained evidence and no automatic retry.
 
+## Pending acceptance — MS7-17
+
+Test the [contextual menu](MS7_SKILL_MANAGER.md#ms7-17--contextual-skill-actions-and-tbo-plans)
+in terminal and line mode using disposable profiles. These are planned checks.
+
+1. Exercise every source and state, including unsupported Stock, conflicting
+   ownership, disabled actions and an enabled Ansible bootstrap. Check both the
+   displayed choices and direct shortcuts. No menu key may bypass a restriction.
+2. Open with Space, press Space again and try the default Enter selection.
+   No change is staged. Verify arrow selection and direct keys produce the same
+   plan. Test `U`, `R`, `X` and `Q` separately in list and menu contexts.
+3. With multiple actions pending, filter and sort, inspect a diff, cancel,
+   replace one choice and clear another. Check focus, scroll position, remaining
+   selections and totals. No plan is written before explicit save.
+4. Compare preview totals and named losses against the fixture trees. Verify
+   Back, Quit and Save; reopen the saved plan. Only separately confirmed apply
+   may write. Reject stale or legacy plans without migration or loss of evidence.
+
 ## Pending acceptance — MS7-18
 
 **Specification only. No implementation, test pass or live approval claimed.**
