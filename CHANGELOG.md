@@ -2,12 +2,20 @@
 
 ## Unreleased
 
+### MS7 — Skill Manager (v0.7.x)
+
 - Inventory default-profile skill packages, including categorized and disabled
   packages. Show registered sources, compare bundled skills with the running
   image, and filter by source or state. Only TBO catalog entries can be planned.
 - Show full skill names in the first-install and live skill manager, including
   the `tbo-` prefix. Remove `skill manage --demo`. The `--initial` option still
   edits a real first-install selection using a saved configuration.
+
+## v0.7.1 — Doctor compatibility for Ansible bootstrap revisions
+
+- Doctor now warns instead of failing when a gateway still mounts an exact
+  reviewed Ansible bootstrap revision, including v0.6.1. Unknown or modified
+  policies and unexpected mounts still block runtime probes.
 
 ## v0.7.0 — Large home backups and specialist starter skills
 

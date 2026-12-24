@@ -15,9 +15,26 @@ from test_ms1 import CONFIG
 
 
 class Matrix(unittest.TestCase):
-    def diagnose(self, c, *, revision=False, drift=None):
+    def diagnose(self, c, *, revision=False, drift=None, previous=False):
         docs = app.revision_objects(c) if revision else app.render(c)
         pod = copy.deepcopy(next(o for o in docs if o['kind'] == 'Deployment')['spec']['template']['spec'])
+        if previous:
+            addon = next(o for o in docs if o['metadata']['name'].startswith('gateway-ansible-'))
+            templates = json.loads(addon['data']['templates.json'])
+            fixture = Path(__file__).parent / 'fixtures' / 'ansible-skill-v061.txt'
+            templates['skills/tbo-ansible/SKILL.md'] = fixture.read_text()
+            addon['data']['templates.json'] = json.dumps(templates, sort_keys=True)
+            ref = next(v['configMap'] for v in pod['volumes'] if v['name'] == 'ansible-bootstrap')
+            addon['metadata']['name'] = ref['name'] = 'gateway-ansible-ab57a8f08d142d58'
+            if drift == 'unknown':
+                addon['metadata']['name'] = ref['name'] = 'gateway-ansible-1111111111111111'
+            if drift == 'projection':
+                ref['items'] = [{'key': 'templates.json', 'path': 'other'}]
+            if drift == 'subpath':
+                mounts = pod['containers'][0]['volumeMounts']
+                next(m for m in mounts if m['name'] == 'ansible-bootstrap')['subPath'] = 'other'
+            if drift == 'content':
+                addon['data']['templates.json'] += 'PRIVATE-UNTRUSTED'
         calls = []
         def lookup(config, kind, name, fields, optional=False):
             calls.append((kind, name, fields))
@@ -25,6 +42,12 @@ class Matrix(unittest.TestCase):
                 self.assertEqual(fields, ['metadata.labels.' + app.OWNER, 'immutable', 'type'])
                 return c['installation_id'] + '|true|Opaque'
             obj = next(o for o in docs if o['kind'].lower() == kind.lower() and o['metadata']['name'] == name)
+            if name.startswith('gateway-ansible-'):
+                if fields == ['binaryData']:
+                    return json.dumps({'extra': 'PRIVATE-UNTRUSTED'}) if drift == 'binary' else ''
+                if fields == ['metadata.labels.' + app.OWNER, 'immutable']:
+                    if drift == 'owner': return 'other|true'
+                    if drift == 'mutable': return c['installation_id'] + '|false'
             if fields == ['data']: return json.dumps(obj['data'])
             if fields == ['spec']: return json.dumps(obj['spec'])
             if 'status.observedGeneration' in fields: return '2|2|1|1|1|1'
@@ -76,6 +99,29 @@ class Matrix(unittest.TestCase):
                 self.assertIn('saved ' + str(approval).lower(), text)
                 counts = {name: sum(line.startswith('  ' + name + ' ') for line in text.splitlines()) for name in ('OK', 'WARN', 'FAIL', 'SKIP')}
                 self.assertIn(' '.join(f'{name}={count}' for name, count in counts.items()), text)
+
+    def test_verified_previous_ansible_policy_warns_and_runs_checks(self):
+        c = dict(CONFIG, ansible_bootstrap='enabled', ssh_keygen='enabled')
+        for revision in (False, True):
+            with self.subTest(revision=revision):
+                code, text, _, probes = self.diagnose(c, revision=revision, previous=True)
+                self.assertEqual(code, 0, text)
+                self.assertIn('WARN Ansible bootstrap', text)
+                self.assertIn('Active: gateway-ansible-ab57a8f08d142d58', text)
+                self.assertIn('Available: gateway-ansible-fe44155b35f18f83', text)
+                self.assertIn('OK Deployment managed fields and expected mounts', text)
+                self.assertTrue({'health', 'packages', 'ssh'} <= {p.args[2] for p in probes})
+        self.assertNotIn('WARN Ansible bootstrap', self.diagnose(c)[1])
+
+    def test_untrusted_previous_ansible_policy_blocks_probes(self):
+        c = dict(CONFIG, ansible_bootstrap='enabled')
+        for drift in ('content', 'owner', 'mutable', 'binary', 'unknown', 'mount', 'projection', 'subpath', 'image'):
+            with self.subTest(drift=drift):
+                code, text, _, probes = self.diagnose(c, revision=True, previous=True, drift=drift)
+                self.assertEqual(code, 1, text)
+                self.assertFalse(probes, text)
+                self.assertNotIn('WARN Ansible bootstrap', text)
+                self.assertNotIn('PRIVATE-UNTRUSTED', text)
 
     def test_addon_policy_drift_blocks_runtime_probes(self):
         c = dict(CONFIG, ansible_bootstrap='enabled')
