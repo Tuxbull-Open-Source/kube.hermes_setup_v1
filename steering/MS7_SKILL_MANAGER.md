@@ -124,6 +124,43 @@ database. This does not remove recovery checks before destructive actions.
   authorized action. This requirement does not enable writes or change native
   Hermes synchronization or Managed Learning policy.
 
+## MS7-13 — File inventory and change statistics
+
+**Agreed design, not yet accepted.** For Stock and TBO, compare the current
+reference to the installed package recursively. Use the same package boundaries
+and cache exclusions as the package comparison. Show each relative path once.
+Default to **Differences only**; `F` in the file view switches to **All** and back.
+Keep the complete path and timestamp accessible on narrow terminals.
+
+- Show state, relative path, installed logical size, **per-file modification
+  time** and line changes. Use filesystem `mtime` in UTC through seconds
+  (`YYYY-MM-DD HH:MM:SS UTC`). Label installed and reference times separately
+  in file details. Use `–` for a missing or unavailable value; never substitute
+  a reference time for a missing local file. A timestamp is not an edit history,
+  an author attribution or a reason to consider identical bytes modified.
+- Count lines from **Reference → Installed**. `+` denotes local additions and
+  `−` local omissions. Count local-only text as additions and missing text as
+  omissions. Label binary and over-limit files `Binary` or `Too large` instead
+  of inventing counts. Mark totals partial when changed files cannot be counted.
+- Summarize installed and reference file counts, counts by state and added and
+  removed lines for the whole package, independent of the current filter.
+- Defer the file comparison until skill details are opened. Compute bounded
+  line statistics on demand in the file view. Do not retain file contents or
+  diffs. No editing, single-file restore or implicit apply. Full text diff
+  behavior is a separate decision under MS7-14.
+
+| State | Evidence | Update preview | Reset preview |
+| --- | --- | --- | --- |
+| Identical | Same contents | Keep | Keep |
+| Modified | Different contents at the same path | Restore | Restore |
+| Local | Installed only | Keep | Delete |
+| Missing | Reference only | Install | Install |
+| Unknown | Insufficient evidence | Block | Block |
+| Conflict | Unsafe path or incompatible structure | Block | Block |
+
+The preview describes MS7-18, not authorization to write. A missing line count
+alone does not make the file state unknown if its contents were compared safely.
+
 ## MS7-18 — Update or Reset for packages with local-only files
 
 **Agreed behavior, not implemented or accepted.** This defines the choice for
@@ -164,7 +201,6 @@ Review one item at a time. Keep reserved IDs stable as decisions are recorded.
 
 | ID | Topic |
 | --- | --- |
-| MS7-13 | File inventory and change statistics |
 | MS7-14 | On-demand, protected unified diff |
 | MS7-15 | Needs Review filter |
 | MS7-16 | Stock execution path and native Hermes behavior |

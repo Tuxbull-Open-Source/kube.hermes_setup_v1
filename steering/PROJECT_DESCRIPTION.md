@@ -447,8 +447,9 @@ keep live write access limited to eligible TBO catalog entries. First-install
 selection, live planning and confirmed apply remain separate operations.
 MS7-11 specifies read-only package and usage metadata with sorting. MS7-12 uses
 existing fingerprints and current reference files without a historical archive.
+MS7-13 defines file comparisons, UTC modification times and change statistics.
 MS7-18 specifies the Update/Reset choice for local-only files. These decisions
-do not enable Stock writes. MS7-13 through MS7-17 remain discussion items.
+do not enable Stock writes. MS7-14 through MS7-17 remain discussion items.
 
 The [draft implementation](https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1/pull/42)
 has isolated tests and a read-only live preview. Live mutation and recovery are

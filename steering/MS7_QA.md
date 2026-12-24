@@ -55,6 +55,21 @@ The following checks remain open for the reference display:
    checkout. Verify reference labels and ensure that inspection changes neither
    package, existing evidence nor plan. Do not attribute edits to an author.
 
+## Pending acceptance — MS7-13
+
+Use disposable Stock and TBO packages for the [file comparison](MS7_SKILL_MANAGER.md#ms7-13--file-inventory-and-change-statistics).
+These are planned checks, not recorded passes.
+
+1. Include nested files covering all six states. Verify the default differences
+   view, `F` toggle, full paths on narrow terminals and unchanged package totals.
+2. Set distinct known modification times on each side. Check UTC to the second,
+   including a date boundary. A missing local file shows no installed time.
+   Changing timestamps alone must not change state or planned actions.
+3. Check line direction with added, removed and edited text. Binary and over-limit
+   files must not report fabricated zeroes. Mark incomplete line totals partial.
+4. Verify Update and Reset previews against the decision table, including blocked
+   paths. Confirm no eager content transfer at startup, persistent diff or write.
+
 ## Pending acceptance — MS7-18
 
 **Specification only. No implementation, test pass or live approval claimed.**
