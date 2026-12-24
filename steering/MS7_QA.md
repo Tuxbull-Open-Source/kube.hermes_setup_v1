@@ -290,6 +290,11 @@ For [persona compatibility](MS7_SKILL_MANAGER.md#ms7-27--persona-compatibility-a
    Test opt-in Custom import for uncatalogued TBO and unregistered Hub packages.
    Reject collisions even with confirmation. Preserve destination-only skills,
    registered Hub ownership and Skill Manager write restrictions.
+5. Verify an unregistered Hub import appears as Custom, with historical origin
+   only in the snapshot and optional handover. For registered targets, reject
+   conflicting or ambiguous origins even with identical content. Test same-origin
+   Skip and reviewed replacement, blocking unsafe replacement. Verify no provider
+   requests, new registration or local provenance database.
 
 ## Pending acceptance — MS7-28
 

@@ -584,10 +584,19 @@ Skill Manager permissions and never removes destination-only skills.
 | --- | --- |
 | Stock | For local edits, require a diff, individual approval and verified compatibility with the destination's Stock package. Never install an unknown package as Stock. |
 | TBO | Retain the destination catalog reference. If absent from that catalog, offer import as Custom only after explicit confirmation. |
-| Hub | Without a destination registration, offer import as Custom only after explicit confirmation. Protect existing registrations against unchecked replacement. Detailed Hub handling remains pending. |
+| Hub | Without a destination registration or conflict, offer import as Custom only after explicit confirmation. For registered packages apply the checks below. |
 | Custom | Import eligible missing packages; require a diff and explicit choice before replacing differing content. |
 
 Never use conversion to Custom to bypass a name, path or ownership conflict.
+
+**Hub provenance, option A:** keep historical origin only in the source snapshot
+and optional `PERSONA_HANDOVER.md`. Skill Manager reports current destination
+ownership. Do not create a provenance database, register imports or contact
+providers. Check local registration and origin before comparing content:
+block conflicting origins or ambiguous registrations even for identical bytes.
+For a verified matching origin, skip identical content. Otherwise require diff,
+individual approval and proof that replacement preserves destination Hub
+management. If that cannot be established, block replacement.
 
 ## MS7-28 — Setup and global snapshot storage
 
