@@ -71,11 +71,59 @@ The three inputs are the recorded baseline, installed copy and available copy
   Preserve evidence after uncertain delivery; never infer rollback or retry blindly.
   See [planning and recovery](../docs/CMD_MAINTENANCE.md#planning-tbo-changes).
 
-## Not agreed for this iteration
+## MS7-18 — Update or Reset for packages with local-only files
+
+**Agreed behavior, not implemented or accepted.** This defines the choice for
+Stock and TBO skills. It does not expand the current MS7-08 write boundary.
+Stock remains read-only until its execution path is separately agreed and tested.
+
+A local-only file is present in the installed package but absent from the
+selected reference (running image for Stock, installer checkout for TBO).
+This describes a path difference, not who created the file. The reference may
+also have dropped a previously shipped file.
+
+| File relative to the reference | Update | Reset |
+| --- | --- | --- |
+| Identical | Keep | Keep |
+| Locally edited at a reference path | Overwrite with reference | Overwrite with reference |
+| Missing locally | Restore from reference | Restore from reference |
+| Local only | **Keep unchanged** | **Delete** |
+
+- If local-only files exist, require an explicit per-skill choice of `Update`
+  or `Reset`, with no default. `Cancel` leaves the prior plan and files intact.
+  Neither action merges edits inside a file. Reset targets the exact current
+  reference, not a reconstruction of the historical baseline.
+- Before confirmation, identify the skill, source and reference. Show counts
+  and paths for overwrites, restorations, preserved additions and deletions.
+  Never offer to preserve a file that cannot coexist with the reference;
+  block the conflicting operation rather than silently switching to Reset.
+- Persist the choice with the plan. Recheck the target, installed package
+  (including additions) and reference before `skill apply`. If anything changed,
+  stop and require a new review. Retain the Velero reminder and explicit final
+  confirmation. No separate backup, blind retry or automatic merge.
+- Bulk `U` remains limited to eligible, verified, unchanged TBO installations.
+  Never use it to resolve `Modified`, `Diverged` or local-only files. Hub and
+  Custom packages are out of scope.
+
+## Discussion queue — proposals, not approved features
+
+Review one item at a time. The IDs are reserved so MS7-18 can be discussed first.
+
+| ID | Topic |
+| --- | --- |
+| MS7-11 | Package metadata and timestamps: which values are reliable and where to display them |
+| MS7-12 | Reference version and comparison evidence |
+| MS7-13 | File inventory and change statistics |
+| MS7-14 | On-demand, protected unified diff |
+| MS7-15 | Needs Review filter |
+| MS7-16 | Stock execution path and native Hermes behavior |
+| MS7-17 | TBO execution path and compatibility with existing actions and plans |
+
+## Outside the current implementation
 
 No named-profile, plugin, project or external-root inventory; no registry polling,
 Git remote inference, manual source labels or third-party package management.
-Stock reset, content diffs, changing activation and Hub updates are deferred.
+Changing activation and Hub updates remain deferred.
 A separate approval is needed to expand write access or run live mutation tests.
 
 ## Adding the next requirement

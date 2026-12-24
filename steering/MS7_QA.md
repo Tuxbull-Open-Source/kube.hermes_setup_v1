@@ -25,6 +25,24 @@ The test links identify relevant coverage, not proof of every live scenario.
 | MS7-09 | Check cancel, save, reopen, clear, target drift, changed files, abandoned staging and lost acknowledgements. No implicit apply or blind retry. | [Apply](../tests/test_skill_apply.py), [selection](../tests/test_skill_selection.py) |
 | MS7-10 | Check invalid paths, symlink markers, malformed locks, private fixture strings and a package named like a confirmation panel. Verify no private content is displayed or action confirmed by a name. | [Inventory](../tests/test_skill_inventory.py) |
 
+## Pending acceptance — MS7-18
+
+**Specification only. No implementation, test pass or live approval claimed.**
+Exercise each case independently for Stock and TBO with disposable packages
+once the corresponding execution path is agreed. See the [decision table](MS7_SKILL_MANAGER.md#ms7-18--update-or-reset-for-packages-with-local-only-files).
+
+1. Prepare an unchanged file, an edited reference file, a missing reference file
+   and a local-only file. Check that the preview names the reference and lists
+   the exact effects. Verify that Enter alone never chooses a strategy and
+   cancellation preserves the existing plan and all installed bytes.
+2. Save and reopen each choice separately. After confirmed apply, compare the
+   complete tree: Update keeps the additional file byte-for-byte; Reset removes
+   it. Both restore the missing file and overwrite the edited reference file.
+3. Change the target, reference, or a local-only file after planning. Each must
+   block stale apply. A file/directory collision must not trigger silent deletion.
+4. Verify bulk updates bypass neither the individual choice nor the recovery
+   confirmation. Hub and Custom packages remain untouched.
+
 ## Recorded evidence
 
 | Stage | Revision and result | Limits |

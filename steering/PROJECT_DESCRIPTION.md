@@ -445,6 +445,8 @@ Before approval, name the exact targets, proposed manual action or automation jo
 Inventory the default profile, distinguish source from comparison state, and
 keep live write access limited to eligible TBO catalog entries. First-install
 selection, live planning and confirmed apply remain separate operations.
+MS7-18 specifies the future Update/Reset choice for local-only files. It does
+not enable Stock writes. MS7-11 through MS7-17 remain discussion items.
 
 The [draft implementation](https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1/pull/42)
 has isolated tests and a read-only live preview. Live mutation and recovery are
