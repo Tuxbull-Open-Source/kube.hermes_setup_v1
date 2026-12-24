@@ -260,6 +260,20 @@ For [persona compatibility](MS7_SKILL_MANAGER.md#ms7-27--persona-compatibility-a
 3. Check post-import differences against destination references and confirm
    no source baseline database, registry or Hub ownership was adopted.
 
+## Pending acceptance — MS7-28
+
+For [snapshot storage](MS7_SKILL_MANAGER.md#ms7-28--setup-and-global-snapshot-storage):
+
+1. Invoke from outside the checkout. Verify setup default, Git exclusion,
+   global opt-in, explicit output, mutually exclusive flags, timestamp, note,
+   private modes and exactly one output per export.
+2. Use two installer roots and a shared per-user store. Verify each list shows
+   only its own setup plus global entries. Exclude nested files, symlinks,
+   foreign profiles and arbitrary output paths. Do not create missing stores.
+3. Give both stores identical filenames with different contents. Verify source
+   labels and exact selection for inspection, comparison and import preview;
+   selecting import must not write or interrupt the gateway.
+
 ## Recorded evidence
 
 | Stage | Revision and result | Limits |

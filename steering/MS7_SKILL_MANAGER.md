@@ -522,6 +522,27 @@ Preserve imported local changes as differences against those references.
 Never copy source baseline databases or registry files, or grant Hub ownership
 based on snapshot claims. If ownership cannot be resolved safely, block the item.
 
+## MS7-28 — Setup and global snapshot storage
+
+**Agreed design, not implemented.** On the machine running `maintenance.sh`,
+`persona export` writes to `personas/` at the active installer root, independent
+of the caller's working directory. Add `/personas/` to the installer `.gitignore`
+as part of implementation. `persona export --global` instead uses the invoking
+user's `~/.local/share/hermes-personas/`. Write one copy only. An explicit
+`--output FILE` overrides the default and is mutually exclusive with `--global`.
+Use `persona-<namespace>-<UTC YYYYMMDDTHHMMSSZ>.json` for generated names and
+store an optional `--note` in metadata. Create private storage directories
+with mode `0700` and files with `0600` per MS7-25.
+
+`persona list` reads only direct regular JSON files in these two locations.
+Never follow symlinks, recurse, scan sibling installers, repositories or other
+profiles, or remember extra search paths from `--output`. Missing directories
+are empty; listing must not create them. Global entries intentionally shared
+by other setups of the same user remain visible. Show Setup/Global, namespace,
+UTC time, skill count, size and note. Keep equal filenames distinct by location.
+Bind selection to the exact file; Enter inspects, D compares and I opens the
+MS7-23 import preview, never Apply. No database, retention or background job.
+
 ## Outside the current implementation
 
 No named-profile, plugin, project or external-root inventory; no registry polling,
