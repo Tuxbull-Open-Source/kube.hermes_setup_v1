@@ -566,6 +566,10 @@ that require a live target depend on its availability.
 
 ## Outside the current implementation
 
+MS7-17 and MS7-29 specify consistent controls, not a shared implementation.
+Extracting common Skill and Persona Manager UI components is deferred to
+[MS8-01](PROJECT_DESCRIPTION.md#ms8-01--shared-manager-ui-components).
+
 No named-profile, plugin, project or external-root inventory; no registry polling,
 Git remote inference, manual source labels or third-party package management.
 Changing activation and Hub updates remain deferred.

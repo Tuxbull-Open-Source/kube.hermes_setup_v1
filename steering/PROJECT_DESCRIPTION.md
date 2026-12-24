@@ -484,6 +484,16 @@ not established by that preview. Scope remains open; final operator acceptance
 is pending. Track agreed changes in [MS7 requirements](MS7_SKILL_MANAGER.md)
 and record verification separately in [MS7 QA](MS7_QA.md).
 
+## MS8-01 — Shared manager UI components
+
+**Deferred to Milestone 8.** Incrementally share navigation, tables, terminal
+resizing, scrolling, status colours, search, filters, menus, confirmations,
+file browsing and diff rendering between Skill Manager and Persona Manager.
+Keep skill provenance and updates separate from snapshot validation and
+transfer. No full rewrite, new TUI dependency or general-purpose framework.
+Verify both managers retain their MS7 controls and confirmation safeguards
+in full-screen and line modes. This refactoring does not block MS7.
+
 ## Scope boundaries
 
 No automatic image upgrades, general reset/uninstall command, separate backup engine, identity-provider administration or model-provider setup. v0.3.0 includes reviewed maintenance changes and destructive clean restore through operator-managed Velero within the documented verification limits. Explicitly authorized test resets are separate operator actions. Do not equate local tests with live SSO, backup/recovery, multi-architecture or network-isolation acceptance.

@@ -278,6 +278,8 @@ For [snapshot storage](MS7_SKILL_MANAGER.md#ms7-28--setup-and-global-snapshot-st
 
 For the [Persona Manager](MS7_SKILL_MANAGER.md#ms7-29--interactive-persona-manager):
 
+Assess observable behavior only. Shared UI components are not an MS7 release gate.
+
 1. Verify one `manage` overview, no separate listing command, and direct export,
    inspect, diff and import. Test offline browsing and export from an empty view.
 2. Check MS7-17 navigation in both modes, preserved filters and selection, safe
