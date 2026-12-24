@@ -235,6 +235,19 @@ For [snapshot confidentiality](MS7_SKILL_MANAGER.md#ms7-25--snapshot-confidentia
 3. Reject unsafe paths and checksum mismatches before import. Verify no script
    execution, permission inheritance or changes to destination authorizations.
 
+## Pending acceptance — MS7-26
+
+For [online export and offline import](MS7_SKILL_MANAGER.md#ms7-26--online-export-and-offline-import):
+
+1. Export without Velero or gateway interruption. Simulate transient and
+   persistent changes; verify bounded retries and explicit incompleteness.
+2. Verify preview, cancellation and failed recovery checks cause no downtime.
+   Reject competing writers and post-confirmation drift before any write.
+3. Check offline writes and checksum verification precede replica restoration.
+   Verify chat preservation and distinguish readiness from consumer health.
+4. Inject interruption, partial writes and checksum failures. Check recovery
+   guidance, no unsafe restart, no automatic restore and no false success.
+
 ## Recorded evidence
 
 | Stage | Revision and result | Limits |

@@ -479,6 +479,28 @@ needed, is external to the installer.
   authenticity. Never execute imported scripts automatically or inherit source
   permissions or authorizations.
 
+## MS7-26 — Online export and offline import
+
+**Agreed design, not implemented.** `bash maintenance.sh persona export --output FILE`
+reads selected data without stopping or pausing the gateway. Do not require
+Velero for export. Avoid additional Pods where possible. Detect concurrent
+file changes and retry reads within a bound. Report persistent instability
+as incomplete, never as a consistent point-in-time capture.
+
+- Keep the destination online for validation, comparison, selection, preview,
+  explicit confirmation and the required MS7-23 Velero recovery check. Cancel
+  or reject unmet prerequisites before downtime. No separate backup mechanism.
+- For a confirmed import, stop the gateway, verify exclusive write access and
+  revalidate the destination against the plan before writing. Abort on drift.
+  Apply only selected changes and verify their checksums while offline.
+- After successful verification restore the prior replica count. Report write
+  verification, gateway readiness and a consumer-facing health check separately.
+  Preserve existing chats and recommend a new session for the imported persona.
+- On failure before any write, restore the previous running state when safe.
+  Never automatically start a partially written or unverified persona. Report
+  the actual gateway state, affected items and concrete recovery steps; never
+  report partial success as completion or trigger an automatic restore.
+
 ## Outside the current implementation
 
 No named-profile, plugin, project or external-root inventory; no registry polling,

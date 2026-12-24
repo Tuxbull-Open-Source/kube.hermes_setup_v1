@@ -470,7 +470,9 @@ confirmation. MS7-24 records source capabilities and offers an optional
 `PERSONA_HANDOVER.md` at import instead of an automatic dependency checker.
 MS7-25 specifies private `0600` plaintext exports with a confidentiality
 warning, no secret scanner and no automatic redaction of eligible content.
-Snapshot features are not yet implemented.
+MS7-26 keeps export and planning online, with offline import writes and
+verification followed by gateway and consumer health checks. Snapshot features
+are not yet implemented.
 
 The [draft implementation](https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1/pull/42)
 has isolated tests and a read-only live preview. Live mutation and recovery are
