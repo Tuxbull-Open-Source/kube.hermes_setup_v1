@@ -525,6 +525,20 @@ Preserve imported local changes as differences against those references.
 Never copy source baseline databases or registry files, or grant Hub ownership
 based on snapshot claims. If ownership cannot be resolved safely, block the item.
 
+**Option B — portable import.** MS7-08, MS7-16 and MS7-17 govern Skill Manager
+actions. The separately confirmed offline persona import may compare all sources
+and transfer eligible packages under the following rules. It grants no additional
+Skill Manager permissions and never removes destination-only skills.
+
+| Source | Persona import boundary |
+| --- | --- |
+| Stock | For local edits, require a diff, individual approval and verified compatibility with the destination's Stock package. Never install an unknown package as Stock. |
+| TBO | Retain the destination catalog reference. If absent from that catalog, offer import as Custom only after explicit confirmation. |
+| Hub | Without a destination registration, offer import as Custom only after explicit confirmation. Protect existing registrations against unchecked replacement. Detailed Hub handling remains pending. |
+| Custom | Import eligible missing packages; require a diff and explicit choice before replacing differing content. |
+
+Never use conversion to Custom to bypass a name, path or ownership conflict.
+
 ## MS7-28 — Setup and global snapshot storage
 
 **Agreed design, not implemented.** On the machine running `maintenance.sh`,

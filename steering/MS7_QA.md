@@ -264,6 +264,11 @@ For [persona compatibility](MS7_SKILL_MANAGER.md#ms7-27--persona-compatibility-a
    Custom packages. Never rank versions by hash or trust ambiguous ownership.
 3. Check post-import differences against destination references and confirm
    no source baseline database, registry or Hub ownership was adopted.
+4. Compare both managers on the same fixtures. Confirm reviewed Stock edits
+   require destination compatibility and unknown Stock is not installed as Stock.
+   Test opt-in Custom import for uncatalogued TBO and unregistered Hub packages.
+   Reject collisions even with confirmation. Preserve destination-only skills,
+   registered Hub ownership and Skill Manager write restrictions.
 
 ## Pending acceptance — MS7-28
 

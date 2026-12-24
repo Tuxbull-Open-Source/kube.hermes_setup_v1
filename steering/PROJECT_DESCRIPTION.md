@@ -474,7 +474,10 @@ warning, no secret scanner and no automatic redaction of eligible content.
 MS7-26 keeps export and planning online, with offline import writes and
 verification followed by gateway and consumer health checks. MS7-27 gates
 compatibility on schema support and retains destination skill ownership and
-update references. MS7-28 defaults exports to the active installer's `personas/`
+update references. Portable import has separate permissions: eligible TBO
+packages absent from the target catalog and unregistered Hub packages may be
+imported as Custom with explicit consent, without expanding Skill Manager writes.
+MS7-28 defaults exports to the active installer's `personas/`
 and offers `--global` for per-user storage. MS7-29 combines only these two
 locations in `persona manage`, following Skill Manager navigation without a
 separate listing command. Snapshot features are not yet implemented.
