@@ -462,6 +462,23 @@ can assess its own environment and propose alternatives on operator request.
   Never inject it into SOUL.md or memory, trigger a model call or grant access.
   A later assessment is read-only; changes require separate authorization.
 
+## MS7-25 — Snapshot confidentiality
+
+**Agreed design, option A, not implemented.** Before export, warn that the JSON
+is unencrypted and may contain private knowledge or credentials embedded in
+text. Keep technical credential files and connection secrets out of scope under
+MS7-20 and MS7-24. Preserve eligible content byte for byte without scanning,
+masking or rewriting it. Never claim the result is free of secrets. Recommend
+`persona inspect FILE` in a private terminal before sharing. Encryption, if
+needed, is external to the installer.
+
+- Create exports with mode `0600` from the first write. Do not follow symlinks
+  or overwrite existing files without explicit confirmation. Never log payloads
+  or leave persistent temporary plaintext copies, including on failure or cancel.
+- Enforce MS7-21 path and SHA-256 checks before import. Checksums do not prove
+  authenticity. Never execute imported scripts automatically or inherit source
+  permissions or authorizations.
+
 ## Outside the current implementation
 
 No named-profile, plugin, project or external-root inventory; no registry polling,

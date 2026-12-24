@@ -223,6 +223,18 @@ For [capabilities and handover](MS7_SKILL_MANAGER.md#ms7-24--capability-manifest
    generated Markdown against actual results and omissions. Verify no automatic
    context injection, model call, installation or MCP configuration change.
 
+## Pending acceptance — MS7-25
+
+For [snapshot confidentiality](MS7_SKILL_MANAGER.md#ms7-25--snapshot-confidentiality):
+
+1. Verify the pre-export plaintext warning. Preserve a harmless token-like
+   fixture in eligible prose exactly but exclude dedicated credential files.
+   Check logs and errors for leaked fixture content.
+2. Verify mode `0600` even with a permissive umask, refusal of symlink targets,
+   no silent overwrite and no temporary plaintext after success, error or cancel.
+3. Reject unsafe paths and checksum mismatches before import. Verify no script
+   execution, permission inheritance or changes to destination authorizations.
+
 ## Recorded evidence
 
 | Stage | Revision and result | Limits |

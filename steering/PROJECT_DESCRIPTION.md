@@ -468,6 +468,8 @@ comparisons. MS7-23 specifies selective import with independent whole-file
 Keep or Replace decisions for memory and user profile, a preview and separate
 confirmation. MS7-24 records source capabilities and offers an optional
 `PERSONA_HANDOVER.md` at import instead of an automatic dependency checker.
+MS7-25 specifies private `0600` plaintext exports with a confidentiality
+warning, no secret scanner and no automatic redaction of eligible content.
 Snapshot features are not yet implemented.
 
 The [draft implementation](https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1/pull/42)
