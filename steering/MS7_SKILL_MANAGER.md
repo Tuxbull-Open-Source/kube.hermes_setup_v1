@@ -260,7 +260,8 @@ the new `D` shortcut; MS7-16 gates Stock writes; MS7-18 defines file effects.
   Update and Reset when safe. Existing eligible TBO packages may be removed,
   except `tbo-ansible` while Ansible bootstrap is enabled.
 - `Unknown` requires individual review and verified identity and affected paths;
-  otherwise block writes. `Conflict`, Hub and Custom stay read-only. Stock never
+  otherwise block writes. Conflicts block all writes. Hub and Custom package
+  contents stay read-only; MS7-30 governs lock metadata separately. Stock never
   offers Install or Remove. Never use a hidden shortcut to bypass eligibility.
 - `S` opens the combined preview. Show the target, source, skill, action and
   per-skill and total files added, overwritten, deleted and preserved. Identify
@@ -656,6 +657,30 @@ that require a live target depend on its availability.
   enforce MS7-25 protections and never silently overwrite. Require explicit
   confirmation naming the file and store before deleting a single snapshot.
   Reject changed selections and refresh the overview after operations.
+
+## MS7-30 — Native locks for installed skills
+
+**Agreed design, option A, not implemented.** Use the target default profile's
+[native Hermes Curator locks](https://hermesagent.com/docs/user-guide/features/curator),
+not pinning, write approval or a second lock database. This protects existing
+skills against supported agent edits; it is not filesystem isolation, an image
+update freeze or a ban on creating new skills.
+
+- Show Locked, Unlocked or Unknown separately from activation and usage. Add
+  Locked and Unlocked filters and counts. Keep locked skills readable and usable.
+- Offer Lock and Unlock for unambiguous installed Stock, TBO, Hub and Custom
+  skills. This is a metadata-only exception to MS7-08, not permission to edit
+  package content. Use native `hermes curator lock NAME` / `unlock NAME` semantics.
+- Lock all and Unlock all target the current installed inventory, not just
+  visible rows. Preview exact targets and exclusions. Require explicit operator
+  confirmation, especially for bulk unlock. Revalidate identities and state at
+  Apply, verify each result by readback and report partial failures individually.
+  Never combine unlocking with a content change in the same apply.
+- Exclude locked skills from bulk updates. Block installer-managed replacement,
+  update, reset and removal at planning and execution, including persona import.
+  Unknown lock state or unavailable native support must not be treated as unlocked.
+- Export known lock status as information only. Never implicitly unlock a target,
+  including during activity counter reset. Preserve unrelated profile metadata.
 
 ## Outside the current implementation
 

@@ -492,6 +492,9 @@ MS7-28 defaults exports to the active installer's `personas/`
 and offers `--global` for per-user storage. MS7-29 combines only these two
 locations in `persona manage`, following Skill Manager navigation without a
 separate listing command. Snapshot features are not yet implemented.
+MS7-30 specifies native Hermes locks for individual or all currently installed
+skills, with explicit unlock and installer-side enforcement. New skills remain
+possible; no instance-wide freeze or filesystem sandbox is implied.
 
 The [draft implementation](https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1/pull/42)
 has isolated tests and a read-only live preview. Live mutation and recovery are

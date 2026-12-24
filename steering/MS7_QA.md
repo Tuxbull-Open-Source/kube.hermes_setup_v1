@@ -330,6 +330,20 @@ Assess observable behavior only. Shared UI components are not an MS7 release gat
    explicit deletion with duplicate filenames. Check private modes, unchanged
    originals on copy, isolation of the other store on delete and refreshed rows.
 
+## Pending acceptance — MS7-30
+
+For [native skill locks](MS7_SKILL_MANAGER.md#ms7-30--native-locks-for-installed-skills):
+
+1. Exercise all sources and disabled skills. Verify filters, counts and native
+   readback after confirmed individual and bulk changes. Verify cancellation,
+   hidden rows, identity drift, ambiguous names, unsupported versions and partial
+   failures. Preserve usage, pins, activation and unrelated profile settings.
+2. Verify a locked skill remains readable, agent edits are refused and installer
+   plans, stale Apply, bulk updates and persona replacement respect locks.
+   Neither imported metadata nor counter resets may unlock a destination skill.
+3. Verify Lock all does not lock a subsequently created skill. Unlock all must
+   require confirmation and must not apply package edits in the same operation.
+
 ## Recorded evidence
 
 | Stage | Revision and result | Limits |
