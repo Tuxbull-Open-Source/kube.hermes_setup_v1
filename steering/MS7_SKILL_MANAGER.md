@@ -434,7 +434,7 @@ any write. Snapshot source labels alone never establish destination ownership.
 
 | State | Proposed action |
 | --- | --- |
-| Identical | Skip |
+| Identical content | Skip file writes; still compare selected activation settings under MS7-27 |
 | Missing at destination | Import if selected and eligible |
 | Modified | Review; no implicit replacement |
 | Local only | Keep; never delete because absent from the snapshot |
@@ -563,7 +563,7 @@ and explain the exclusion. Report installer differences, flag a newer target
 Hermes version and warn about compatibility on an older target. Never infer
 version order from unequal checksums.
 
-Refine MS7-23 defaults after identity and safety checks. Skip identical items.
+Refine MS7-23 defaults after identity and safety checks. Skip identical content.
 For differing content, keep installed destination Stock and TBO packages by
 default when the source copy is verified unmodified. Review a missing Stock
 package rather than automatically installing it. Show a diff for local edits,
@@ -597,6 +597,23 @@ block conflicting origins or ambiguous registrations even for identical bytes.
 For a verified matching origin, skip identical content. Otherwise require diff,
 individual approval and proof that replacement preserves destination Hub
 management. If that cannot be established, block replacement.
+
+### Persona import activation — option B
+
+For Migration and Clone, default to the snapshot's declared activation status
+for each selected skill, new or existing. Replace only that skill's mutable
+activation preference, not the entire configuration or disabled list. Never
+override enforced target policy or grant permissions. Preserve unselected and
+destination-only skills. This is not a Skill Manager enable/disable action.
+
+Preview current, requested and expected status separately from file changes.
+Identical files can still require an activation-only change; do not rewrite
+them or reset counters for that change alone. Show every reactivation before
+Apply. Treat unknown source status, unsupported writes or policy conflicts as
+unresolved, not as enabled. Require exclusion or resolution before applying;
+never silently activate a disabled import. Include settings in drift checks,
+staging and recovery. Verify the resulting native setting after restart and
+report unmet goals explicitly. Enabled does not guarantee runtime usability.
 
 ## MS7-28 — Setup and global snapshot storage
 
@@ -648,7 +665,7 @@ Extracting common Skill and Persona Manager UI components is deferred to
 
 No named-profile, plugin, project or external-root inventory; no registry polling,
 Git remote inference, manual source labels or third-party package management.
-Changing activation and Hub updates remain deferred.
+Manual Skill Manager activation changes and Hub updates remain deferred.
 A separate approval is needed to expand write access or run live mutation tests.
 
 ## Adding the next requirement

@@ -485,6 +485,9 @@ packages absent from the target catalog and unregistered Hub packages may be
 imported as Custom with explicit consent, without expanding Skill Manager writes.
 Historical Hub origin stays in the snapshot and optional handover; Skill Manager
 shows only current destination ownership.
+Persona imports target the source activation preference for selected skills
+even when files match, subject to enforced destination policy. Skill Manager
+activation remains read-only.
 MS7-28 defaults exports to the active installer's `personas/`
 and offers `--global` for per-user storage. MS7-29 combines only these two
 locations in `persona manage`, following Skill Manager navigation without a

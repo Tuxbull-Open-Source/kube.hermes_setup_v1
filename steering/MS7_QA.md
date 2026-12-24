@@ -295,6 +295,12 @@ For [persona compatibility](MS7_SKILL_MANAGER.md#ms7-27--persona-compatibility-a
    conflicting or ambiguous origins even with identical content. Test same-origin
    Skip and reviewed replacement, blocking unsafe replacement. Verify no provider
    requests, new registration or local provenance database.
+6. In both modes verify source activation for new and existing selected skills
+   in both directions. Include identical content with different preferences:
+   preview reactivation, verify native status after restart and preserve files
+   and counters for activation-only changes. Test policy denial, unknown status,
+   configuration drift and unsupported writes. Never silently enable a skill
+   or alter unrelated settings, destination-only skills or enforced policy.
 
 ## Pending acceptance — MS7-28
 
