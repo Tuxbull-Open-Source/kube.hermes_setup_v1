@@ -459,7 +459,9 @@ MS7-19 adds a [persona portability goal](MS7_SKILL_MANAGER.md#ms7-19--portable-p
 transfer learned knowledge, personality and skills to another installation
 without copying the source environment. One snapshot supports Migration and
 Clone, with component selection at import and the destination's technical
-identity preserved. The detailed payload and format remain open.
+identity preserved. MS7-20 specifies a single versioned UTF-8 JSON document
+containing eligible text files from all installed default-profile skills,
+including unmodified Stock packages. Export and import are not yet implemented.
 
 The [draft implementation](https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1/pull/42)
 has isolated tests and a read-only live preview. Live mutation and recovery are

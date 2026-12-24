@@ -338,9 +338,32 @@ and do not invent absent history.
 Clone must not clear existing destination counters. A new clone starts its own
 usage history. Neither mode activates MCP connections or grants permissions.
 
-**Open for discussion:** package contents by source, handling of scripts and
-local additions, optional metadata fields, file encoding, import conflicts and
-verification. This design does not authorize a live export, import or deployment.
+## MS7-20 — Persona export format and skill contents
+
+**Agreed design: JSON, option B. Not implemented.** Use a single formatted
+UTF-8 JSON document with a format identifier, schema version and UTC export
+time. Both MS7-19 import modes consume the same document.
+
+- Include every installed default-profile skill package, including disabled
+  packages and unmodified Stock, TBO, Custom and Hub skills. Capture installed
+  bytes, not a reconstruction from the current image, catalog or registry.
+  An available but uninstalled catalog entry is not an installed package.
+- Preserve package identity, source, category and relative file paths. Include
+  eligible regular UTF-8 text files recursively, including `SKILL.md`, references,
+  templates, scripts, tests, extensionless text and local additions. File
+  extensions alone do not establish eligibility. Preserve original line endings
+  and record SHA-256 over each file's original bytes, not its JSON encoding.
+- Exclude project trees, binaries, credentials, symlinks, caches, Git metadata
+  and virtual environments. Report omissions by package and reason without
+  exposing excluded content. Never present an incomplete package as fully
+  restorable. Plain text may still contain sensitive information.
+- Included content must be available offline without fetching old images,
+  repositories or registry entries. This does not bundle runtime dependencies.
+  Never execute scripts automatically or overwrite destination files merely
+  because they are present in the snapshot. Checksums do not establish trust.
+
+Optional metadata, inspection, import conflicts and security controls remain
+open for discussion. This design does not authorize a live export or import.
 
 ## Outside the current implementation
 

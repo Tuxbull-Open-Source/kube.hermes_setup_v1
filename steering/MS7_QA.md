@@ -153,6 +153,21 @@ Use one synthetic snapshot on separate disposable destinations for both
    connection starts. Verify knowledge and skill discovery in a new session,
    report missing dependencies and distinguish copied files from working capabilities.
 
+## Pending acceptance — MS7-20
+
+Use disposable packages to test the [JSON export](MS7_SKILL_MANAGER.md#ms7-20--persona-export-format-and-skill-contents).
+No export or import test has been performed.
+
+1. Cover every source, unchanged Stock, a modified skill, disabled packages,
+   nested categories and a catalog-only entry. Verify the installed files,
+   not the reference files, are captured and the absent entry is not bundled.
+2. Round-trip Unicode, CRLF, missing final newline, extensionless text, local
+   references and scripts through JSON. Compare paths, bytes and SHA-256 values
+   offline. Check a sentinel proving no script ran and no target was overwritten.
+3. Use synthetic credential, project, binary, symlink, cache, Git and virtual
+   environment fixtures. Confirm their contents are absent and omissions are
+   reported. A partial package must not be described as fully restorable.
+
 ## Recorded evidence
 
 | Stage | Revision and result | Limits |
