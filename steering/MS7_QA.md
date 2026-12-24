@@ -197,6 +197,19 @@ For [persona comparison](MS7_SKILL_MANAGER.md#ms7-22--read-only-persona-comparis
    Verify bounded, escaped diffs, summary-only JSON and no writes or execution.
    Reject invalid snapshots and distinguish unavailable data from removal.
 
+## Pending acceptance — MS7-23
+
+For [selective import](MS7_SKILL_MANAGER.md#ms7-23--selective-persona-import):
+
+1. Verify both mode defaults, every state and action, and a read-only preview.
+   Preserve local-only items and block incomplete or ambiguously owned packages.
+2. Keep MEMORY.md and replace USER.md, then reverse the choices. Check exact
+   bytes, no merged entries, no model calls and rejection rather than truncation
+   for oversized replacements.
+3. Reject stale plans, unconfirmed writes and destructive changes without
+   verified destination recovery coverage. Verify cancellation leaves data
+   unchanged. Check target identity, policy, credentials and MCP remain intact.
+
 ## Recorded evidence
 
 | Stage | Revision and result | Limits |

@@ -409,8 +409,33 @@ Always label the direction: first snapshot → live agent or second snapshot.
 - Apply MS7-21 input safeguards. Return summaries only with `--json`. Never
   execute snapshot code, merge, invoke a model, save a plan or apply changes.
 
-Import conflicts and further security controls remain
-open for discussion. This design does not authorize a live export or import.
+## MS7-23 — Selective persona import
+
+**Agreed design, not implemented.** `bash maintenance.sh persona import FILE`
+validates the snapshot, identifies the destination and offers Migration or Clone
+with the MS7-19 defaults. Review individual components and skill packages before
+any write. Snapshot source labels alone never establish destination ownership.
+
+| State | Proposed action |
+| --- | --- |
+| Identical | Skip |
+| Missing at destination | Import if selected and eligible |
+| Modified | Review; no implicit replacement |
+| Local only | Keep; never delete because absent from the snapshot |
+| Conflict or Incomplete | Block the affected item; explain why |
+
+For modified items offer the MS7-22 diff, Keep, Replace or Skip. **Option A:**
+decide independently for `memories/MEMORY.md` and `memories/USER.md`. Keep
+preserves the whole destination file; Replace overwrites it with the entire
+snapshot file, losing destination-only entries. No entry selection, appending,
+deduplication or AI merge. Check destination limits; never silently truncate.
+
+Show the final plan including replacements and blocked items. Require explicit
+resolution or exclusion of selected conflicts and a separate Apply confirmation.
+Revalidate the target and plan before writing. Require a verified Velero recovery
+point covering the destination before destructive changes. Preserve destination
+identity, credentials and policy. Do not execute scripts or activate MCP servers.
+This design does not authorize a live export or import.
 
 ## Outside the current implementation
 
