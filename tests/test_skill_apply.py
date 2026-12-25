@@ -6,6 +6,7 @@ import unittest
 from unittest.mock import patch
 
 import test_skill_live
+from test_skill_transport import unpack
 from test_skill_live import ROOT, app
 import maintenance
 import skill_runtime
@@ -33,17 +34,19 @@ class Apply(test_skill_live.LiveFixture, unittest.TestCase):
 
     def kube(self, c, *args, data=None, **kw):
         self.assertEqual(args[0], 'exec')
-        if data is None:
-            return json.dumps(skill_runtime.scan(self.home, c['installation_id'], json.loads(args[-1]),
+        source, argv, data = unpack(self, args, data)
+        self.assertEqual(argv[0], c['installation_id'])
+        if len(argv) == 2:
+            return json.dumps(skill_runtime.scan(self.home, c['installation_id'], json.loads(argv[1]),
                                                  image=self.home / 'image', disabled=set()))
         self.assertEqual(args[1], '-i')
-        compile(args[-2], '<writer>', 'exec')
-        self.assertIn('    drop_privileges()', args[-2])
+        compile(source, '<writer>', 'exec')
+        self.assertIn('    drop_privileges()', source)
         self.calls += 1
         skill_writer.execute(self.home, c['installation_id'], json.loads(data))
         return 'OK'
 
-    def command(self, action='manage', keys='/installer-testing\nx\ns\ny\n'):
+    def command(self, action='manage', keys='/installer-testing\n \ni\ns\ny\n'):
         out = io.StringIO()
         with patch('sys.stdin', io.StringIO(keys)), contextlib.redirect_stdout(out):
             maintenance.main(['skill', action, '--config', str(self.path)])
@@ -53,7 +56,7 @@ class Apply(test_skill_live.LiveFixture, unittest.TestCase):
         other = self.home / 'skills' / 'category' / 'external'
         other.mkdir(parents=True)
         (other / 'SKILL.md').write_text('private-example')
-        output = self.command(keys='/external\nx\nb\n/installer-testing\nx\ns\ny\n')
+        output = self.command(keys='/external\n \nx\nb\n/installer-testing\n \ni\ns\ny\n')
         self.assertIn('Read-only', output)
         self.assertNotIn('private-example', output)
         saved = json.loads(self.plan.read_text())
@@ -74,11 +77,11 @@ class Apply(test_skill_live.LiveFixture, unittest.TestCase):
             if f.is_file():
                 self.assertEqual((self.skill / f.relative_to(source)).read_bytes(), f.read_bytes())
         (self.skill / 'SKILL.md').write_text('private edit')
-        self.command()
+        self.command(keys='/installer-testing\n \nu\ns\ny\n')
         self.assertNotIn('private edit', self.plan.read_text())
         self.command('apply', 'y\n')
         self.assertEqual((self.skill / 'SKILL.md').read_bytes(), (source / 'SKILL.md').read_bytes())
-        self.command(keys='/installer-testing\nx\nx\ns\ny\n')
+        self.command(keys='/installer-testing\n \nx\ns\ny\n')
         self.command('apply', 'y\n')
         self.assertFalse(self.skill.exists())
         self.assertTrue(self.directory.exists())
@@ -92,7 +95,7 @@ class Apply(test_skill_live.LiveFixture, unittest.TestCase):
             with self.assertRaisesRegex(app.InputError, 'Selection too large'):
                 skill_selection.record_for(app, ROOT, self.c, view)
 
-    def test_update_directory_to_file_and_back(self):
+    def test_directory_file_collision_blocks_automatic_and_individual_update(self):
         import skill_catalog
         self.command()
         self.command('apply', 'y\n')
@@ -112,16 +115,13 @@ class Apply(test_skill_live.LiveFixture, unittest.TestCase):
         with patch.object(skill_catalog, 'catalog', revision):
             extra = refs / 'notes'
             extra.write_text('private')
-            self.command()
+            self.command(keys='/installer-testing\n \nu\nr\nb\ns\ny\n')
             self.assertFalse(self.plan.exists())
             self.assertEqual(extra.read_text(), 'private')
             extra.unlink()
             self.command(keys='u\ns\ny\n')
-            self.command('apply', 'y\n')
-            self.assertEqual(refs.read_bytes(), b'index')
-        self.command(keys='u\ns\ny\n')
-        self.command('apply', 'y\n')
-        self.assertEqual(example.read_bytes(), original)
+            self.assertFalse(self.plan.exists())
+            self.assertEqual(example.read_bytes(), original)
 
     def test_target_or_files_changed(self):
         self.command()
@@ -146,7 +146,7 @@ class Apply(test_skill_live.LiveFixture, unittest.TestCase):
     def test_extra_file_is_preserved(self):
         extra = self.directory / 'notes'
         extra.write_text('private')
-        self.command(keys='/workspace-git\nx\ns\ny\n')
+        self.command(keys='/workspace-git\n \n \nb\ns\ny\n')
         self.assertFalse(self.plan.exists())
         self.assertEqual(extra.read_text(), 'private')
 
@@ -167,7 +167,7 @@ class Apply(test_skill_live.LiveFixture, unittest.TestCase):
         self.assertEqual(self.calls, 0)
 
     def test_batch_drift_at_writer(self):
-        self.command(keys='/installer-testing\nx\n/workspace-git\nx\ns\ny\n')
+        self.command(keys='/installer-testing\n \ni\n/workspace-git\n \nx\ns\ny\n')
         real = skill_writer.execute
         def changed(*args):
             (self.directory / 'SKILL.md').write_text('concurrent')
@@ -218,7 +218,7 @@ class Apply(test_skill_live.LiveFixture, unittest.TestCase):
             self.command('apply', 'y\n')
         self.assertTrue(self.skill.is_dir())
         saved = self.plan.read_bytes()
-        screen = self.command(keys='/installer-testing\nx\ns\ny\n')
+        screen = self.command(keys='/installer-testing\n \nx\nb\ns\ny\n')
         self.assertIn('Previous apply unconfirmed', screen)
         self.assertEqual(self.plan.read_bytes(), saved)
         self.assertIn('Y Clear plan', self.command(keys='r\ns\ny\n'))
@@ -246,6 +246,8 @@ class Apply(test_skill_live.LiveFixture, unittest.TestCase):
             return open_dir(parent, child)
         with patch.object(skill_catalog, 'catalog', revision), patch.object(skill_runtime, 'directory', restricted):
             self.command(keys='u\ns\ny\n')
+            self.assertFalse(self.plan.exists())
+            self.command(keys='/installer-testing\n \nr\ns\ny\n')
             self.assertTrue(self.plan.exists())
             self.command('apply', 'y\n')
             self.assertFalse((self.skill / retired).exists())

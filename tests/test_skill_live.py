@@ -44,7 +44,9 @@ class Live(LiveFixture, unittest.TestCase):
     def test_match_edit_missing_and_extra(self):
         self.assertEqual(self.compare().states[self.name], 'Original')
         self.assertEqual(self.compare('complete:none').states[self.name], 'Matches')
-        (self.directory / 'private-example').write_text('private-example')
+        # Local paths are preview metadata; only the bytes must stay private.
+        (self.directory / 'local-note').write_text('private-example')
+        self.assertIn('local-note', self.compare().local[self.name])
         self.assertEqual(self.compare().states[self.name], 'Modified')
         self.assertEqual(self.compare('complete:none').states[self.name], 'Unknown')
         (self.directory / 'references/safe-previews.md').unlink()
@@ -59,7 +61,7 @@ class Live(LiveFixture, unittest.TestCase):
         import skill_screen
         view = self.compare()
         output = io.StringIO()
-        keys = '/tbo-installer-testing\nx\ns\nb\nq\n'
+        keys = '/tbo-installer-testing\n \ni\ns\nb\nq\n'
         with patch('sys.stdin', io.StringIO(keys)), contextlib.redirect_stdout(output):
             self.assertIsNone(skill_screen.show(view))
         listing, preview = output.getvalue().split(' PLAN PREVIEW', 1)
@@ -76,8 +78,8 @@ class Live(LiveFixture, unittest.TestCase):
         view.toggle('tbo-installer-testing')
         view.updates()
         self.assertEqual(view.actions, {'tbo-installer-testing': 'Install', self.name: 'Update'})
-        for action in ('Replace', 'Remove', None):
-            view.toggle(changed)
+        for action in ('Update', 'Reset', 'Remove', None):
+            view.choose(changed, action)
             self.assertEqual(view.actions.get(changed), action)
 
     def test_category_collision_and_plan_cancel(self):
@@ -88,7 +90,7 @@ class Live(LiveFixture, unittest.TestCase):
         view = self.compare()
         self.assertEqual(view.states[self.name], 'Conflict')
         output = io.StringIO()
-        with patch('sys.stdin', io.StringIO('/workspace-git\nx\nb\nq\n')), contextlib.redirect_stdout(output):
+        with patch('sys.stdin', io.StringIO('/workspace-git\n \nx\nb\nq\n')), contextlib.redirect_stdout(output):
             self.assertIsNone(skill_screen.show(view))
         self.assertIn('LIVE / PLAN', output.getvalue())
         self.assertNotIn('PLAN PREVIEW', output.getvalue())
