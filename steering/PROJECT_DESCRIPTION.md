@@ -1,4 +1,4 @@
-# kube.hermes_setup_v1 — MS7 in progress (v0.7.x)
+# kube.hermes_setup_v1 — MS7 release candidate (v0.7.2)
 
 **Released baseline:** [v0.7.1](https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1/releases/tag/v0.7.1).
 **Current work:** [MS7 requirements](MS7_SKILL_MANAGER.md) and [acceptance record](MS7_QA.md).
@@ -443,14 +443,14 @@ Before approval, name the exact targets, proposed manual action or automation jo
 ## Milestone 7 — Skill Manager
 
 Inventory the default profile, distinguish source from comparison state, and
-keep live write access limited to eligible TBO catalog entries. First-install
+keep the catalog writer limited to eligible TBO catalog entries. First-install
 selection, live planning and confirmed apply remain separate operations.
 MS7-11 specifies read-only package and usage metadata with sorting. MS7-12 uses
 existing fingerprints and current reference files without a historical archive.
 MS7-13 defines file comparisons, UTC modification times and change statistics.
 MS7-14 specifies an on-demand, read-only color diff with switchable wrapping.
 MS7-15 was withdrawn. MS7-16 specifies a version-checked native Hermes adapter
-for individual Stock updates and resets. Stock remains read-only until qualified.
+for individual Stock updates and resets. Unverified adapters remain read-only.
 MS7-17 specifies a contextual action menu, a shared plan preview and separate
 apply confirmation. Under MS7-18, files dropped upstream count as local-only:
 Update preserves them, Reset deletes them and bulk update skips the package.
@@ -491,14 +491,14 @@ activation remains read-only.
 MS7-28 defaults exports to the active installer's `personas/`
 and offers `--global` for per-user storage. MS7-29 combines only these two
 locations in `persona manage`, following Skill Manager navigation without a
-separate listing command. Snapshot features are not yet implemented.
+separate listing command. See the [Persona Manager guide](../docs/CMD_MAINTENANCE.md#persona-manager).
 MS7-30 specifies native Hermes locks for individual or all currently installed
 skills, with explicit unlock and installer-side enforcement. New skills remain
 possible; no instance-wide freeze or filesystem sandbox is implied.
 
-The [draft implementation](https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1/pull/42)
-has isolated tests and a read-only live preview. Live mutation and recovery are
-not established by that preview. Scope remains open; final operator acceptance
+The [implementation](https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1/pull/43)
+has isolated tests and a Kubernetes preview on Hermes v1.0.8. The preview
+covered selected live writes, not a destructive restore. Final operator acceptance
 is pending. Track agreed changes in [MS7 requirements](MS7_SKILL_MANAGER.md)
 and record verification separately in [MS7 QA](MS7_QA.md).
 

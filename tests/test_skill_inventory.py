@@ -56,7 +56,7 @@ class Inventory(LiveFixture, unittest.TestCase):
             view.toggle(name)
             self.assertNotIn(name, view.request())
             self.assertFalse(skill_apply.restore(view, {'actions': {name: 'Remove'}}))
-        with patch('sys.stdin', io.StringIO('f\n/notes\nx\nb\nq\n')), contextlib.redirect_stdout(io.StringIO()) as out:
+        with patch('sys.stdin', io.StringIO('f\n/notes\n \nv\nb\nq\n')), contextlib.redirect_stdout(io.StringIO()) as out:
             skill_screen.show(view)
         self.assertIn('Read-only', out.getvalue())
         self.assertIn('Category: ops/deep', out.getvalue())

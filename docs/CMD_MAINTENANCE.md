@@ -7,8 +7,8 @@
   saving writes only the first-install selection. `manage --initial` selects this offline mode explicitly.
   See [first-install selections](MANUAL_SKILLS.md#first-install-selections) if an older selection blocks the menu or the bundle is too large.
 - Running gateway: `./maintenance.sh skill manage` compares the default profile with this checkout.
-  Filter with `/`, inspect files with Enter, cycle actions with Space or X (including Remove),
-  or use U for unchanged installations with a different catalog. S then Y saves a local plan;
+  Search with `/`, inspect details with Enter and press Space to see eligible actions.
+  Use U for eligible TBO updates. S then Y saves a local plan;
   R then S and Y clears it. Q leaves the saved plan alone.
 - Both views show the full skill name, including `tbo-`. On narrow terminals the source,
   state and action appear below the name. Search accepts full names or substrings.
@@ -26,9 +26,11 @@ named profiles, project, plugin and external roots are outside this inventory.
 It shows package directory names, not aliases or a guarantee of discoverability.
 
 - **F** cycles All, Installed, TBO, Stock, Hub, Custom, Modified, Available,
-  Disabled and Conflict. Modified includes Diverged. Search with **/**, including
-  by category or source. **Enter** or **D** shows the category, source, status
-  and, for TBO, the catalog group and file comparisons.
+  Disabled, Conflict, Locked and Unlocked. Modified includes Diverged. Search
+  with **/**, including by category or source. **O** changes the sort order.
+  Missing activity data is not proof of zero use. **Enter** shows details.
+  **D** opens file comparisons for eligible Stock and TBO packages. Review
+  diffs in a private terminal; **W** toggles wrapping in the diff viewer.
 - **!** means disabled by name or package path according to the native gateway
   configuration reader. This is not a test of another platform or session.
   If the reader is unavailable, the status is Unknown. Nothing is toggled.
@@ -42,8 +44,8 @@ It shows package directory names, not aliases or a guarantee of discoverability.
   baseline. These are comparison hints, not a security check or an online query.
 - **Hub** groups registered providers such as GitHub, Official, Skills.sh, URL
   and ClawHub. Unknown provider labels display as Hub. **Custom** means no
-  recognized source. Registry identifiers, URLs and skill text are not returned.
-  Noncatalog packages are read-only and never enter a plan or the writer catalog.
+  recognized source. The inventory does not display registry URLs or file bodies.
+  Hub and Custom packages are not editable through the catalog writer.
 
 The inventory is bounded. An unreadable or malformed registry, unsafe category
 or excessive inventory can prevent inspection. Resolve the cause rather than
@@ -51,12 +53,19 @@ deleting provenance files. An unavailable stock comparison reports Unknown.
 
 ### Planning TBO changes
 
+Press **Space** and choose Install, Update, Reset or Remove when offered.
+Update and Reset both replace changed reference files and restore missing ones.
+Update preserves files absent from the current reference, even if an earlier
+release supplied them. Reset deletes them. Neither merges edits inside files.
+Bulk **U** excludes packages with these additions. Review the file list and
+counts before saving. Recreate obsolete plans rather than editing their JSON.
+
 Original means a match to a verified delivery; Matches means catalog equality without that evidence.
 A verified live apply saves hashes for the applied files and verified starter baselines locally.
 Without that history, a changed starter bundle may no longer be reproducible. In that case equality
 is not proof of origin, and U skips unverified files. U adds all eligible updates even when filtered;
 it does not clear other selections. Update means different, not necessarily newer. Modified, Diverged, Unknown and Incomplete need individual
-review. Resolve conflicts or additional untracked entries manually. Only use a trusted checkout.
+review. Resolve conflicting identities before planning. Only use a trusted checkout.
 Private `*.skill-plan.json` and `*.skill-state.json` alongside the configuration store actions and
 comparison metadata, not copies of skills. A changed target or file invalidates the plan. Avoid concurrent
 edits. Linux atomic directory renames are required; a batch can complete only partly. After interruption,
@@ -67,6 +76,74 @@ Once the old operation has stopped, staging is resolved and results are understo
 clear the attempted plan locally. With the same target, the manager rechecks the affected files
 and records matching expected hashes as comparison baselines. This confirms content, not which
 operation wrote it. Clearing neither retries nor undoes writes. Plan remaining work afresh.
+
+### Stock and Curator locks
+
+Stock uses the **running image**, not the latest online release. Update and
+Reset require the verified native Hermes v1.0.8 adapter. Select one Stock
+package per plan. No Stock installation, removal or bulk update is offered.
+An unsupported image is not a reason to bypass the checks or downgrade.
+
+Use **Space** for a single Curator lock change. From the list, **L** plans
+Lock all and **A** plans Unlock all. Review the scope and exclusions, not
+just the visible filter. Save locks separately from file changes. Bulk unlock
+requires `UNLOCK ALL` during `skill apply`. A lock is not a filesystem ACL,
+does not disable a skill, and cannot freeze native synchronization at startup.
+
+## Persona Manager
+
+Use `./maintenance.sh persona manage` for the Setup and Global stores on the
+machine running the installer. **E** exports, **Enter** inspects and **Space**
+opens actions. The default store is `personas/` in this checkout; `--global`
+selects `~/.local/share/hermes-personas/`. A custom `--output` outside those
+stores is accessible by explicit path, not through the combined list.
+
+```bash
+./maintenance.sh persona export --note "Before migration"
+./maintenance.sh persona export --global
+# Substitute the private snapshot paths printed by export.
+./maintenance.sh persona inspect FILE --json
+./maintenance.sh persona diff FILE OTHER --json
+./maintenance.sh persona diff FILE
+./maintenance.sh persona import FILE
+```
+
+Export reads the running default profile without stopping it. It collects
+available `SOUL.md`, `memories/USER.md`, `memories/MEMORY.md`, portable skill
+files and capability metadata. Inspect omissions before use. The snapshot is
+**unencrypted**: even plain text can contain secrets or instructions. Keep it
+private, outside version control, and review scripts before importing. A
+capability list does not install dependencies or configure MCP servers.
+Inspection and two-file comparisons work offline; one-file diff reads the
+live destination. `--json` returns a summary, not an export.
+
+The installer version and Hermes image version are independent. Native
+activation and memory limits were verified on Hermes v1.0.8. If the target
+cannot supply that evidence, affected skills or memory files are blocked.
+Check the preview before scheduling downtime, especially on newer images.
+
+1. Run import from the **destination** checkout. Choose Migration or Clone.
+   Clone skips the source `memories/USER.md` by default. Review whole-file
+   replacements and skill activation changes. Destination-only skills stay.
+   Installed or replaced skills start with zero activity counters.
+2. Registered Hub changes, hidden package files on either side, ambiguous
+   ownership and path collisions can block individual entries. Review other
+   eligible items independently. **H** requests an optional handover file.
+3. **P** prepares the selection. The installer saves a private pre-import
+   snapshot in Setup and offers isolated reconstruction. This does not start
+   a gateway or prove recovery. Check Velero separately, especially when
+   evidence is unavailable or older than 24 hours. No automatic backup runs.
+4. Confirm the destination namespace only when ready for downtime. After
+   success run `./doctor.sh`, verify sign-in and start a new chat. Existing
+   conversations are not migrated by this workflow.
+
+**Interrupted import:** do not retry blindly or remove the journal, staging,
+`.active` marker or retained snapshot. Inspect gateway replicas, helpers and
+storage first. Use `persona import` with the exact retained pre-import file
+for recovery review. Offline recovery can restore eligible replaced files,
+not remove additions or roll back policy and counters. It leaves the gateway
+stopped for manual reconciliation. Use [clean restore](#clean-restore) only
+after verifying backup identity and accepting the wider data loss.
 
 ## Private session tokens
 

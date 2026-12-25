@@ -1,6 +1,6 @@
 # MS7 — Skill Manager acceptance record
 
-**Status: in progress. Operator sign-off and release are pending.**
+**v0.7.2 candidate. Operator sign-off and release are pending.**
 
 Use the IDs in [MS7 requirements](MS7_SKILL_MANAGER.md). The [operator manual](../docs/CMD_MAINTENANCE.md#tbo-skill-manager)
 explains the commands. [Skill QA](SKILLS_QA.md) covers the separate question of
@@ -9,7 +9,8 @@ live writes, recovery or the behavior of an installed skill.
 
 ## Acceptance matrix
 
-The items below are implemented in [PR #42](https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1/pull/42).
+The inventory baseline in [PR #42](https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1/pull/42)
+is extended by [PR #43](https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1/pull/43).
 The test links identify relevant coverage, not proof of every live scenario.
 
 | ID | Check and expected result | Isolated coverage |
@@ -21,7 +22,7 @@ The test links identify relevant coverage, not proof of every live scenario.
 | MS7-05 | Exercise a local edit, support-file edit, image change, divergent edits and missing baseline. Cache-only changes must not appear as edits. | [Inventory](../tests/test_skill_inventory.py), [screen](../tests/test_skill_screen.py) |
 | MS7-06 | Disabled names and paths remain listed and searchable. When policy status is unavailable, inspect for Unknown rather than a positive enablement claim. | [Inventory fixtures](../tests/test_skill_inventory.py); unavailable reader still needs live qualification |
 | MS7-07 | Cycle filters, search by category and source, inspect details and quit. Verify Modified includes Diverged and Hub includes registered providers. | [Inventory](../tests/test_skill_inventory.py), [live](../tests/test_skill_live.py) |
-| MS7-08 | Try a Stock update, a Hub alias claiming a catalog path, nested collisions and duplicate names. Noncatalog rows must not enter plans. Reader and writer reject conflicting targets. | [Inventory](../tests/test_skill_inventory.py), [apply](../tests/test_skill_apply.py) |
+| MS7-08 | Reject noncatalog packages in TBO batches, conflicting Hub aliases, nested collisions and duplicate names. Check separate Stock and lock plans under MS7-16 and MS7-30. | [Inventory](../tests/test_skill_inventory.py), [apply](../tests/test_skill_apply.py) |
 | MS7-09 | Check cancel, save, reopen, clear, target drift, changed files, abandoned staging and lost acknowledgements. No implicit apply or blind retry. | [Apply](../tests/test_skill_apply.py), [selection](../tests/test_skill_selection.py) |
 | MS7-10 | Check invalid paths, symlink markers, malformed locks, private fixture strings and a package named like a confirmation panel. Verify no private content is displayed or action confirmed by a name. | [Inventory](../tests/test_skill_inventory.py) |
 
@@ -345,6 +346,30 @@ For [native skill locks](MS7_SKILL_MANAGER.md#ms7-30--native-locks-for-installed
    require confirmation and must not apply package edits in the same operation.
 
 ## Recorded evidence
+
+### v0.7.2 qualification
+
+| Revision | Verified | Limits |
+| --- | --- | --- |
+| [cd292e9](https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1/commit/cd292e958e0c0ef30812d0781fd50dfd450a463e) | The Kubernetes preview matched all 255 files and executable bits. Hermes v1.0.8: TBO install/remove, individual locks, TBO and Stock Update/Reset, persona export, inspection, comparisons, cancellation, Clone and Migration. After cleanup all 58 skills matched the initial content, sources and activation. | OIDC initiation only, not a browser callback. Online and offline backups completed; the destructive restore stopped at confirmation. |
+| [9229932](https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1/commit/92299328554ded4711392a60542a4985368f9cbb) | Python 3.14.9: 724 passed, one opt-in large-disk fixture skipped. Migration and Clone now reject registered Hub changes and hidden package files in preview, leaving eligible siblings selectable. | Both fixes tested locally, not deployed to the preview. |
+
+**Release preparation, 2026-12-25.** Re-ran the unchanged `9229932` code
+and tests on Python 3.14.9 during the documentation update. With
+`HERMES_LARGE_BACKUP_TEST=1` and `PDF_CREATE` pointing to the native PDF
+script, `python -B -m unittest discover -s tests` passed all 725 tests
+with no skips in 516.6 seconds. The 100,001-entry backup fixture tests
+the payload locally, not a Kubernetes restore. All 25 CLI help invocations
+passed. A disposable Git fixture switched the installer from v0.7.1 to the
+candidate and back, and excluded draft releases from selection. It used
+local source trees and a simulated release listing, not a published tag.
+
+Do not infer qualification of other Hermes images from v1.0.8. Outstanding
+live scenarios include v1.1.0 upgrade and adapter compatibility, bulk locks,
+credential rotation, the standalone restart command and destructive recovery.
+The per-ID checklists above remain acceptance criteria, not blanket passes.
+
+### Earlier inventory preview
 
 | Stage | Revision and result | Limits |
 | --- | --- | --- |

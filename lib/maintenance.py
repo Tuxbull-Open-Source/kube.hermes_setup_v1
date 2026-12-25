@@ -86,6 +86,8 @@ def parser():
     manage = commands.add_parser('manage')
     manage.add_argument('--config', default=argparse.SUPPRESS, help='protected instance configuration')
     manage.add_argument('--initial', action='store_true', help='Offline first-install selection only.')
+    import persona_cli
+    persona_cli.configure_parser(sub)
     extensions = {}
     for name in ('maintenance_backup', 'maintenance_credentials'):
         if importlib.util.find_spec(name) is not None:
@@ -118,6 +120,9 @@ def main(argv=None):
         from maintenance_release import switch_release
         return switch_release(app, ROOT, args.release)
     path = Path(args.config)
+    if args.command == 'persona':
+        from persona_cli import run_persona
+        return run_persona(app, ROOT, path, args)
     app.require(not any(x.is_symlink() for x in (path, *path.parents)) and path.is_file()
                 and path.stat().st_mode & 0o7777 == 0o600, 'Use a regular protected mode-600 configuration, without symlinks.')
     c = app.validate(app.load(path))
