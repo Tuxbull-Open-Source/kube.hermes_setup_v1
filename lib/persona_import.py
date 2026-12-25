@@ -58,6 +58,11 @@ def _skill(item, previous, paths, view):
         return blocked('Conflicting package name, path or registration')
     if any(s and ps.package_status(s) == 'blocked' for s in (item, previous)):
         return blocked('Incomplete package')
+    # Snapshot paths allow hidden entries; the writer rejects them in either
+    # file list, even for activation-only changes. Omissions are not files.
+    if any(part.startswith('.') for pkg in (item, previous) if pkg
+           for record in pkg['files'] for part in record['path'].split('/')):
+        return blocked('Unsupported hidden package file or directory')
     if name in view.entries and (name != path or source != 'TBO'):
         return blocked('Destination catalog owns this name')
     if previous and previous['source'] != source:
@@ -76,11 +81,11 @@ def _skill(item, previous, paths, view):
         omitted = {o['path'] for o in previous['omissions']}
         if omitted.intersection(new) or _collisions(old.keys() | new.keys() | omitted):
             return blocked('File/directory collision or overlap with excluded destination data')
+        if source == 'Hub' and (old != new or target is not None):
+            return blocked('Cannot verify preservation of native Hub registration')
         if old == new:
             action = 'Skip' if target is None else 'Activate' if target else 'Deactivate'
             return Choice(path, action, 'Identical content', True, target)
-        if source == 'Hub':
-            return blocked('Cannot verify preservation of native Hub registration')
         if source == 'Stock' and (getattr(view, 'sources', {}).get(path) != 'Stock' or
                                   view.states.get(path) in (None, 'Unknown')):
             return blocked('Cannot verify destination Stock reference')

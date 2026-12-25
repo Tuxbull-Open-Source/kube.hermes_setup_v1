@@ -27,6 +27,43 @@ def view(*packages):
 
 
 class Selection(unittest.TestCase):
+    def test_registered_hub_only_allows_noop(self):
+        for clone in (False, True):
+            for enabled in (False, True):
+                with self.subTest(clone=clone, enabled=enabled):
+                    old = dict(package('tools/hub', source='Hub', enabled=enabled), origin='example/hub')
+                    before = snapshot(old)
+                    same, = pi.proposals(snapshot(old), before, view(old), clone=clone)
+                    self.assertEqual((same.action, same.default), ('Skip', 'Skip'))
+                    incoming = snapshot(dict(old, enabled=not enabled), package('eligible'))
+                    rows = pi.proposals(incoming, before, view(old), clone=clone)
+                    self.assertEqual((rows[0].action, rows[0].default), ('Blocked', 'Blocked'))
+                    request = pi.request_for(incoming, before, rows, handover=False)
+                    self.assertEqual(request['skills'], ['eligible'])
+                    self.assertEqual(request['activation'], {'eligible': True})
+
+    def test_hidden_package_files_block_writes_but_not_eligible_siblings(self):
+        for clone in (False, True):
+            for side, path in [('new', '.gitignore'), ('incoming', 'docs/.note'),
+                               ('destination', 'docs/.private/info'), ('activation', '.gitignore')]:
+                with self.subTest(clone=clone, side=side):
+                    item, old = package(), package(enabled=False)
+                    hidden = ps.file_record(path, b'example')
+                    if side != 'destination':
+                        item['files'].append(hidden)
+                    if side in ('destination', 'activation'):
+                        old['files'].append(hidden)
+                    existing = [] if side == 'new' else [old]
+                    eligible = package('eligible')
+                    eligible['files'].append(ps.file_record('docs/file.v1.md', b'safe'))
+                    eligible['omissions'].append(dict(path='.cache', reason='cache'))
+                    incoming, before = snapshot(item, eligible), snapshot(*existing)
+                    rows = pi.proposals(incoming, before, view(*existing), clone=clone)
+                    self.assertEqual((rows[0].action, rows[0].default), ('Blocked', 'Blocked'))
+                    request = pi.request_for(incoming, before, rows, handover=False)
+                    self.assertEqual(request['skills'], ['eligible'])
+                    self.assertEqual(request['activation'], {'eligible': True})
+
     def test_select_only_eligible_skills(self):
         previous = package('demo', 'original')
         src = snapshot(package(), package('other'), package('unknown', enabled=None),
