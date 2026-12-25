@@ -1,4 +1,4 @@
-"""Read the checkout only. The demo has no installed-profile or persistence API."""
+"""Read the checkout catalog and classify installed skill bundles."""
 import hashlib
 import re
 from dataclasses import dataclass
@@ -8,10 +8,6 @@ import starter
 
 def digest(files):
     return {path: hashlib.sha256(data).hexdigest() for path, data in files.items()}
-
-
-def compare(catalog, local, original):
-    return classify(digest(catalog), None if local is None else digest(local), original)
 
 
 def classify(wanted, current, original):
@@ -78,7 +74,6 @@ def catalog(root, profiles):
 
 class InitialSelection:
     live = False
-    simulated = False
     changed = False
 
     def __init__(self, root, role):
@@ -98,9 +93,9 @@ class InitialSelection:
 
 
 class Planning(InitialSelection):
+    live = True
+
     def toggle(self, name):
-        if not self.live:
-            return super().toggle(name)
         state = self.states[name]
         if state == 'Conflict':
             return
@@ -114,49 +109,6 @@ class Planning(InitialSelection):
             del self.actions[name]
 
     def updates(self):
-        if self.live:
-            for name, state in self.states.items():
-                if state == 'Update':
-                    self.actions.setdefault(name, 'Update')
-
-
-class Demo(Planning):
-    simulated = True
-    roles = (starter.ADMINISTRATOR, starter.ARCHITECT, 'none')
-
-    def __init__(self, root):
-        super().__init__(root, self.roles[0])
-        self.actions = {}
-        self.local, self.states = {}, {}
-        for name, entry in self.entries.items():
-            installed = name in self.selection or name == 'tbo-ansible'
-            local = entry.files.copy() if installed else None
-            original = digest(entry.files) if installed else None
-            if name in ('tbo-workspace-git', 'tbo-linux-change-safety'):
-                local['SKILL.md'] += b'\nPrevious catalog example.\n'
-                original = digest(local)
-            if name in ('tbo-jourfix', 'tbo-linux-change-safety'):
-                local['SKILL.md'] += b'\nLocal example edit.\n'
-            if name == 'tbo-document-publishing':
-                local.pop('scripts/prepare.py')
-            if name == 'tbo-hetzner-ansible-lab':
-                local = None
-            if name == 'tbo-linux-package-verification':
-                original = None
-                local['SKILL.md'] += b'\nUnknown origin.\n'
-            self.local[name] = local
-            self.states[name] = compare(entry.files, local, original)
-
-    def switch(self):
-        self.live = not self.live
-
-    def next_role(self):
-        if not self.live:
-            self.role = self.roles[(self.roles.index(self.role) + 1) % len(self.roles)]
-            self.reset()
-
-    def reset(self):
-        if self.live:
-            self.actions.clear()
-        else:
-            super().reset()
+        for name in self.entries:
+            if self.states[name] == 'Update' and '+' not in (self.local[name] or {}):
+                self.actions.setdefault(name, 'Update')

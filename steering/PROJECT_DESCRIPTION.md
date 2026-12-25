@@ -1,4 +1,9 @@
-# kube.hermes_setup_v1 — v0.4.2 — MS4 reached
+# kube.hermes_setup_v1 — MS7 in progress (v0.7.x)
+
+**Released baseline:** [v0.7.1](https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1/releases/tag/v0.7.1).
+**Current work:** [MS7 requirements](MS7_SKILL_MANAGER.md) and [acceptance record](MS7_QA.md).
+The MS1–MS4 sections below describe earlier milestones, not the current release
+inventory. See the [changelog](../CHANGELOG.md) for intervening releases.
 
 ## Goal and document ownership
 
@@ -434,6 +439,78 @@ Do not seed `github-setup-access` or `hermes-log-watchdog` with the Architect. S
 Use the same prepare → confirm → execute → record workflow for a manual change or an operator-requested automation run. A workspace preference such as `tbo-prefs/tbo-linux-change-safety/changes.md` maps a target and change type to its change record, recovery owner, and backup method. It is routing guidance, not a backup, proof of recoverability, a history of jobs, or standing approval. Do not ship real site mappings. Ask when ownership or routing is unknown.
 
 Before approval, name the exact targets, proposed manual action or automation job and effective limit, expected effects, possible outage/reboot, and recovery coverage and gaps. Separate configuration recovery from application data and external storage. Identify who can initiate recovery and which reversals require separate approval. Record each agent-executed or agent-dispatched operation in the agent worklog with approval scope, evidence, result and a link or run ID. Keep manual change history and automation-native audit records distinct; preserve mandatory target audit requirements. Do not transcribe every automation task into a human-maintained changelog. Do not ship a separate `tbo-ansible-fleet-change` skill: `tbo-linux-change-safety` covers one or many targets. For fleet jobs, (1) show the resolved host list before approval; (2) reconcile the controller run ID and per-host outcomes against that approved list afterward. If the launch response times out, check Ascender for the original run before retrying. If dispatch remains uncertain, record it as unverified and do not relaunch.
+
+## Milestone 7 — Skill Manager
+
+Inventory the default profile, distinguish source from comparison state, and
+keep live write access limited to eligible TBO catalog entries. First-install
+selection, live planning and confirmed apply remain separate operations.
+MS7-11 specifies read-only package and usage metadata with sorting. MS7-12 uses
+existing fingerprints and current reference files without a historical archive.
+MS7-13 defines file comparisons, UTC modification times and change statistics.
+MS7-14 specifies an on-demand, read-only color diff with switchable wrapping.
+MS7-15 was withdrawn. MS7-16 specifies a version-checked native Hermes adapter
+for individual Stock updates and resets. Stock remains read-only until qualified.
+MS7-17 specifies a contextual action menu, a shared plan preview and separate
+apply confirmation. Under MS7-18, files dropped upstream count as local-only:
+Update preserves them, Reset deletes them and bulk update skips the package.
+These are agreed requirements, not a declaration of implementation or acceptance.
+
+MS7-19 adds a [persona portability goal](MS7_SKILL_MANAGER.md#ms7-19--portable-persona-snapshot):
+transfer learned knowledge, personality and skills to another installation
+without copying the source environment. One snapshot supports Migration and
+Clone, with component selection at import and the destination's technical
+identity preserved. Both modes reset all activity counters of imported skills
+to zero, leaving skipped skills untouched. MS7-20 specifies a single versioned UTF-8 JSON document
+containing eligible text files from all installed default-profile skills,
+including unmodified Stock packages. Deliberately omitted binary resources
+trigger warnings without blocking import; read failures remain incomplete
+captures. MS7-21 specifies interactive offline,
+read-only inspection and integrity checks. MS7-22 compares a snapshot with a
+live agent or another snapshot offline, excluding usage statistics from all
+comparisons. MS7-23 specifies selective import with independent whole-file
+Keep or Replace decisions for memory and user profile, a preview and separate
+confirmation. MS7-24 records source capabilities and offers an optional
+`PERSONA_HANDOVER.md` at import instead of an automatic dependency checker.
+MS7-25 specifies private `0600` plaintext exports with a confidentiality
+warning, no secret scanner and no automatic redaction of eligible content.
+MS7-26 keeps export and planning online, with offline import writes and
+verification followed by gateway and consumer health checks. Velero backup
+advice includes a non-blocking warning above 24 hours. An ordinary import
+requires a validated setup-local export of the destination persona, offers an
+optional isolated restore test and still requires explicit confirmation. MS7-27 gates
+compatibility on schema support and retains destination skill ownership and
+update references. Portable import has separate permissions: eligible TBO
+packages absent from the target catalog and unregistered Hub packages may be
+imported as Custom with explicit consent, without expanding Skill Manager writes.
+Historical Hub origin stays in the snapshot and optional handover; Skill Manager
+shows only current destination ownership.
+Persona imports target the source activation preference for selected skills
+even when files match, subject to enforced destination policy. Skill Manager
+activation remains read-only.
+MS7-28 defaults exports to the active installer's `personas/`
+and offers `--global` for per-user storage. MS7-29 combines only these two
+locations in `persona manage`, following Skill Manager navigation without a
+separate listing command. Snapshot features are not yet implemented.
+MS7-30 specifies native Hermes locks for individual or all currently installed
+skills, with explicit unlock and installer-side enforcement. New skills remain
+possible; no instance-wide freeze or filesystem sandbox is implied.
+
+The [draft implementation](https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1/pull/42)
+has isolated tests and a read-only live preview. Live mutation and recovery are
+not established by that preview. Scope remains open; final operator acceptance
+is pending. Track agreed changes in [MS7 requirements](MS7_SKILL_MANAGER.md)
+and record verification separately in [MS7 QA](MS7_QA.md).
+
+## MS8-01 — Shared manager UI components
+
+**Deferred to Milestone 8.** Incrementally share navigation, tables, terminal
+resizing, scrolling, status colours, search, filters, menus, confirmations,
+file browsing and diff rendering between Skill Manager and Persona Manager.
+Keep skill provenance and updates separate from snapshot validation and
+transfer. No full rewrite, new TUI dependency or general-purpose framework.
+Verify both managers retain their MS7 controls and confirmation safeguards
+in full-screen and line modes. This refactoring does not block MS7.
 
 ## Scope boundaries
 

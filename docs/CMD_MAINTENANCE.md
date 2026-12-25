@@ -9,11 +9,47 @@
 - Running gateway: `./maintenance.sh skill manage` compares the default profile with this checkout.
   Filter with `/`, inspect files with Enter, cycle actions with Space or X (including Remove),
   or use U for unchanged installations with a different catalog. S then Y saves a local plan;
-  R then S and Y clears it. Q leaves the saved plan alone. Try `skill manage --demo` without a cluster.
+  R then S and Y clears it. Q leaves the saved plan alone.
+- Both views show the full skill name, including `tbo-`. On narrow terminals the source,
+  state and action appear below the name. Search accepts full names or substrings.
 - `./maintenance.sh skill apply` shows target and actions. Check Velero coverage before confirming once
   (default No). This replaces or removes whole directories including local changes. No separate backup,
   restart or automatic rollback. An enabled Ansible bootstrap may recreate a removed add-on skill.
   Check discovery in a new session after file verification.
+
+### Live inventory
+
+The live list combines the checkout catalog with packages under the default
+profile's `skills/` directory. A `SKILL.md` marks a package; category folders
+are scanned recursively. Hidden directories, caches, symlink directories,
+named profiles, project, plugin and external roots are outside this inventory.
+It shows package directory names, not aliases or a guarantee of discoverability.
+
+- **F** cycles All, Installed, TBO, Stock, Hub, Custom, Modified, Available,
+  Disabled and Conflict. Modified includes Diverged. Search with **/**, including
+  by category or source. **Enter** or **D** shows the category, source, status
+  and, for TBO, the catalog group and file comparisons.
+- **!** means disabled by name or package path according to the native gateway
+  configuration reader. This is not a test of another platform or session.
+  If the reader is unavailable, the status is Unknown. Nothing is toggled.
+- **TBO** identifies checkout catalog entries, not proof of installation origin.
+  Check the delivery baseline in Details. A conflicting registry claim or a
+  duplicate category name blocks actions. **U** only selects eligible TBO updates.
+- **Stock** uses the Hermes bundled manifest. Compare the local package with its
+  recorded baseline and the same path in the running image. Original means all
+  agree, Modified only the local copy differs, Update only the image differs,
+  Diverged all differ, and Matches means local and image agree without a matching
+  baseline. These are comparison hints, not a security check or an online query.
+- **Hub** groups registered providers such as GitHub, Official, Skills.sh, URL
+  and ClawHub. Unknown provider labels display as Hub. **Custom** means no
+  recognized source. Registry identifiers, URLs and skill text are not returned.
+  Noncatalog packages are read-only and never enter a plan or the writer catalog.
+
+The inventory is bounded. An unreadable or malformed registry, unsafe category
+or excessive inventory can prevent inspection. Resolve the cause rather than
+deleting provenance files. An unavailable stock comparison reports Unknown.
+
+### Planning TBO changes
 
 Original means a match to a verified delivery; Matches means catalog equality without that evidence.
 A verified live apply saves hashes for the applied files and verified starter baselines locally.
