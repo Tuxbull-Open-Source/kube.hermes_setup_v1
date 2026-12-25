@@ -65,7 +65,7 @@ class Actions(LiveFixture, unittest.TestCase):
             self.assertIn('Total', panel)
         self.assertEqual(self.view.actions, {self.name: 'Reset'})
 
-    def test_centered_keyboard_menu_and_return_to_same_row(self):
+    def test_top_aligned_keyboard_menu_and_return_to_same_row(self):
         keys = SimpleNamespace(KEY_UP=1, KEY_DOWN=2, KEY_NPAGE=3, KEY_PPAGE=4, KEY_ENTER=5,
                                KEY_BACKSPACE=6, KEY_RESIZE=7, A_BOLD=8, A_REVERSE=9, A_DIM=10)
         commands = iter([*'/workspace', 5, ' ', ' ', 2, 2, 5, 'q'])
@@ -77,7 +77,8 @@ class Actions(LiveFixture, unittest.TestCase):
         skill_screen.interact(self.view, SimpleNamespace(c=keys, win=win, colors={}, draw=draw))
         self.assertEqual(self.view.actions, {self.name: 'Update'})
         menu = frames[-2]
-        self.assertFalse(menu[0].strip())
+        self.assertTrue(menu[0].strip().startswith('Inspection'))
+        self.assertIn(self.name, menu[0])
         self.assertTrue(any(line.startswith('       ') and '> U Update' in line for line in menu))
         self.assertIn('Reference: installer checkout', '\n'.join(menu))
         self.assertIn('Modified:1', '\n'.join(menu))

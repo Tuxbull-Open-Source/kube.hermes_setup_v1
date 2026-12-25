@@ -79,7 +79,7 @@ class ChoiceMenu(unittest.TestCase):
                                  (b'*Username:', None), (b'Enter selects', b'6\x1bOB\r'),
                                  (b'OpenID Connect', b'2\r'), (b'*Issuer:', None),
                                  (b'Enter selects', b'7\r'), (b'Save configuration', b'\r'),
-                                 (b'Enter selects', b'7\r'), (b'Save configuration', b'2\r'),
+                                 (b'Enter selects', b'7\r'), (b'Save configuration', b'2\r'), (b'S save', b's'),
                                  (b'Saved configuration', None)]
                         for needle, keys in steps:
                             end = time.monotonic() + 8

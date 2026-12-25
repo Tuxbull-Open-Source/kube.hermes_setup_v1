@@ -132,6 +132,8 @@ class StockFlow(unittest.TestCase):
 
         with patch('builtins.input', side_effect=lock), self.assertRaisesRegex(app.InputError, 'Changed during review'):
             self.command('', skill_apply.apply)
-        self.assertIn('locked or lock status unknown', self.command('/example\n \nr\nb\nq\n'))
+        menu = self.command('/example\n \nr\nb\nq\n')
+        self.assertIn('Read-only: Stock adapter: locked', menu)
+        self.assertNotIn('lock status unknown', menu)
         self.assertNotIn('dispatched', json.loads(self.plan.read_text()))
         self.assertFalse(self.writes)

@@ -243,4 +243,4 @@ def show(view, name, screen=None):
         except errors:
             return warning
 
-    return compare.show_files(report, request, screen)
+    return compare.show_files(report, request, screen, skill=name)
