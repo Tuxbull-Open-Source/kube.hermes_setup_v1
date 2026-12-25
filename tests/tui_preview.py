@@ -25,10 +25,10 @@ def main():
             ui.wait('1/1', 'tbo-workspace-git')
             if args.page in ('menu', 'plan'):
                 ui.keys('Space')
-                ui.wait('View details', 'Enter Select')
+                ui.wait('V Details', 'Enter Select')
                 if args.page == 'plan':
                     ui.keys('r', 's')
-                    ui.wait('PLAN PREVIEW', 'Deleted:1')
+                    ui.wait('PLAN PREVIEW', 'Delete:1')
             else:
                 ui.keys('Enter')
                 ui.wait('Skill: tbo-workspace-git')
