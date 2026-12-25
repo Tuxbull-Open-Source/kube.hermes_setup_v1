@@ -208,6 +208,7 @@ def run(app, c, stream=None):
     r = Report(stream)
     objects = app.render(c)
     r.section('Target')
+    r.info(f'Local Python {sys.version.split()[0]} ({sys.executable!a})')
     r.info('Saved target: ' + c.get('ssh_target', 'local') + '; context=' + c['context'] + '; namespace=' + c['namespace'])
     transport = True
     if c.get('ssh_target'):

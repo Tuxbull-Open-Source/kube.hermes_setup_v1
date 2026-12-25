@@ -141,6 +141,8 @@ application automatically.
 - **Automatic storage provisioning** through a working Kubernetes StorageClass.
 - For SSO: an existing **OIDC provider** with the Webapp client and access policy registered. See [Group-restricted login with Authelia (FreeIPA or AD)](docs/starting_point_helper_authelia_oicd.md).
 
+All four scripts prefer `python3` if it is Python 3.10+; otherwise they try `python3.14` through `python3.10` in descending order. On Rocky Linux 9 you can keep the system Python 3.9 and use a side-by-side installation, for example `export HERMES_SETUP_PYTHON=/usr/bin/python3.12`. Set this to a single trusted executable, not a command with arguments. An invalid or empty override stops the launcher; `unset HERMES_SETUP_PYTHON` restores automatic selection. `doctor.sh` reports the local interpreter under **Target**.
+
 Missing local tools are reported with installation commands for you to run. The scripts never install local packages automatically. Username/password means the Webapp's native login form, not HTTP Basic Auth. This mode is intended for trusted LAN/VPN environments.
 
 ## Scripts

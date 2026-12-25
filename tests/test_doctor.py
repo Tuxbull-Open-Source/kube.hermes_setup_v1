@@ -20,6 +20,7 @@ class ClusterChecks(unittest.TestCase):
         self.assertEqual(code, 1)
         https.assert_called_once()
         text = out.getvalue()
+        self.assertIn(f'Local Python {sys.version.split()[0]} ({sys.executable!a})', text)
         headings = ['Target', 'Deployment and storage', 'Routing and authentication', 'Optional tooling', 'Policy and summary']
         self.assertEqual(sorted(headings, key=text.index), headings)
         self.assertIn('SKIP', text)
