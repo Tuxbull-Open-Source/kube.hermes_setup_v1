@@ -27,8 +27,9 @@ def main():
     installed = {name: entry.files.copy() for name, entry in view.entries.items()}
     installed.pop('tbo-installer-testing')
     edited = installed['tbo-workspace-git']
-    edited['SKILL.md'] = b'demo edit\n' + edited['SKILL.md']
-    edited['references/local-test.md'] = b'local only\n'
+    edited['SKILL.md'] += b'\nFor preview handovers, use [this template](references/handover.md).\n'
+    template = b'# Preview handover\n\n- Tested commit:\n- Checks run:\n- Remaining changes:\n'
+    edited['references/handover.md'] = template
     installed['tbo-document-publishing']['SKILL.md'] = b'previous release\n'
     view.history = {n: digest(view.entries[n].files) for n in installed}
     view.history['tbo-document-publishing'] = digest(installed['tbo-document-publishing'])
@@ -39,7 +40,8 @@ def main():
     view.consume(dict(staged=False, selected=[], disabled=[], packages=packages,
                       files={n: digest(installed[n]) if n in installed else None for n in view.entries},
                       lock_ids=dict.fromkeys(names, 'a' * 64), locks={n: n == 'locked-demo' for n in names},
-                      metadata={n: dict(use_count=i, additional_bytes=11) for i, n in enumerate(names)}))
+                      metadata={n: dict(use_count=i, additional_bytes=len(template) if n == 'tbo-workspace-git' else 0)
+                                for i, n in enumerate(names)}))
     view.target = ()
 
     def query(view, name, mode='summary', **options):
