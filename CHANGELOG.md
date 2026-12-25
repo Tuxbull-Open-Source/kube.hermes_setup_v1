@@ -2,14 +2,24 @@
 
 ## Unreleased
 
-### MS7 — Skill Manager (v0.7.x)
+### v0.7.2 — Skill Manager and portable personas
 
-- Inventory default-profile skill packages, including categorized and disabled
-  packages. Show registered sources, compare bundled skills with the running
-  image, and filter by source or state. Only TBO catalog entries can be planned.
-- Show full skill names in the first-install and live skill manager, including
-  the `tbo-` prefix. Remove `skill manage --demo`. The `--initial` option still
-  edits a real first-install selection using a saved configuration.
+- Browse default-profile skills by source, status, usage or lock state. Inspect
+  file differences before saving a plan. `skill manage --demo` is removed;
+  `--initial` edits a real first-install selection.
+- Update keeps local-only files; Reset removes them. Both overwrite local
+  edits to reference files. Stock Update and Reset require a verified Hermes
+  v1.0.8 adapter and a separate single-package plan. Curator locks do not
+  prevent filesystem writes or image updates.
+- Export, inspect, compare and selectively import a persona. Migration and
+  Clone transfer portable content, not the technical installation. Snapshots
+  are unencrypted. Import saves a private pre-import copy, offers an isolated
+  reconstruction check and requires downtime for confirmed writes.
+- Block registered Hub changes and hidden package files during import review,
+  before stopping the gateway. Other eligible selections can still proceed.
+- Upgrade the installer checkout only. Recreate older live plans before Apply.
+  Check access and a current Velero recovery point before changing live data.
+  See the [operator guide](docs/CMD_MAINTENANCE.md) and [qualification limits](steering/MS7_QA.md#recorded-evidence).
 
 ## v0.7.1 — Doctor compatibility for Ansible bootstrap revisions
 

@@ -6,10 +6,10 @@ A lightweight Kubernetes installer for the official Hermes Agent 1.x image and i
 
 ## Quick start
 
-For a **new installation**, check the [prerequisites](#prerequisites) first. Run the scripts as your normal user. The example requires the published `v0.7.1` tag. If it is not available yet, use the quick start from the latest published release.
+For a **new installation**, check the [prerequisites](#prerequisites) first. Run the scripts as your normal user. The example requires the published `v0.7.2` tag. Until publication, use the quick start from the [latest published release](https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1/releases/latest).
 
 ```sh
-git clone --branch v0.7.1 --depth 1 https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1.git
+git clone --branch v0.7.2 --depth 1 https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1.git
 cd kube.hermes_setup_v1
 ./configure.sh
 ./maintenance.sh skill manage  # Optional: customize the starter before installing
@@ -55,7 +55,7 @@ The [Architect](examples/profiles/universal-system-architect/SOUL.md) and [Admin
 | Goal | What to do |
 | --- | --- |
 | Customize a new installation | After configuration, run `./maintenance.sh skill manage`. For example, start with Administrator and add two [optional skills](#optional-skills). Save with **S**, then **Y**. `./install.sh` delivers the selection once. |
-| Compare a running gateway | Run `./maintenance.sh skill manage` for the [default-profile inventory](docs/CMD_MAINTENANCE.md#live-inventory). Use **F** to filter, **Enter** for details, **Space** to cycle TBO actions, then **S** and **Y** to save a local plan. |
+| Compare a running gateway | Run `./maintenance.sh skill manage` for the [default-profile inventory](docs/CMD_MAINTENANCE.md#live-inventory). Use **F** to filter, **O** to sort, **Enter** for details and **Space** for available actions. **S** then **Y** saves a local plan without applying it. |
 | Apply a saved plan | Check your Velero backup, then run `./maintenance.sh skill apply`. Review the target and actions before confirming. Replacing or removing a directory can discard local edits. There is no automatic backup, rollback or restart. |
 
 [Skill Manager screenshot](docs/images/skill-manage.png) · [Status meanings and interrupted operations](docs/CMD_MAINTENANCE.md#tbo-skill-manager) · [Delivery and updates](docs/MANUAL_SKILLS.md#delivery-and-updates)
@@ -112,6 +112,7 @@ These skills are opt-in. Use the Skill Manager for the default profile or follow
 | **`doctor.sh`** | Configuration-aware health checks for deployment, storage, routing, authentication and optional tooling, with OK/WARN/FAIL/SKIP results. |
 | **`maintenance.sh status`** | Readiness, running image, home PVC and managed running-versus-saved settings. |
 | **`maintenance.sh skill manage` / `skill apply`** | [Choose initial skills or plan and confirm live changes](#starter-skills). |
+| **`maintenance.sh persona manage`** | [Export, inspect, compare or transfer a persona](docs/CMD_MAINTENANCE.md#persona-manager). Private plaintext snapshots are not Velero backups. |
 | **`maintenance.sh session-token show`** | [Display the active credential](docs/CMD_MAINTENANCE.md#display-the-existing-token) in a private terminal after confirmation. No restart or rotation. |
 | **`maintenance.sh session-token rotate` / `disable`** | Replace or revoke the shared token. Both restart the gateway. Rotation does not print the replacement. |
 | **`maintenance.sh restart`** | A confirmed gateway restart without applying pending configuration or upgrading the application. |

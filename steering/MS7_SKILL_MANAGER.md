@@ -1,6 +1,6 @@
 # MS7 — Skill Manager requirements
 
-**In progress · v0.7.x · [Draft PR #42](https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1/pull/42)**
+**v0.7.2 candidate · [Implementation PR #43](https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1/pull/43)**
 
 An operator should be able to answer three questions before changing a skill:
 Where did this package come from? How does it differ from the available copy?
@@ -10,7 +10,8 @@ permission to manage it.
 This is the agreed scope, not a release announcement. See the [project overview](PROJECT_DESCRIPTION.md),
 [acceptance record](MS7_QA.md) and [operator manual](../docs/CMD_MAINTENANCE.md#tbo-skill-manager).
 The baseline is [v0.7.1](https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1/releases/tag/v0.7.1).
-No next patch number has been assigned.
+The requirements below describe intended behavior. For tested revisions,
+exceptions and outstanding checks see [recorded evidence](MS7_QA.md#recorded-evidence).
 
 ## Agreed requirements
 
@@ -22,8 +23,8 @@ No next patch number has been assigned.
 | MS7-04 | Show source separately from state, category, catalog group and action. Preserve source when a local package changes. Never infer ownership from a name prefix, author or description. |
 | MS7-05 | Compare whole packages, including supporting files, when reliable evidence exists. Distinguish a known local change from a changed reference and from missing evidence. Do not fetch updates from the network. |
 | MS7-06 | Mark disabled packages with `!` using the gateway's native policy reader where available. Report unknown when unavailable. Not disabled does not mean usable on every platform or in the current session. No enable/disable action. |
-| MS7-07 | `F` cycles All, Installed, TBO, Stock, Hub, Custom, Modified, Available, Disabled and Conflict. `/` searches names, categories, sources and states. `Enter` or `D` opens live details. Show the catalog group and file comparisons for TBO, read-only status for other packages. |
-| MS7-08 | Restrict planning and writes to eligible TBO catalog entries. Noncatalog skills remain read-only through selection, bulk update, saved-plan validation and apply. A conflicting path or registration blocks the affected target. |
+| MS7-07 | `F` cycles All, Installed, TBO, Stock, Hub, Custom, Modified, Available, Disabled, Conflict, Locked and Unlocked. `/` searches names, categories, sources and states. `Enter` opens details; `D` opens the file overview for comparable packages. |
+| MS7-08 | Restrict the catalog writer to eligible TBO entries. Separate plans cover qualified Stock actions (MS7-16) and lock metadata (MS7-30). A conflicting path or registration blocks the affected target. |
 | MS7-09 | Keep first-install selection, local live planning and confirmed live apply separate. Preserve unrelated edits, existing delivery evidence and recovery safeguards. Viewing, filtering and quitting must not save a plan or change a skill. |
 | MS7-10 | Reuse existing Hermes and installer metadata. Bound traversal and responses, do not follow symlink directories or execute skill code, and keep skill contents, credentials and registry URLs out of inventory responses. Only the explicitly requested MS7-14 viewer may display skill text. No new service, provider integration or provenance database. |
 
@@ -59,9 +60,9 @@ The three inputs are the recorded baseline, installed copy and available copy
 | Unknown | Evidence is insufficient for a reliable comparison. |
 | Conflict | Ambiguous identity, conflicting ownership or unsafe inventory. No automatic action. |
 
-## Current planning behavior before MS7-17
+## Live planning behavior
 
-- `Space` or `X` cycles eligible TBO actions. `U` selects only verified unchanged
+- `Space` opens the action menu. `U` selects only verified unchanged
   TBO packages with a different catalog copy, across filters. It must not select
   a Stock update. Modified or unverified packages require individual review.
 - `S` then `Y` saves a local plan. `R`, `S`, `Y` clears it locally. `Q` leaves
@@ -73,7 +74,7 @@ The three inputs are the recorded baseline, installed copy and available copy
 
 ## MS7-11 — Package metadata, usage and sorting
 
-**Agreed behavior, not yet implemented or accepted.** Extend the live inventory
+**Agreed behavior.** Extend the live inventory
 for all sources without expanding write access. Keep the existing identity,
 category, source, state and activation information.
 
@@ -163,7 +164,7 @@ alone does not make the file state unknown if its contents were compared safely.
 
 ## MS7-14 — On-demand color unified diff
 
-**Agreed design, not implemented.** For Stock and TBO only, compare the current
+**Agreed design.** For Stock and TBO only, compare the current
 reference (`---`) to the installed copy (`+++`) with three context lines.
 `D` in the live list opens the file overview; `Enter` opens skill details and
 `F` there opens the file overview. From that overview, `Enter` requests one
@@ -195,8 +196,7 @@ acceptance case is required. Keep this ID reserved.
 
 ## MS7-16 — Native Hermes adapter for Stock actions
 
-**Agreed design (option B), not implemented or qualified.** Keep MS7-08 as the
-current boundary. Once qualified, allow individual `Update` and `Reset` for
+**Agreed design (option B).** Allow individual `Update` and `Reset` for
 verified Stock packages through a separate adapter, never through the TBO writer.
 No Stock install, removal or bulk update. Hub and Custom stay read-only.
 
@@ -222,7 +222,7 @@ No Stock install, removal or bulk update. Hub and Custom stay read-only.
 
 ## MS7-17 — Contextual skill actions and TBO plans
 
-**Agreed design, not implemented.** Replace action cycling in the live list
+**Agreed design.** Replace action cycling in the live list
 with an explicit choice. Keep first-install selection separate. MS7-14 defines
 the new `D` shortcut; MS7-16 gates Stock writes; MS7-18 defines file effects.
 
@@ -276,9 +276,9 @@ the new `D` shortcut; MS7-16 gates Stock writes; MS7-18 defines file effects.
 
 ## MS7-18 — Update or Reset for packages with local-only files
 
-**Agreed behavior, not implemented or accepted.** This defines the choice for
+**Agreed behavior.** This defines the choice for
 Stock and TBO skills. It does not expand the current MS7-08 write boundary.
-Stock remains read-only until the MS7-16 adapter is implemented and qualified.
+Stock remains read-only when the MS7-16 adapter cannot verify compatibility.
 
 A local-only file is present in the installed package but absent from the
 selected reference (running image for Stock, installer checkout for TBO).
@@ -313,7 +313,7 @@ and its state is `Update`. No historical per-file evidence is required.
 
 ## MS7-19 — Portable persona snapshot
 
-**Agreed goal and import modes, not implemented.** Transfer an agent's learned knowledge, personality and
+**Agreed goal and import modes.** Transfer an agent's learned knowledge, personality and
 skills to another Hermes installation without transferring its technical
 environment. The operator should be able to tell what the destination can use
 immediately, what was omitted and which dependencies must be provided separately.
@@ -350,7 +350,7 @@ connections or grants permissions.
 
 ## MS7-20 — Persona export format and skill contents
 
-**Agreed design: JSON, option B. Not implemented.** Use a single formatted
+**Agreed design: JSON, option B.** Use a single formatted
 UTF-8 JSON document with a format identifier, schema version and UTC export
 time. Both MS7-19 import modes consume the same document.
 
@@ -381,7 +381,7 @@ time. Both MS7-19 import modes consume the same document.
 
 ## MS7-21 — Interactive offline snapshot browser
 
-**Agreed design, not implemented.** `bash maintenance.sh persona inspect FILE`
+**Agreed design.** `bash maintenance.sh persona inspect FILE`
 opens a read-only browser. It requires the installer and its local runtime,
 not an instance configuration, running agent, Kubernetes access or network.
 
@@ -409,7 +409,7 @@ not an instance configuration, running agent, Kubernetes access or network.
 
 ## MS7-22 — Read-only persona comparison
 
-**Agreed design, not implemented.** Compare a validated snapshot against the
+**Agreed design.** Compare a validated snapshot against the
 configured live agent (`bash maintenance.sh persona diff FILE`) or compare two
 validated snapshots fully offline (`bash maintenance.sh persona diff OLD NEW`).
 Always label the direction: first snapshot → live agent or second snapshot.
@@ -428,7 +428,7 @@ Always label the direction: first snapshot → live agent or second snapshot.
 
 ## MS7-23 — Selective persona import
 
-**Agreed design, not implemented.** `bash maintenance.sh persona import FILE`
+**Agreed design.** `bash maintenance.sh persona import FILE`
 validates the snapshot, identifies the destination and offers Migration or Clone
 with the MS7-19 defaults. Review individual components and skill packages before
 any write. Snapshot source labels alone never establish destination ownership.
@@ -467,7 +467,7 @@ This design does not authorize a live export or import.
 
 ## MS7-24 — Capability manifest and optional handover
 
-**Agreed design, not implemented.** Describe the source environment in the
+**Agreed design.** Describe the source environment in the
 MS7-20 JSON snapshot. The installer transfers knowledge; the destination agent
 can assess its own environment and propose alternatives on operator request.
 
@@ -492,7 +492,7 @@ can assess its own environment and propose alternatives on operator request.
 
 ## MS7-25 — Snapshot confidentiality
 
-**Agreed design, option A, not implemented.** Before export, warn that the JSON
+**Agreed design, option A.** Before export, warn that the JSON
 is unencrypted and may contain private knowledge or credentials embedded in
 text. Keep technical credential files and connection secrets out of scope under
 MS7-20 and MS7-24. Preserve eligible content byte for byte without scanning,
@@ -509,7 +509,7 @@ needed, is external to the installer.
 
 ## MS7-26 — Online export and offline import
 
-**Agreed design, not implemented.** `bash maintenance.sh persona export --output FILE`
+**Agreed design.** `bash maintenance.sh persona export --output FILE`
 reads selected data without stopping or pausing the gateway. Do not require
 Velero for export. Avoid additional Pods where possible. Detect concurrent
 file changes and retry reads within a bound. Report persistent instability
@@ -557,7 +557,7 @@ as incomplete, never as a consistent point-in-time capture.
 
 ## MS7-27 — Persona compatibility and destination ownership
 
-**Agreed design, not implemented.** Gate import on supported persona schemas,
+**Agreed design.** Gate import on supported persona schemas,
 not matching application versions. Reject unsupported schemas before writing.
 Within a valid snapshot, block an unsupported component format individually
 and explain the exclusion. Report installer differences, flag a newer target
@@ -618,7 +618,7 @@ report unmet goals explicitly. Enabled does not guarantee runtime usability.
 
 ## MS7-28 — Setup and global snapshot storage
 
-**Agreed design, not implemented.** On the machine running `maintenance.sh`,
+**Agreed design.** On the machine running `maintenance.sh`,
 `persona export` writes to `personas/` at the active installer root, independent
 of the caller's working directory. Add `/personas/` to the installer `.gitignore`
 as part of implementation. `persona export --global` instead uses the invoking
@@ -638,7 +638,7 @@ Bind selection to the exact file. No database, retention or background job.
 
 ## MS7-29 — Interactive Persona Manager
 
-**Agreed design, not implemented.** `bash maintenance.sh persona manage` is
+**Agreed design.** `bash maintenance.sh persona manage` is
 the sole snapshot overview. Do not add a separate `list` subcommand or alias.
 Keep `export`, `inspect`, `diff` and `import` independently callable. Show the
 MS7-28 inventory even when live agent details are unavailable. Only actions
@@ -660,7 +660,7 @@ that require a live target depend on its availability.
 
 ## MS7-30 — Native locks for installed skills
 
-**Agreed design, option A, not implemented.** Use the target default profile's
+**Agreed design, option A.** Use the target default profile's
 [native Hermes Curator locks](https://hermesagent.com/docs/user-guide/features/curator),
 not pinning, write approval or a second lock database. This protects existing
 skills against supported agent edits; it is not filesystem isolation, an image
