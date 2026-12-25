@@ -5,6 +5,17 @@ from pathlib import Path
 
 
 class MaintenanceHelp(unittest.TestCase):
+    def test_skill_management_is_discoverable(self):
+        root = Path(__file__).resolve().parents[1]
+        for args in ([], ['skill'], ['skill', 'manage']):
+            with self.subTest(args=args):
+                result = subprocess.run([root / 'maintenance.sh', *args, '--help'],
+                                        capture_output=True, text=True, check=True)
+                self.assertIn('Select initial skills or plan live changes', result.stdout)
+                if not args:
+                    self.assertIn('  skill manage\n', result.stdout)
+                    self.assertIn('  skill manage --initial', result.stdout)
+
     def test_release_commands_are_grouped_in_help(self):
         root = Path(__file__).resolve().parents[1]
         for args in ([], ['release']):

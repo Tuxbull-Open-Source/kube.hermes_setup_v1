@@ -21,7 +21,7 @@ def option_overview(subparsers, prefix=''):
         start = len(lines)
         if command == 'plan':
             lines.append('  plan\n      Default: installer-tested baseline; downgrades are refused.')
-        elif command == 'release switch':
+        elif command in ('release switch', 'skill manage'):
             lines.append('  ' + command + '\n      ' + child.description)
         for action in child._actions:
             if isinstance(action, argparse._SubParsersAction):
@@ -83,7 +83,8 @@ def parser():
     skill = sub.add_parser('skill', help='Select initial skills or plan and apply live changes.')
     commands = skill.add_subparsers(dest='skill_command', required=True)
     commands.add_parser('apply', help='Confirm the saved live plan.').add_argument('--config', default=argparse.SUPPRESS)
-    manage = commands.add_parser('manage')
+    manage_help = 'Select initial skills or plan live changes without applying them.'
+    manage = commands.add_parser('manage', help=manage_help, description=manage_help)
     manage.add_argument('--config', default=argparse.SUPPRESS, help='protected instance configuration')
     manage.add_argument('--initial', action='store_true', help='Offline first-install selection only.')
     import persona_cli
