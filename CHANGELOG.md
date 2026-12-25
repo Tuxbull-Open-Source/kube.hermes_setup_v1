@@ -2,7 +2,23 @@
 
 ## Unreleased
 
-### v0.7.2 — Skill Manager and portable personas
+## v0.8.0 — Installer navigation and Python compatibility
+
+- The four installer launchers prefer a compatible `python3`, then look for
+  versioned interpreters from 3.14 down to 3.10. Set `HERMES_SETUP_PYTHON`
+  to override discovery. An invalid override stops before dispatch. Doctor
+  reports the interpreter used. No system Python changes are required. (#45)
+- The Skill Manager separates actions from status, shows Update and Reset
+  effects per file and puts destructive changes first in plan previews.
+  Press `?` after a bulk update to see skipped packages. Folding a lock group
+  does not remove it from the plan. Saving a plan still does not apply it. (#46)
+- **Keyboard changes:** Esc goes back or cancels an input. In the interactive
+  configuration review, select Save configuration and press `S`. In persona
+  actions use `C` for copy or `X` for delete. Enter alone does not confirm them.
+- Contributors can test the real terminal UI offline with synthetic inventory
+  and tmux. tmux is not required for normal installer use. (#44)
+
+## v0.7.2 — Skill Manager and portable personas
 
 - Browse default-profile skills by source, status, usage or lock state. Inspect
   file differences before saving a plan. `skill manage --demo` is removed;

@@ -6,6 +6,7 @@ import unicodedata
 from contextlib import contextmanager, redirect_stdout
 
 from configure_guidance import category
+from tui_layout import fit, footer
 
 
 def palette(curses):
@@ -67,6 +68,8 @@ class Screen:
         self.colors = palette(curses)
         self.target_state = 'Select target'
         self.saved_identity = False
+        self.target = ''
+        self.return_to = self.selection = None
 
     def clear_notes(self):
         self.notes.seek(0)
@@ -75,7 +78,14 @@ class Screen:
     def draw(self, rows, width, *, input_row=None):
         self.win.erase()
         for i, (text, style) in enumerate(rows):
-            self.win.addnstr(i, 0, text, width - 1, style)
+            line = fit(text, width - 1)
+            if isinstance(style, tuple):
+                # Highlight the action, not the adjacent read-only context.
+                start, end, attr = style
+                self.win.addnstr(i, 0, line, max(1, len(line)), 0)
+                self.win.chgat(i, start, end - start, attr)
+            else:
+                self.win.addnstr(i, 0, line, max(1, len(line)), style)
             if i == input_row:
                 insertion = self.win.getyx()  # terminal columns, not Python string length
         if input_row is not None:
@@ -90,6 +100,12 @@ class Screen:
             items.append((key, f'{i}. {name}'))
             for field, text in (details or {}).get(key, []):
                 items.append(((key, field), '   ' + text))
+        if details:
+            self.target = ' / '.join(text.partition(': ')[2] for fields in details.values()
+                                     for key, text in fields if key in ('context', 'namespace'))
+            if any(k == self.return_to for k, _ in items):
+                current = self.return_to
+            self.return_to = None
         pos = next(i for i, (k, _) in enumerate(items) if k == current)
         self.win.clear()
         while True:
@@ -106,19 +122,26 @@ class Screen:
                     text = f'   [{tag}] {text.lstrip()}'
                     style |= self.colors.get(tag, 0)
                 blocks.extend((line, style) for line in textwrap.wrap(text, w-2, subsequent_indent='     '))
-            header = [(title, self.c.A_BOLD)]
-            if details:
-                header[0] = (self.target_state + ' | ' + title, self.c.A_BOLD)
+            heading = title if details or self.section == 'Setup' else self.section + ' > ' + title
+            if self.target and details:
+                heading += ' | ' + self.target
+            header = [(heading, self.c.A_BOLD)]
             if hint:
                 header.extend((line, 0) for line in textwrap.wrap(hint, w-2))
-            else:
-                header.append(('* required | ready: editable | review: check | locked: fixed | ?: unknown' if details else '', 0))
-            room = h - len(header) - 2
+            actions = 'Enter selects | ' + ('Q quit' if details else 'Esc back') + ' | Up/Down or number'
+            state = f'{pos+1}/{len(items)}'
+            if details:
+                state += ' | ' + self.target_state
+                if h >= 12:
+                    state += ' | * required | ready: editable | review: check | locked: fixed | ?: unknown'
+            foot = footer(actions, state, w-1, min(4 if details and h >= 12 else 2, h-len(header)-2))
+            room = h - len(header) - len(foot)
             if room < 2:
                 raise ValueError('Enlarge the terminal to see the warning and choices, or use TERM=dumb.')
             start = min(max(0, len(blocks)-room), max(0, selected-1))
             self.draw(header +
-                      blocks[start:start+room] + [('',0), ('Up/Down or number; Enter selects; Esc goes back.',0)], w)
+                      blocks[start:start+room] + [('', 0)] * max(0, room-len(blocks)) +
+                      [(line, 0) for line in foot], w)
             ch = self.win.getch()
             if ch in (self.c.KEY_UP, ord('k')):
                 pos = (pos-1) % len(items)
@@ -127,12 +150,17 @@ class Screen:
             elif ord('1') <= ch <= ord('9') and chr(ch) in shortcuts:
                 pos = shortcuts[chr(ch)]
             elif ch in (10,13,self.c.KEY_ENTER):
+                if details:
+                    self.selection = items[pos][0]
                 return items[pos][0]
-            elif ch in (27,ord('q')):
-                return 'Cancel' if details else None
+            elif ch in (ord('q'), ord('Q')) and details:
+                return 'Cancel'
+            elif not details and ch in (27, ord('b'), ord('B'), ord('q'), ord('Q')):
+                self.return_to = self.selection
+                return None
 
     def decision(self, title, back, accept):
-        # Reuse the text viewer for read-only detail; a single key chooses the action.
+        saving = accept == 'Save configuration'
         notes = self.notes.getvalue().strip()
         self.clear_notes()
         pos, offset = 0, 0
@@ -142,17 +170,27 @@ class Screen:
             if h < 7 or w < 24:
                 raise ValueError('Terminal is too small; enlarge it or use TERM=dumb.')
             lines = [row for line in notes.splitlines() for row in textwrap.wrap(line,w-2) or ['']]
-            room = h-5
-            offset = max(0,min(offset,len(lines)-room))
-            self.draw([(title,self.c.A_BOLD)] + [(x,0) for x in lines[offset:offset+room]] +
-                      [('1. '+back,self.c.A_REVERSE if pos==0 else 0),('2. '+accept,self.c.A_REVERSE if pos else 0),
-                       ('Up/Down or number; Enter selects; PgUp/PgDn details.',0)],w)
+            heading = title + (' | ' + self.target if saving and self.target else '')
+            actions = 'Esc back | ' + ('S save' if saving and pos else 'Enter selects')
+            actions += ' | 1/2 or Up/Down | PgUp/PgDn details'
+            foot = footer(actions, f'{pos+1}/2 | {self.target_state}', w-1)
+            room = h - 3 - len(foot)
+            offset = max(0, min(offset, len(lines)-room))
+            page = lines[offset:offset+room]
+            self.draw([(heading, self.c.A_BOLD)] + [(x, 0) for x in page] + [('', 0)] * (room-len(page)) +
+                      [('1. '+back, self.c.A_REVERSE if pos == 0 else 0),
+                       ('2. '+accept, self.c.A_REVERSE if pos else 0)] + [(x, 0) for x in foot], w)
             ch = self.win.getch()
             if ch in (self.c.KEY_UP,self.c.KEY_DOWN): pos = 1-pos
             elif ch in (ord('1'),ord('2')): pos = ch-ord('1')
             elif ch in (self.c.KEY_PPAGE,self.c.KEY_NPAGE): offset += room if ch == self.c.KEY_NPAGE else -room
-            elif ch in (27,ord('q')): return False
-            elif ch in (10,13,self.c.KEY_ENTER): return bool(pos)
+            elif ch in (27, ord('b'), ord('B'), ord('q')):
+                self.return_to = self.selection
+                return False
+            elif saving and pos and ch in (ord('s'), ord('S')):
+                return True
+            elif ch in (10, 13, self.c.KEY_ENTER) and not (saving and pos):
+                return bool(pos)
 
     def input(self, label):
         notes = self.notes.getvalue().strip()
@@ -182,13 +220,16 @@ class Screen:
                     break
                 suffix.append(char)
             input_row = len(rows)
-            rows.extend([('> '+''.join(reversed(suffix)), 0), ('',0),
-                         ('Enter accepts | Esc back | PgUp/PgDn details',0)])
+            rows.append(('> '+''.join(reversed(suffix)), 0))
+            foot = footer('Enter accepts | Esc back | PgUp/PgDn details', self.target_state, w-1)
+            rows.extend([('', 0)] * (h-len(rows)-len(foot)))
+            rows.extend((line, 0) for line in foot)
             self.draw(rows,w,input_row=input_row)
             ch = self.win.get_wch()
             if ch in ('\r','\n',self.c.KEY_ENTER):
                 return value
             if ch == '\x1b':
+                self.return_to = self.selection
                 return ':back'
             if ch in (self.c.KEY_BACKSPACE, '\x7f','\b'):
                 value=value[:-1]

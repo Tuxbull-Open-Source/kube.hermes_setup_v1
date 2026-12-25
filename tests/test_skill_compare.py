@@ -10,7 +10,122 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'lib'))
 
 
+class Terminal:
+    import curses as c
+    colors = {}
+
+    def __init__(self, keys, height=20, width=120):
+        self.win = self
+        self.keys = iter(keys)
+        self.size = height, width
+        self.frames = []
+
+    def getmaxyx(self): return self.size
+    def erase(self): self.rows = [''] * self.size[0]
+    def move(self, y, x): self.y = y
+    def addstr(self, text, attr): self.rows[self.y] += text
+
+    def refresh(self):
+        import unicodedata as ud
+        for row in self.rows:
+            cells = sum(1 + (ud.east_asian_width(ch) in 'WF') for ch in row if not ud.combining(ch))
+            if cells >= self.size[1]:
+                raise AssertionError(row)
+        self.frames.append('\n'.join(self.rows))
+
+    def get_wch(self):
+        key = next(self.keys)
+        if isinstance(key, tuple):
+            self.size = key
+            return self.c.KEY_RESIZE
+        return key
+
+
 class Comparison(unittest.TestCase):
+    def test_file_effects_and_resize(self):
+        import skill_compare as sc
+        left = {'SKILL.md': b'old\n', 'missing': b'gone', 'same': b'x'}
+        right = {'SKILL.md': b'edit\n', 'references/local-test.md': b'z' * 127, 'same': b'x'}
+        sizes = [(13, w) for w in (62, 79, 80, 119, 120, 159, 160)]
+        screen = Terminal(['f', 'j', 'j', *sizes, '\x1b'], width=180)
+        self.assertEqual(sc.show_files(sc.compare_files(left, right), self.fail, screen), 'back')
+        wide = screen.frames[1]
+        for path, state, update, reset in [('SKILL.md', 'Modified', 'Restore', 'Restore'),
+                                           ('missing', 'Missing', 'Add', 'Add'),
+                                           ('local-test.md', 'Local', 'Keep', 'Delete'),
+                                           ('same', 'Identical', 'Keep', 'Keep')]:
+            line = next(s for s in wide.splitlines() if path in s)
+            self.assertRegex(line, rf'{state}.*{update}\s+{reset}')
+        for frame in screen.frames[3:]:
+            for label in ('Update: Keep', 'Reset: Delete', '127 B', 'Esc Back', 'private terminal only',
+                          'Reference -> Installed', '3/4', 'local-test.md'):
+                self.assertIn(label, frame)
+            self.assertNotIn('1/1', frame)
+        self.assertIn(' | ', next(s for s in wide.splitlines() if 'Esc Back' in s))
+        medium = screen.frames[6]
+        self.assertIn('local-test.md', next(line for line in medium.splitlines() if line.startswith('> ')))
+
+    def test_diff_navigation_and_return(self):
+        import skill_compare as sc
+        files = {'a': b'a\n', 'b': b'changed\n', 'c': b'\x00private'}
+        calls = []
+        def request(path):
+            calls.append(path)
+            return sc.build_diff({}, files, source='TBO', path=path)
+        screen = Terminal(['j', '\n', '\n', '/', 'x', '\x1b', '\x1b', 'a', 'n', 'n',
+                           (13, 62), 'p', 'w', 'b', '\x1b'])
+        result = sc.show_files(sc.compare_files({}, files), request, screen)
+        self.assertEqual((result, calls), ('back', ['b', None]))
+        frames = screen.frames
+        self.assertIn('Skills > Files > b', frames[2])
+        self.assertEqual(frames[2], frames[3])
+        self.assertIn('Esc Cancel', frames[5])
+        self.assertEqual(frames[2], frames[6])
+        self.assertEqual(frames[1], frames[7])
+        for frame in frames[8:-1]:
+            for hint in ('Esc Back', 'Q Quit', 'N/P', '/ Search', 'W Wrap'):
+                self.assertEqual(frame.count(hint), 1, frame)
+            for label in ('Private', 'PARTIAL', 'Rows', 'Hunk'):
+                self.assertIn(label, frame)
+            self.assertNotIn('private', frame)
+        self.assertIn('Hunk 1/2', frames[8])
+        self.assertRegex(frames[8], r'Rows 1-\d+/\d+')
+        self.assertIn('Hunk 2/2', frames[11])
+        self.assertIn('Hunk 1/2', frames[12])
+        self.assertIn('Column 1', frames[13])
+        self.assertIn('Left/Right', frames[13])
+        self.assertIn('2/3', frames[-1])
+
+    def test_dense_compact_files_and_path_return(self):
+        import skill_compare as sc
+        name = 'a' + '中' * 90 + '\x1b'
+        left = {'same': b'', 'gone': b'', 'edit': b'old', 'unknown': None, 'bad': sc.File(conflict=True)}
+        right = {'same': b'', 'edit': b'new', name: b'content'}
+        screen = Terminal([Terminal.c.KEY_RIGHT, '\n', '\x1b', '\x1b'], 13, 62)
+        def request(path):
+            return sc.build_diff(left, right, source='Stock', path=path)
+        sc.show_files(sc.compare_files(left, right), request, screen, skill='demo')
+        self.assertIn('Path 2/', screen.frames[1])
+        self.assertEqual(screen.frames[1], screen.frames[-1])
+        self.assertIn('Reset: Delete', screen.frames[-1])
+        self.assertIn('Skills > demo > Files > a', screen.frames[2])
+        self.assertNotIn('\x1b', ''.join(screen.frames))
+
+    def test_wide_search_prompt_resize(self):
+        import skill_compare as sc
+        screen = Terminal(['/', *('界' * 50), (6, 32), '\x1b', 'q'], 14, 80)
+        sc.show_diff(sc.build_diff({}, {'x': b'body'}, source='Stock'), screen)
+        self.assertIn('Esc Cancel', screen.frames[-2])
+        self.assertIn('Esc Back', screen.frames[-1])
+
+    def test_empty_file_view_has_no_diff_shortcuts_or_requests(self):
+        import skill_compare as sc
+        screen = Terminal(['\n', 'a', 'b', 'q'], 13, 62)
+        sc.show_files(sc.compare_files({}, {}), self.fail, screen)
+        self.assertIn('No files', screen.frames[0])
+        self.assertNotIn('Enter', screen.frames[0])
+        self.assertNotIn('A all', screen.frames[0])
+
     def test_search_highlights_across_wrap(self):
         import skill_compare as sc
         diff = sc.build_diff({}, {'x': b'x' * 18 + b'needle\n'}, source='Stock')

@@ -8,15 +8,16 @@ import sys
 import persona_snapshot as ps
 import skill_compare as sc
 from setup_screen import session
+from tui_layout import fit, footer, search
 
 
-def inspect_snapshot(doc, *, json_output=False, size=None):
+def inspect_snapshot(doc, *, json_output=False, size=None, nested=False):
     info = ps.summary(doc, size=size if size is not None else len(ps.encode_snapshot(doc)))
     if json_output:
         print(json.dumps(info, sort_keys=True))
     else:
         with _terminal() as screen:
-            _inspect(screen, doc, info)
+            _inspect(screen, doc, info, nested=nested)
     return 0
 
 
@@ -38,22 +39,7 @@ def _key(screen):
         raw = screen.win.get_wch()
         key = keys.get(raw, raw if isinstance(raw, str) else 'resize')
         if key == '/':
-            query = ''
-            while True:
-                h, w = screen.win.getmaxyx()
-                if w >= 8:
-                    screen.win.move(h - 1, 0)
-                    screen.win.clrtoeol()
-                    screen.win.addstr('/' + query[-((w - 4) // 2):] + '_')
-                raw = screen.win.get_wch()
-                if raw in (c.KEY_ENTER, '\r', '\n'):
-                    return '/' + query
-                if raw == '\x1b':
-                    return 'cancel'
-                if raw in (c.KEY_BACKSPACE, '\b', '\x7f'):
-                    query = query[:-1]
-                elif isinstance(raw, str) and raw.isprintable() and len(query) < 128:
-                    query += raw
+            return search(screen)
     if key.startswith('/'):
         return key[:129]
     return 'enter' if key in ('', '\r', '\n') else key.lower()
@@ -72,17 +58,17 @@ def _show(screen, lines, width):
 
 
 def _menu(screen, title, entries, open_item=None, *, header=(), filters=(), orders=None,
-          shortcuts=None, hint='Enter view private text'):
+          shortcuts=None, hint='Enter private text', status='', root=False):
     """Keep the parent's viewport alive while browsing a selected child."""
-    index = None
+    index = anchor = None
     mode = order = 0
     query = ''
     while True:
         h, w = _dimensions(screen)
         if h < 6 or w < 31:
-            _show(screen, ['Resize to 32 x 6 or B/Q'], w)
+            _show(screen, ['Resize to 32 x 6 | Q quit' if root else 'Resize to 32 x 6 | Esc back Q'], w)
             key = _key(screen)
-            if key in ('q', 'b', '\x1b'):
+            if key == 'q' or (not root and key in ('b', '\x1b')):
                 return key == 'q'
             continue
         active = filters[mode] if filters else 'All'
@@ -90,39 +76,71 @@ def _menu(screen, title, entries, open_item=None, *, header=(), filters=(), orde
                 (active == 'All' or active == item[2] or
                  (active == 'Differences' and item[2] != 'Identical'))]
         controls = []
+        state = []
         if filters:
-            controls.append('F ' + active)
+            controls.append('F filter')
+            state.append('Filter: ' + active)
         if orders:
             name = list(orders)[order]
             rows.sort(key=lambda item: orders[name](item[1]))
-            controls.append('O ' + name)
-        controls.append('/' + (query or 'search'))
-        # Navigate physical rows so even long paths can be read on narrow screens.
+            controls.append('O sort')
+            state.append('Order: ' + name)
+        if entries or query:
+            controls.append('/ search')
+        if query:
+            state.append('Search: ' + query)
+        # Preserve the logical row and character offset when wrapping changes.
         body = []
-        for label, payload in [*((x, None) for x in header), *((x, y) for x, y, _ in rows)]:
+        labels = [(x, None) for x in header] + [(x, y) for x, y, _ in rows]
+        if not rows and (entries or not header):
+            labels.append(('No matches', None))
+        for number, (label, payload) in enumerate(labels):
             starts = list(sc._chunks(label, w - 2))
-            body.extend((label[a:b], payload) for a, b in zip(starts, starts[1:] + [len(label)]))
-        if not body:
-            body = [('No matches', None)]
+            for a, b in zip(starts, starts[1:] + [len(label)]):
+                if anchor and number == anchor[0] and a <= anchor[1]:
+                    index = len(body)
+                body.append((label[a:b], payload, number, a))
+        anchor = None
         if index is None:
-            index = next((i for i, (_, value) in enumerate(body) if value is not None), 0)
+            index = next((i for i, item in enumerate(body) if item[1] is not None), 0)
         index = max(0, min(index, len(body) - 1))
-        room = h - 4
+        _, selected, number, _ = body[index]
+        if shortcuts or (open_item and selected is not None):
+            controls.insert(0, hint)
+        if not root or query or mode:
+            controls.insert(0, 'Esc clear' if root else 'Esc back')
+        controls.extend(['Q quit', 'J/K PgUp/Dn'])
+        if entries:
+            state.insert(0, f'{max(0, number-len(header)+1) if rows else 0}/{len(rows)} of {len(entries)}')
+        else:
+            state.insert(0, f'{index+1}/{len(body)}')
+        if status:
+            state.append(status)
+        foot = footer(' | '.join(controls), ' | '.join(state), w, min(4, h-3))
+        room = h - 1 - len(foot)
         start = min(max(0, index - room // 2), max(0, len(body) - room))
-        lines = [title, ' | '.join(controls)]
-        lines.extend(('> ' if i == index else '  ') + label
-                     for i, (label, _) in enumerate(body[start:start + room], start))
-        _show(screen, [*lines, hint, 'J/K arrows PgUp/Dn B back Q quit'], w)
+        lines = [title]
+        lines.extend(('> ' if i == index else '  ') + item[0]
+                     for i, item in enumerate(body[start:start + room], start))
+        if screen:
+            lines.extend([''] * (room+1-len(lines)))
+        _show(screen, [*lines, *foot], w)
         key = _key(screen)
+        if key in ('\x1b', 'b') and root:
+            if query or mode:
+                query, mode, index = '', 0, None
+            continue
         if key in ('q', 'b', '\x1b'):
             return key == 'q'
         if shortcuts and key in shortcuts:
+            anchor = body[index][2:]
             if shortcuts[key]():
                 return True
         elif key == 'enter' and open_item and body[index][1] is not None:
-            if open_item(body[index][1]):
+            anchor = body[index][2:]
+            if open_item(selected):
                 return True
-        elif key.startswith('/'):
+        elif key.startswith('/') and (entries or query):
             query = sc.escape(key[1:]).casefold()
             index = None
         elif key == 'f' and filters:
@@ -134,33 +152,49 @@ def _menu(screen, title, entries, open_item=None, *, header=(), filters=(), orde
         else:
             index += {'up': -1, 'k': -1, 'down': 1, 'j': 1, 'pgup': -room, 'pgdn': room,
                       'home': -len(body), 'end': len(body)}.get(key, 0)
+            anchor = body[max(0, min(index, len(body)-1))][2:]
 
 
 def _viewer(screen, title, diff):
     view = sc.Viewer(diff)
     styles = sc._styles(screen) if screen else {}
+    hunks = any(line.style == 'hunk' for line in diff.lines)
     while True:
         h, w = _dimensions(screen)
         if h < 6 or w < 31:
-            _show(screen, ['Resize to 32 x 6 or B/Q'], w)
+            _show(screen, ['Resize to 32 x 6 | Esc back Q'], w)
             key = _key(screen)
             if key in ('q', 'b', '\x1b'):
                 return key == 'q'
             continue
         status = ('PARTIAL | ' if diff.partial else '') + ('Wrap' if view.wrap else f'Column {view.offset+1}')
-        rows = [[(sc._clip('Private | ' + title, w), 'warning')], *view.page(w, h - 3),
-                [((status + ' | ' + view.message)[:w], 'note')],
-                [('W wrap / search B back Q quit | arrows PgUp/Dn N/P hunks'[:w], '')]]
+        actions = 'Esc back | Q quit | W wrap | / search | arrows PgUp/Dn'
+        if hunks:
+            actions += ' | N/P hunks'
+        if view.message:
+            status += ' | ' + view.message
+        if view.query:
+            status += ' | Search: ' + view.query
+        foot = footer(actions, status, w, min(3, h-3))
+        room = h - 1 - len(foot)
+        page = view.page(w, room)
+        rows = [[(fit('Private | ' + title, w), 'warning')], *page]
+        if screen:
+            rows.extend([[]] * (room-len(page)))
+        rows.extend([(line, 'note')] for line in foot)
         sc._draw(screen, rows, styles)
-        action = view.key(_key(screen))
+        key = _key(screen)
+        if key in ('enter', 'cancel'):
+            continue
+        action = view.key(key)
         if action:
             return action == 'quit'
 
 
-def _text(screen, item):
+def _text(screen, item, parent='Persona > Memory'):
     lines = tuple(sc.Line(' ' + sc.escape(line), new=i)
                   for i, line in enumerate(item['text'].split('\n'), 1))
-    return _viewer(screen, item['path'], sc.Diff(lines))
+    return _viewer(screen, parent + ' > ' + item['path'], sc.Diff(lines))
 
 
 def _file_label(item):
@@ -178,18 +212,19 @@ def _skill(screen, skill):
               f"Usage Count: {_value(stats.get('use_count'))} | Last Used: {_value(stats.get('last_used'))}"]
     entries = [(_file_label(f), f, '') for f in skill['files']]
     entries.extend((f"Omitted: {o['path']} ({o['reason']})", None, '') for o in skill['omissions'])
-    return _menu(screen, skill['path'], entries, lambda f: _text(screen, f), header=header)
+    title = 'Persona > Skills > ' + skill['path']
+    return _menu(screen, title, entries, lambda f: _text(screen, f, title), header=header)
 
 
 def _skills(screen, doc):
     entries = [(f"{s['path']}  {s['source']}  {ps.package_status(s)}", s, s['source']) for s in doc['skills']]
-    return _menu(screen, 'Exported skills', entries, lambda s: _skill(screen, s),
+    return _menu(screen, 'Persona > Exported skills', entries, lambda s: _skill(screen, s),
                  filters=('All', 'Stock', 'TBO', 'Hub', 'Custom'), hint='Enter details and files',
                  orders={'Name': lambda s: s['path'].split('/')[-1], 'Source': lambda s: s['source'],
                          'Path': lambda s: s['path'], 'Size': lambda s: -sum(f['size'] for f in s['files'])})
 
 
-def _inspect(screen, doc, info):
+def _inspect(screen, doc, info, *, nested=False):
     files = [(_file_label(f), f, '') for f in doc['components']]
     files.extend((path + ' Missing', None, '') for path in info['missing_components'])
     caps = doc.get('capabilities') or {}
@@ -202,12 +237,12 @@ def _inspect(screen, doc, info):
               f"Skills: {info['skills']} {info['sources']} | Scripts: {info['scripts']}",
               f"Omissions: {info['omissions']} | Limited: {info['limited']} | Blocked: {info['blocked']}",
               'Valid | SHA-256 OK does not establish trust. Use a private terminal.']
-    _menu(screen, 'Persona | Read-only export evidence', [], header=header,
+    _menu(screen, 'Persona | Read-only export evidence | ' + info['namespace'], [], header=header, root=not nested,
           hint='S skills M memory D dependencies', shortcuts={
               's': lambda: _skills(screen, doc),
-              'm': lambda: _menu(screen, 'Personality, profile and memory', files, lambda f: _text(screen, f)),
-              'd': lambda: _menu(screen, 'Source capabilities at export', deps,
-                                 hint='Not requirements or destination readiness')})
+              'm': lambda: _menu(screen, 'Persona > Personality, profile and memory', files, lambda f: _text(screen, f)),
+              'd': lambda: _menu(screen, 'Persona > Source capabilities at export', deps,
+                                 status='Not requirements or destination readiness')})
 
 
 _FILTERS = ('Differences', 'All', 'Added', 'Modified', 'Removed', 'Conflict', 'Unknown', 'Excluded', 'Identical')
@@ -312,7 +347,7 @@ def _comparison(left, right):
     yield from _dependencies(left.get('capabilities') or {}, right.get('capabilities') or {})
 
 
-def compare_snapshots(left, right, *, json_output=False, live=False):
+def compare_snapshots(left, right, *, json_output=False, live=False, nested=False):
     for doc in (left, right):
         ps.validate_snapshot(doc)
     entries = list(_comparison(left, right))
@@ -326,7 +361,7 @@ def compare_snapshots(left, right, *, json_output=False, live=False):
     else:
         with _terminal() as screen:
             _menu(screen, direction, entries, lambda item: _diff(screen, item, direction),
-                  filters=_FILTERS, hint=f'Differences: {differences} | Enter private file diff | F filter')
+                  filters=_FILTERS, hint='Enter private file diff', status=f'Differences: {differences}', root=not nested)
     return 0
 
 

@@ -43,8 +43,9 @@ class SkillTerminal(unittest.TestCase):
         self.select('workspace-git')
         ui = self.ui
         ui.keys('Enter')
-        ui.wait('Skill: tbo-workspace-git', 'Modified', 'Installed vs reference: Different',
-                'Reference vs baseline: Identical')
+        ui.wait('Skill: tbo-workspace-git', 'Modified')
+        ui.keys('PageDown')
+        ui.wait('Installed vs reference: Different', 'Reference vs baseline: Identical')
         ui.keys('f')
         ui.wait('Differences only', 'local-test.md', 'SKILL.md')
         ui.keys('Enter')
@@ -58,9 +59,9 @@ class SkillTerminal(unittest.TestCase):
         self.select('installer-testing')
         ui = self.ui
         ui.keys('Space')
-        ui.wait('Install the catalog package')
+        ui.wait('I Install', 'Missing:4')
         ui.keys('i', 's')
-        ui.wait('PLAN PREVIEW', 'Added:4', 'Deleted:0', '1 pending', 'Y Save selection')
+        ui.wait('PLAN PREVIEW', 'Add:4', 'Delete:0', '1 pending', 'Y Save selection')
         ui.keys('q')
         ui.exited('discard')
 
@@ -68,9 +69,9 @@ class SkillTerminal(unittest.TestCase):
         self.select('workspace-git')
         ui = self.ui
         ui.keys('Space', 'u', 's')
-        ui.wait('Overwritten:1', 'Deleted:0', 'Preserved: references/local-test.md')
+        ui.wait('Overwrite:1', 'Delete:0', 'Preserve local: references/local-test.md')
         ui.keys('b', 'Space', 'r', 's')
-        ui.wait('Deleted:1', 'Deleted: references/local-test.md')
+        ui.wait('Delete:1', 'Delete: references/local-test.md')
         ui.keys('y')
         ui.exited('save requested')
 
@@ -78,7 +79,7 @@ class SkillTerminal(unittest.TestCase):
         self.select('locked-demo')
         ui = self.ui
         ui.keys('Space')
-        menu = ui.wait('Curator: Locked', 'Unlock (Curator')
+        menu = ui.wait('Curator: Locked', 'L Unlock')
         self.assertNotIn('Remove ', menu)
         ui.keys('l', 's')
         ui.wait('Unlock selected', '1 pending')
@@ -86,9 +87,13 @@ class SkillTerminal(unittest.TestCase):
         ui.wait('Lock all installed', 'No package edits')
         ui.keys('PageDown')
         ui.wait('Excluded: locked-demo')
+        ui.keys('PageUp', 'Enter')
+        ui.wait('[+] Stock', 'Enter Toggle')
+        ui.keys('Right', 'Enter')
+        ui.wait('[+] TBO', 'Group: TBO')
 
     def test_bulk_update(self):
         ui = self.ui
         ui.keys('u', 's')
-        screen = ui.wait('1 pending', 'Update  tbo-document-publishing', 'Overwritten:1')
+        screen = ui.wait('1 pending', 'Update  tbo-document-publishing', 'Overwrite:1')
         self.assertNotIn('tbo-workspace-git', screen)

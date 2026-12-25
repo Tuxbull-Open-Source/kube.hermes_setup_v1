@@ -302,6 +302,7 @@ class Viewer:
     """Transient viewport. Call page(columns, body_rows) before sending keys."""
     def __init__(self, diff):
         self.diff = diff
+        self.hunks = [i for i, line in enumerate(diff.lines) if line.style == 'hunk']
         self.wrap = True
         self.query = ''
         self.message = ''
@@ -426,7 +427,39 @@ def _draw(screen, rows, styles):
             raise
 
 
-def show_diff(diff, screen=None):
+def _diff_page(view, search, title, h, width):
+    privacy = 'Private' + (' ! PARTIAL' if view.diff.partial else '')
+    direction = 'Reference -> Installed' if width >= len(privacy) + 25 else 'Ref -> Inst'
+    header = [[(privacy + ' | ' + direction, 'warning')]]
+    if h > 6:
+        header.insert(0, [(_clip(title, width), 'warning')])
+    if search is not None:
+        prompt = '/' + search[-min(21, (width - 2) // 2):] + '_'
+        actions = [prompt, 'Enter Search  Esc Cancel']
+    else:
+        scroll = 'J/K PgUp/Dn Home/End' if view.wrap else 'J/K PgUp/Dn Home/End Left/Right'
+        hunks = 'N/P hunks  ' if view.hunks else ''
+        actions = [scroll, hunks + 'W Wrap  / Search  Esc Back  Q Quit']
+        if width < len(actions[1]):
+            actions = ['J/K PgUp/Dn W Wrap / Search', ('N/P  ' if hunks else '') + 'Esc Back  Q Quit']
+    height = h - len(header) - (4 if width < 79 else 2)
+    body = view.page(width, height)
+    hunk = bisect_right(view.hunks, view.rows[view.index][0])
+    if not hunk and view.hunks and view.hunks[0] <= view.rows[view.index + len(body) - 1][0]:
+        hunk = 1  # First hunk visible below the file headers.
+    mode = 'Wrap on' if view.wrap else f'Column {view.offset + 1}'
+    position = f'Hunk {hunk}/{len(view.hunks)}  {mode}' if view.hunks else mode
+    if len(position) > 31:
+        position = position.replace('Column ', 'Col ')
+    extent = f'Rows {view.index+1}-{view.index+len(body)}/{len(view.rows)}'
+    if view.message:
+        extent = f'Rows {view.index+1}/{len(view.rows)}  {view.message}'
+    footer = _footer(width, actions, [position, extent])
+    available = h - len(header) - len(footer)
+    return header + body[:available] + [[]] * (available - len(body)) + footer
+
+
+def show_diff(diff, screen=None, *, title='Skills > Files > Diff'):
     """Use an existing setup_screen.Screen or line mode. Return 'back' or 'quit'."""
     view = Viewer(diff)
     styles = _styles(screen) if screen else {}
@@ -441,16 +474,9 @@ def show_diff(diff, screen=None):
         width = max(0, w - 1)
         small = h < 6 or w < 32
         if small:
-            rows = [[('Resize to 32 x 6 or B/Q'[:width], 'warning')]]
+            rows = [[('Resize to 32 x 6 | Esc Back Q'[:width], 'warning')]]
         else:
-            status = ('! PARTIAL | ' if diff.partial else '') + 'Private | Reference -> Installed'
-            status += ' | ' + ('Wrap' if view.wrap else f'Column {view.offset + 1}')
-            rows = [[(status[:width], 'warning')], *view.page(width, h - 3)]
-            rows.append([('Arrows PgUp/Dn Home/End N/P hunks W wrap / search B back Q quit'[:width], '')])
-            hint = view.message or ('B back Q quit' if screen else 'J/K, left/right, pgup/pgdn, /text, B back Q quit')
-            if search is not None:
-                hint = '/' + search[-((width - 2) // 2):] + '_'
-            rows.append([(hint[:width], 'note')])
+            rows = _diff_page(view, search, title, h, width)
         _draw(screen, rows, styles)
         if screen:
             raw = screen.win.get_wch()
@@ -490,13 +516,106 @@ def _clip(text, width):
     return text[:next(chunks, len(text))]
 
 
-def _stats(row):
-    changes = row.reason or f'+{row.added} −{row.removed}'
-    size = '–' if row.size is None else f'{row.size} B'
-    return f'{row.state}  {size}  {changes}'
+def _footer(width, actions, status):
+    """Keep commands and state in distinct columns, or stack on narrow screens."""
+    def cells(text):
+        return sum(1 + (unicodedata.east_asian_width(c) in 'WF')
+                   for c in text if not unicodedata.combining(c))
+
+    left = max(map(cells, actions))
+    if width < 79 or left + 3 + max(map(len, status)) > width:
+        return [[(text, '')] for text in actions] + [[(text, 'warning')] for text in status]
+    return [[(action + ' ' * (left - cells(action)), ''), (' | ', 'dim'), (state, 'warning')]
+            for action, state in zip(actions, status)]
 
 
-def show_files(report, request, screen=None):
+def _effects(row):
+    # The comparison model calls adding a missing reference file Install.
+    return ('Add', 'Add') if row.state == 'Missing' else (row.update, row.reset)
+
+
+def _changes(row):
+    return row.reason or f'+{row.added} −{row.removed}'
+
+
+def _file_line(row, wide, line_width):
+    if row:
+        state = row.state
+        size = '–' if row.size is None else f'{row.size} B'
+        changes = _changes(row)
+        update, reset = _effects(row)
+        path = escape(row.path)
+    else:
+        state, size, changes, update, reset, path = 'State', 'Size', 'Lines', 'Update', 'Reset', 'Path'
+    effects = f'{update:<9}{reset:<9}' if wide else ''
+    return f'{state:<10}{size:<10}{changes:<{line_width}} {effects}{path}'
+
+
+def _file_page(report, files, pos, part, show_all, title, h, width):
+    selected = files[pos] if files else None
+    wide = width >= 79
+    totals = f'Reference {report.reference}  Installed {report.installed}  +{report.added} −{report.removed}'
+    if report.partial:
+        totals += ' (partial)'
+    if len(totals) > width:
+        totals = totals.replace('  ', ' ').replace(' (partial)', ' PARTIAL').replace('Reference', 'Ref')
+    counts = '  '.join(f'{name} {n}' for name, n in sorted(report.counts.items()))
+    entries = [(title + '  |  Reference -> Installed', 'warning'),
+               (totals, 'warning' if report.partial else '')]
+    while counts:
+        cut = counts.rfind('  ', 0, width + 1) if len(counts) > width else len(counts)
+        entries.append((counts[:cut], ''))
+        counts = counts[cut:].lstrip()
+    details = []
+    move = 'J/K move PgUp/Dn Home/End' if len(files) > 1 else ''
+    if selected:
+        line_width = max(8, max(len(_changes(row)) for row in files))
+        entries.append(('  ' + _file_line(None, wide, line_width), 'dim'))
+        path = escape(selected.path)
+        starts = list(_chunks(path, width - 18))
+        part = max(0, min(part, len(starts) - 1))
+        label = _file_line(selected, wide, line_width)
+        if len(starts) == 1 and _clip(label, width - 2) != label:
+            details.append(('Path: ' + path, ''))
+        if len(starts) > 1:
+            move += '  Left/Right path'
+            details.append((f'Path {part+1}/{len(starts)}: ' + _clip(path[starts[part]:], width - 18), ''))
+        times = [f'Reference: {selected.reference_time}', f'Installed: {selected.installed_time}']
+        details.extend((s, '') for s in (['   '.join(times)] if wide else times))
+        update, reset = _effects(selected)
+        details.append((f'Update: {update}   Reset: {reset}', 'warning'))
+    else:
+        details.append(('No differences' if report.rows else 'No files', 'note'))
+    mode = 'All files' if show_all else 'Differences only'
+    actions = []
+    if selected:
+        actions.append('Enter file')
+    if report.visible():
+        actions.append('A all diffs')
+    if report.counts['Identical']:
+        actions.append('F filter')
+    actions.extend(('Esc Back', 'Q Quit'))
+    footer = _footer(width, [move.strip(), '  '.join(actions)],
+                     [f'{mode}  {pos+1 if selected else 0}/{len(files)}', 'private terminal only'])
+    room = h - len(entries) - len(details) - len(footer)
+    if room < 1:  # Two lines of counts and a segmented path at minimum height.
+        entries.pop()  # Drop only the compact table heading.
+        room = 1
+    first = max(0, min(pos - room // 2, len(files) - room))
+    for i, row in enumerate(files[first:first + room], first):
+        marker = '> ' if i == pos else '  '
+        entries.append((marker + _file_line(row, wide, line_width), 'hit' if i == pos else ''))
+    # Use spare rows for the rest of a segmented path in line mode too.
+    if selected and len(starts) > 1:
+        spare = h - len(entries) - len(details) - len(footer)
+        for i in range(part + 1, min(len(starts), part + 1 + spare)):
+            details.insert(i - part, (f'Path {i+1}/{len(starts)}: ' + _clip(path[starts[i]:], width - 18), ''))
+    entries += details
+    rows = [[(_clip(s, width), style)] for s, style in entries]
+    return rows + [[]] * (h - len(rows) - len(footer)) + footer, room, part
+
+
+def show_files(report, request, screen=None, *, skill=''):
     """Display metadata only. request(path or None) must return a fresh Diff."""
     styles = _styles(screen) if screen else {}
     if screen:
@@ -506,10 +625,6 @@ def show_files(report, request, screen=None):
                 c.KEY_LEFT: 'left', c.KEY_RIGHT: 'right'}
     show_all = False
     pos = part = 0
-    counts = '  '.join(f'{name} {n}' for name, n in sorted(report.counts.items()))
-    totals = f'Reference {report.reference}  Installed {report.installed}  +{report.added} −{report.removed}'
-    if report.partial:
-        totals += ' (partial)'
     while True:
         h, w = screen.win.getmaxyx() if screen else (25, 84)
         width = max(1, w - 1)
@@ -517,35 +632,13 @@ def show_files(report, request, screen=None):
         pos = max(0, min(len(files) - 1, pos))
         selected = files[pos] if files else None
         small = h < 13 or w < 62
-        room = max(1, h - 11)
         if small:
-            entries = [('Resize to 62 x 13 or B/Q', 'warning')]
+            rows = [[('Resize to 62 x 13 | Esc Back Q Quit'[:width], 'warning')]]
         else:
-            mode = 'All files' if show_all else 'Differences only'
-            entries = [(f'{mode}  |  Reference -> Installed', 'hit'),
-                       (totals, 'warning' if report.partial else ''), (counts[:width], '')]
-            if len(counts) > width:
-                entries.append((counts[width:], ''))
-            first = max(0, min(pos - room // 2, len(files) - room))
-            for i, row in enumerate(files[first:first + room], first):
-                label = ('> ' if i == pos else '  ') + _stats(row) + '  ' + escape(row.path)
-                entries.append((label, 'hit' if i == pos else ''))
-            if selected:
-                path = escape(selected.path)
-                starts = list(_chunks(path, width - 14))
-                part = max(0, min(part, len(starts) - 1))
-                n = h - len(entries) - 5
-                for i in range(part, min(len(starts), part + n)):
-                    chunk = _clip(path[starts[i]:], width - 14)
-                    entries.append((f'{i+1}/{len(starts)} {chunk}', ''))
-                entries.extend([(f'Installed: {selected.installed_time}', ''),
-                                (f'Reference: {selected.reference_time}', ''),
-                                (f'Update: {selected.update}   Reset: {selected.reset}', 'note')])
-            else:
-                entries.append(('No differences' if report.rows else 'No files', 'note'))
-            entries.extend([('J/K move  Left/Right path  F filter  B back  Q quit', ''),
-                            ('Enter file / A all diffs: private terminal only', 'warning')])
-        _draw(screen, [[(_clip(s, width), style)] for s, style in entries], styles)
+            package = _clip(escape(skill), width - 46) + ' > ' if skill else ''
+            title = 'Skills > ' + package + 'Files'
+            rows, room, part = _file_page(report, files, pos, part, show_all, title, h, width)
+        _draw(screen, rows, styles)
         if screen:
             raw = screen.win.get_wch()
             key = keys.get(raw, raw)
@@ -570,8 +663,10 @@ def show_files(report, request, screen=None):
         elif key in ('left', 'right'):
             part += 1 if key == 'right' else -1
             continue
-        elif key == 'a' or (selected and key in ('', 'enter', '\n', '\r')):
-            if show_diff(request(None if key == 'a' else selected.path), screen) == 'quit':
+        elif (key == 'a' and report.visible()) or (selected and key in ('', 'enter', '\n', '\r')):
+            path = None if key == 'a' else selected.path
+            label = 'All differences' if path is None else escape(path)
+            if show_diff(request(path), screen, title=title + ' > ' + label) == 'quit':
                 return 'quit'
             continue
         elif key == 'home':

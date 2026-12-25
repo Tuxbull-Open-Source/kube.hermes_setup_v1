@@ -27,6 +27,6 @@ def choose(label, choices, current):
             return current
         if answer in aliases:
             return aliases[answer]
-        if answer in ('q', 'quit'):
+        if answer in ('q', 'quit', '\x1b'):
             raise ValueError('Selection cancelled; configuration unchanged.')
         print('Choose a listed number or name, or q to cancel.')
