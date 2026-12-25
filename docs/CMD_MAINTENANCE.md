@@ -8,7 +8,10 @@
   See [first-install selections](MANUAL_SKILLS.md#first-install-selections) if an older selection blocks the menu or the bundle is too large.
 - Running gateway: `./maintenance.sh skill manage` compares the default profile with this checkout.
   Search with `/`, inspect details with Enter and press Space to see eligible actions.
-  Use U for eligible TBO updates. S then Y saves a local plan;
+  In the list, U stages eligible TBO updates across all filters. In the interactive UI,
+  press `?` after U for a snapshot of staged and skipped packages with reasons.
+  In the actions menu, U instead selects Update for one eligible package.
+  S then Y saves a local plan;
   R then S and Y clears it. Q leaves the saved plan alone.
 - Both views show the full skill name, including `tbo-`. On narrow terminals the source,
   state and action appear below the name. Search accepts full names or substrings.
@@ -18,6 +21,13 @@
   Check discovery in a new session after file verification.
 
 ### Live inventory
+
+In the interactive list, actions are on the left and status on the right, stacked on
+narrow terminals. Esc cancels search or goes back one level. In the unfiltered list
+use Q to quit. Enter selects; it does not confirm a save or live operation.
+Review deletion and overwrite paths before saving. Use Page Up/Down to read longer
+plans. In a bulk lock preview use Left/Right to choose a source and Enter to fold
+or expand it. Folding a group does not exclude it from the plan.
 
 The live list combines the checkout catalog with packages under the default
 profile's `skills/` directory. A `SKILL.md` marks a package; category folders
@@ -91,6 +101,10 @@ requires `UNLOCK ALL` during `skill apply`. A lock is not a filesystem ACL,
 does not disable a skill, and cannot freeze native synchronization at startup.
 
 ## Persona Manager
+
+In the interactive persona menu use Enter to inspect, Space for actions and Esc
+to return. Use the displayed C or X shortcut for Copy or Delete; Enter alone does
+not choose these operations. Review the separate confirmation prompts.
 
 Use `./maintenance.sh persona manage` for the Setup and Global stores on the
 machine running the installer. **E** exports, **Enter** inspects and **Space**

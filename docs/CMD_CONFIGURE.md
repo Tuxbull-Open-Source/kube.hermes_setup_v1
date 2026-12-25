@@ -53,14 +53,14 @@ Existing gateway | Setup menu
 7. Review and save
 8. Cancel
 
-Up/Down or number; Enter selects; Esc goes back.
+Up/Down or number; Enter selects; Esc returns from a submenu. At the top level, Q quits.
 ```
 
 For example, press **6**, move down to **Client**, then press **Enter** to edit just that field. Use arrows for fixed choices and the `>` row for text. Esc backs out of the current edit. Switching to native login replaces the OIDC fields with **Username**. Acknowledging a client registration does not register it or test the login.
 
 On first setup, **Stock** adds no role files. **Architect** and **Administrator** suggest Ansible and SSH; either can be disabled. An explicit answer-file or environment setting takes precedence over that suggestion. See the [profile catalog](../examples/profiles/bootstrap-profiles.json) and [Ansible add-on](MANUAL_ANSIBLE.md).
 
-Choose **Review and save → Save configuration** to validate and write the file. The wizard prints the saved non-secret settings. Incomplete or inconsistent settings are not saved. Installation is a separate command.
+Choose **Review and save → Save configuration** and press **S** to validate and write the file. Enter alone does not save. The wizard prints the saved non-secret settings. Incomplete or inconsistent settings are not saved. Installation is a separate command.
 
 ## Colors and next steps
 
@@ -104,7 +104,7 @@ Use supported environment values over JSON answers, JSON over saved settings, an
 
 Precedence is **interactive answer > supported nonempty ENV > explicit `--from`
 file > saved configuration > documented defaults**. Enter keeps the displayed
-suggestion. Review the non-secret final summary and select **Save configuration** (plain line mode: type `yes`). Cancellation,
+suggestion. Review the non-secret final summary, select **Save configuration** and press **S** (plain line mode: type `yes`). Cancellation,
 EOF, Ctrl-C or invalid/incomplete answers leave the saved file byte-identical.
 **Noninteractive configure is offline:** no kubectl, SSH, key inspection or discovery.
 Interactive configure performs bounded read-only discovery through the selected
