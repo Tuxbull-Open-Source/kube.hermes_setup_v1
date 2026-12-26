@@ -47,9 +47,9 @@ class SkillTerminal(unittest.TestCase):
         ui.keys('PageDown')
         ui.wait('Installed vs reference: Different', 'Reference vs baseline: Identical')
         ui.keys('f')
-        ui.wait('Differences only', 'local-test.md', 'SKILL.md')
+        ui.wait('Differences only', 'handover.md', 'SKILL.md')
         ui.keys('Enter')
-        ui.wait('demo edit')
+        ui.wait('For preview handovers')
         ui.keys('b')
         ui.wait('Differences only')
         ui.keys('Down')
@@ -69,9 +69,9 @@ class SkillTerminal(unittest.TestCase):
         self.select('workspace-git')
         ui = self.ui
         ui.keys('Space', 'u', 's')
-        ui.wait('Overwrite:1', 'Delete:0', 'Preserve local: references/local-test.md')
+        ui.wait('Overwrite:1', 'Delete:0', 'Preserve local: references/handover.md')
         ui.keys('b', 'Space', 'r', 's')
-        ui.wait('Delete:1', 'Delete: references/local-test.md')
+        ui.wait('Delete:1', 'Delete: references/handover.md')
         ui.keys('y')
         ui.exited('save requested')
 

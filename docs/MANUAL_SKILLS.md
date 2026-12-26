@@ -1,5 +1,76 @@
 # Using and reviewing skills
 
+## Tutorial: edit a skill and protect your changes
+
+Use **Hermes chat** to change what an installed skill tells the agent to do.
+Use the **installer terminal** to compare that skill with the checkout before
+replacing files. The Skill Manager is not a Markdown editor.
+
+The two clips use the [offline rehearsal](../steering/TUI_TESTING.md). It starts
+with a realistic local edit already in place. To follow along, run
+`python3 -IB tests/skill_fixture.py` from a trusted checkout in a private test
+terminal with Python 3.10 or newer. The `offline-demo` inventory cannot save or
+apply changes, even though it uses the real **LIVE** planning screen.
+
+### 1. Add a Git handover template and verify that the skill uses it
+
+![Review the added handover rule and its template in the Skill Manager](images/skill-edit-files.gif)
+
+[Static file comparison](images/skill-edit-files.png) · The clip shows the review after editing.
+
+**Steps**
+
+1. Decide what a useful handover should contain. Here a colleague needs the
+   exact commit tested, checks run and remaining changes. To practise only the
+   review, skip to step 4. To create the edit yourself, use a test profile with
+   the skill installed, unlocked and [write approval](#skill-write-approval)
+   enabled. Without approval, edits may take effect immediately.
+2. In **Hermes chat**, ask:
+
+   > Read `tbo-workspace-git`. Add this rule at the end of `SKILL.md`:
+   > `For preview handovers, use [this template](references/handover.md).`
+   > Create `references/handover.md` with the heading “Preview handover” and
+   > three blank fields: Tested commit, Checks run, Remaining changes.
+   > Stop if that file already exists. Preserve all existing safety rules.
+   > Stage both edits for review. Do not run Git commands or publish anything.
+
+3. Use `/skills pending`, then `/skills diff <id>` with the actual proposal ID.
+   Expect one added rule and one new file. Choose **one**: `/skills approve <id>`
+   or `/skills reject <id>`. Approval changes the installed copy, not the repository.
+4. In the **offline rehearsal**, press **/**, type `workspace-git`, press **Enter**
+   and then **D**. For a real comparison, run `./maintenance.sh skill manage` on
+   the operator host for the matching default profile instead. Check the target.
+5. Select `SKILL.md` and press **Enter**. In **Reference → Installed**, the
+   added line links to the template. Press **Esc**, **Down**, then **Enter**
+   to inspect `references/handover.md`. Verify all three fields. Press **Esc**
+   and **Q** to leave without saving.
+6. If you approved the actual change, open a fresh chat in that profile and ask:
+   “Use the Git handover template. Show the empty fields without running commands
+   or inventing results.” Check that the answer includes all three fields.
+
+### 2. Protect the local handover rule before updating the skill
+
+![Compare Reset and Update previews for the same Git handover without applying either plan](images/skill-edit-plan.gif)
+
+[Static Reset preview](images/skill-edit-plan.png) · Neither option merges local edits.
+
+**Steps**
+
+1. Restart the offline rehearsal. Find `workspace-git` with **/** and **Enter**.
+   Press **Space** to open its actions. In the main list **R** clears selections
+   and **U** stages eligible updates across filters, so open the menu first.
+2. Press **R** for Reset, then **S** to preview. Look for `Delete: references/handover.md`
+   and `Overwrite: SKILL.md`. Reset would remove both the template and its link.
+3. Press **Q** to discard. Restart the rehearsal, find the same skill and press
+   **Space → U → S**. Update shows `Preserve local: references/handover.md`
+   but still overwrites `SKILL.md`. The template survives without its instruction.
+4. Press **Q** again. If you need both changes, **do not apply either plan**.
+   Keep a reviewed copy of the complete skill and verify recovery coverage first.
+   For reusable edits see [Contributing skills](#contributing-skills).
+
+On a real gateway, **Y** saves the local plan. `./maintenance.sh skill apply`
+separately confirms live changes. There is no automatic backup or rollback.
+
 ## First-install selections
 
 **Never started the install:** `./maintenance.sh skill manage --initial` edits the

@@ -34,10 +34,10 @@ def main():
                 ui.wait('Skill: tbo-workspace-git')
                 if args.page in ('files', 'diff'):
                     ui.keys('f')
-                    ui.wait('Differences only', 'local-test.md')
+                    ui.wait('Differences only', 'handover.md')
                     if args.page == 'diff':
                         ui.keys('Enter')
-                        ui.wait('demo edit')
+                        ui.wait('For preview handovers')
         sys.stdout.write(ui.capture(colors=args.color))
     finally:
         ui.close()
