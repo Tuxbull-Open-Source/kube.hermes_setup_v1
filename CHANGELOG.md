@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add the optional [Team Shell guide](docs/MANUAL_TEAM_SHELL.md) for shared tmux debugging. No starter profile changes.
+
 ## v0.8.0 — Installer navigation and Python compatibility
 
 - The four installer launchers prefer a compatible `python3`, then look for

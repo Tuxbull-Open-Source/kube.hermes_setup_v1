@@ -60,7 +60,9 @@ class SkillScreen(unittest.TestCase):
         self.assertIn(self.view.entries[name].source.replace('Administrator', 'Admin'), ' '.join(rows))
 
     def test_catalog_and_selection_defaults(self):
-        self.assertEqual(len(self.view.entries), 20)
+        self.assertEqual(len(self.view.entries), 21)
+        self.assertEqual(self.view.entries['tbo-tmux-team-shell'].source, 'Optional')
+        self.assertNotIn('tbo-tmux-team-shell', self.view.selection)
         self.assertEqual(len(self.view.selection), 11)
         for name in ('tbo-installer-testing', 'tbo-git-publication-safety'):
             self.view.toggle(name)
