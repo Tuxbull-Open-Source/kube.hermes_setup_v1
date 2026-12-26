@@ -36,6 +36,8 @@ Debug and Teaching only, after verified identity and explicit handoff. Require t
 
 Announce one intended transition. Call `menu NAME DRIVER KEY` and keep its claim private. Wait at least two seconds, check chat, Stop, mode, ownership, application, unchanged screen and intended selection. In a **separate tool call** use `press NAME` with only `{"claim":"PRIVATE_ID"}` on private stdin. Verify exactly one expected transition before another claim. No batching, repeat, speculative keys or retry on uncertainty. A stale claim follows recovery. Continue safe steps to the goal without asking for each key.
 
+Recognize both `Persona Manager | … snapshots` and the responsive `TBO PERSONA MANAGER` (compact or `TARGET | INVENTORY`). Check the selected store and filename, table focus, counts and footer, not just the title. In `TBO PERSONA MANAGER / ACTIONS` read focus from the left column: `> V Details` corresponds to `Inspect:` on the right, `> B Back` to `Back:`. Require `Enter Select` for either. Small windows may still show `[V] Inspect`. `TBO PERSONA MANAGER / INSPECT` must also show the read-only export caption and navigation hints. Stop on clipped or ambiguous controls; if necessary ask the operator to enlarge the pane and re-establish handoff.
+
 - `Up` / `Down`: move one available row, never past an edge.
 - `Space`: open Actions on a valid main-list selection only.
 - `Enter`: only unambiguous Inspect (valid main row or selected Inspect) or selected Back. In a verified `Persona | Read-only export evidence | …` viewer use only supported Up, Down or Escape, never Enter or q.

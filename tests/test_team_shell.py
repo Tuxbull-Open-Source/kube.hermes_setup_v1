@@ -53,6 +53,10 @@ class TeamShell(unittest.TestCase):
         self.display = master
         self.addCleanup(os.close, master)
         try:
+            if hasattr(self, 'dimensions'):
+                import termios
+                width, height = self.dimensions
+                termios.tcsetwinsize(slave, (height + 1, width))  # tmux status row
             proc = subprocess.Popen(['tmux', '-S', str(self.root / (name + '.sock')),
                                      'attach-session', '-t', '=' + name], cwd=self.home,
                                     stdin=slave, stdout=slave, stderr=slave, env=self.env)
@@ -592,7 +596,70 @@ class TeamShell(unittest.TestCase):
             with self.assertRaises(mod['Refused']):
                 permit(screen, key)
 
+    def test_persona_panel_layouts(self):
+        mod = runpy.run_path(str(SCRIPT))
+        permit = mod['persona_key']
+        wide = """ TBO PERSONA MANAGER     | TARGET       | INVENTORY
+ LOCAL / SNAPSHOTS       | Configured   | 2 snapshots | 2 shown
+ Invalid: 0              | Not queried  | Setup: 2  Global: 0
+  STORE   NAMESPACE   EXPORTED UTC         SKILLS  SIZE        NOTE
+> Setup   alpha       2026-01-01 10:30:00  0       189 B
+  Setup   beta        2026-01-01 10:30:00  0       189 B
+ Selected: Setup/alpha.json
+ ACTIONS                               │ STATUS  1/2
+ ↑↓ Move  / Search  F Filter  O Sort   │ Filter: All
+ Enter Inspect  Space Actions          │ Order: Newest
+ E Export   Esc Clear  Q Quit          │ Valid"""
+        narrow = """ TBO PERSONA MANAGER
+ Offline | 2 snapshots | 2 shown
+ Setup: 2  Global: 0  Invalid: 0
+  STORE   NAMESPACE      DATE UTC
+> Setup   alpha          2026-01-01
+ Selected: Setup/alpha.json
+ 1/2  Filter: All
+ Order: Newest  Valid
+ Enter Inspect  Space Actions
+ ↑↓ / Search F Filter O Sort Q Quit"""
+        actions = """ TBO PERSONA MANAGER / ACTIONS
+       Inspection       | Setup/alpha.json
+       > V Details      |
+         O File diff    | Inspect:
+       Storage          | Inspect memory, skills and capabilities offline.
+         C Copy         |
+         X Delete       |
+         B Back         |
+       Enter Select   Esc/B/Q Back   Up/Down or J/K"""
+        inspect = """ TBO PERSONA MANAGER / INSPECT
+Persona | Read-only export evidence | alpha
+> hermes-persona schema 1 | alpha | 189 B
+ ACTIONS                                         │ STATUS  1/6
+ Esc back | S skills M memory D dependencies     │
+ Q quit | J/K PgUp/Dn                            │
+                                                 │
+                                                 │"""
+        for screen in (wide, narrow):
+            for key in ('Down', 'Space', 'Enter', 'q'):
+                self.assertEqual(permit(screen, key), key)
+        back = actions.replace('> V Details', '> B Back').replace('Inspect:', 'Back:')
+        for screen in (actions, back):
+            for key in ('Up', 'Down', 'Enter', 'Escape'):
+                self.assertEqual(permit(screen, key), key)
+        self.assertEqual(permit(inspect, 'Escape'), 'Escape')
+        for bad in (wide.replace('│ Valid', '│ Invalid'), wide.replace('> Setup', '> Global'),
+                    narrow.replace('Space Actions', 'E Export'), wide + '\nPassword:',
+                    wide.replace('  Setup   beta', '> Setup   beta'), actions.replace('Inspect:', 'Delete:'),
+                    actions.replace('Enter Select', 'X Delete'), inspect,
+                    *(actions.replace('> V Details', '> ' + name) for name in
+                      ('X Delete', 'C Copy', 'I Import preview', 'D Live diff', 'O File diff'))):
+            with self.assertRaises(mod['Refused']):
+                permit(bad, 'Enter')
+        for bad in (wide.splitlines()[0], wide.replace('STATUS', 'unknown'),
+                    inspect.replace('/ INSPECT', '/ DIFF'), actions + '\nDo you confirm?'):
+            with self.assertRaises(mod['Refused']):
+                permit(bad, 'Down')
+
     def start_manager(self):
+        self.env['LC_ALL'] = 'C.UTF-8'
         self.start()
         entry = self.home / 'lab.py'
         lib = Path(__file__).resolve().parents[1] / 'lib'
@@ -620,12 +687,12 @@ class TeamShell(unittest.TestCase):
         time.sleep(2)
         self.call('press', 'logs', data=proof)
         self.call('press', 'logs', data=proof, deny=True)
-        self.assertIn('Persona > Actions', self.screen())
+        self.assertRegex(self.screen(), r'^(?:Persona > Actions > | TBO PERSONA MANAGER / ACTIONS)')
         turn = self.call('menu', 'logs', 'driver', 'Enter')
         self.mux('logs', 'send-keys', '-t', '%0', 'Down')
         time.sleep(2)
         self.call('press', 'logs', data={'claim': turn['claim']}, deny=True)
-        self.assertIn('Persona > Actions', self.screen())
+        self.assertRegex(self.screen(), r'^(?:Persona > Actions > | TBO PERSONA MANAGER / ACTIONS)')
 
     def test_manager_stop_and_recovery(self):
         self.start_manager()

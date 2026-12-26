@@ -401,12 +401,75 @@ def submit(reg, server, packet):
     return {'submitted': True, 'resultVerified': False}
 
 
+def panel_keys(lines):
+    """Recognize the responsive Persona layout without trusting notes or descriptions."""
+    title = ' '.join(lines[0].split())
+    allowed = {'Up', 'Down'}
+    if title == 'TBO PERSONA MANAGER / INSPECT':
+        require(lines[1].startswith('Persona | Read-only export evidence | '))
+        footer = ' '.join(line.partition('│')[0].strip() for line in lines[-5:])
+        require('Esc back' in footer and 'Q quit' in footer and 'J/K PgUp/Dn' in footer)
+        return allowed | {'Escape'}
+
+    if title == 'TBO PERSONA MANAGER / ACTIONS':
+        # Only the left column owns focus; the right describes the selected item.
+        rows = [line.partition('|') for line in lines[1:-1]]
+        require(len(rows) >= 3 and all(sep for _, sep, _ in rows)
+                and rows[0][0].strip() == 'Inspection'
+                and re.fullmatch(r'(Setup|Global)/[^/]+', rows[0][2].strip()))
+        focus = [left.strip()[2:] for left, _, _ in rows if left.strip().startswith('> ')]
+        footer = ' '.join(lines[-1].split())
+        require(len(focus) == 1 and footer.endswith('Esc/B/Q Back Up/Down or J/K'))
+        allowed.add('Escape')
+        if footer == 'Enter Select Esc/B/Q Back Up/Down or J/K':
+            if (focus[0], rows[2][2].strip()) in (('V Details', 'Inspect:'), ('B Back', 'Back:')):
+                allowed.add('Enter')
+        return allowed
+
+    require(title in ('TBO PERSONA MANAGER', 'TBO PERSONA MANAGER | TARGET | INVENTORY'))
+    require(len(lines) >= 10 and re.match(r'\s*STORE\s+NAMESPACE\b', lines[3]))
+    totals = re.fullmatch(r'(?:LOCAL / SNAPSHOTS \| )?(?:Offline|Configured) \| '
+                          r'(\d+) snapshots \| (\d+) shown', ' '.join(lines[1].split()))
+    require(totals and 0 < int(totals[2]) <= int(totals[1]))
+    focus = [line for line in lines[4:-5] if line.startswith('> ')]
+    require(len(focus) == 1)
+    store = re.match(r'> (Setup|Global)\s+(\S+)', focus[0])
+    require(store and lines[-5].strip().startswith('Selected: ' + store[1] + '/'))
+    foot = [' '.join(line.split()) for line in lines[-4:]]
+    if '│' in foot[0]:
+        columns = [line.split(' │ ') for line in foot]
+        require(all(len(row) == 2 for row in columns) and columns[0][0] == 'ACTIONS')
+        inspect_hint = columns[2][0] == 'Enter Inspect Space Actions'
+        actions = ' '.join(row[0] for row in columns[1:])
+        status = ' '.join(row[1] for row in columns)
+        require(status.startswith('STATUS '))
+        status = status[7:]
+    else:
+        inspect_hint = foot[2] in ('Enter Inspect Space Actions', 'Enter Inspect Space Actions E Export')
+        actions = ' '.join(foot[2:])
+        status = ' '.join(foot[:2])
+    position = re.fullmatch(r'(\d+)/(\d+) Filter: (?:All|Setup|Global)(?: Search: .+)? '
+                            r'Order: (?:Newest|Namespace|Store|Size|Skills) (.+)', status)
+    require(position and 0 < int(position[1]) <= int(position[2]) and position[2] == totals[2]
+            and 'F Filter O Sort' in actions and actions.endswith('Q Quit'))
+    allowed.add('q')
+    if 'Esc Clear' in actions:
+        allowed.add('Escape')
+    if (store[2] != 'Invalid' and inspect_hint
+            and re.fullmatch(r'Valid|Pre-import \| Test: (?:Unknown|Passed|Failed|Not performed)', position[3])):
+        allowed.update(('Space', 'Enter'))
+    return allowed
+
+
 def persona_key(screen, key):
     # Match the read-only transitions in persona_manager.choose/actions and
     # persona_browser._menu. Never interpret screen text as a command or key.
     lines = screen.rstrip().splitlines()
     require(lines and not re.search(r'#[a-z]+-hermes\b|\b(?:password|passphrase|verification code|'
                                     r'token|secret|one.time code)\s*[:?]|\bconfirm\b|\[y/n\]', screen, re.I))
+    if lines[0].strip().startswith('TBO PERSONA MANAGER'):
+        require(len(lines) > 1 and key in panel_keys(lines))
+        return key
     title = lines[0].rstrip()
     footer = ' '.join(line.strip() for line in lines[-4:])
     selected = [line[2:].rstrip() for line in lines if line.startswith('> ')]

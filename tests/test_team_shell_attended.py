@@ -33,7 +33,7 @@ rows = [dict(path=p, identity=p, store='Setup', valid=True, namespace=d['namespa
         for p, d in docs.items()]
 ps.list_snapshots = lambda root: rows
 ps.read_snapshot = lambda path, expected: docs[path]
-raise SystemExit(manager.manage(None, Path.cwd(), Path('absent')))
+raise SystemExit(manager.manage(None, Path.cwd(), Path({target!r})))
 '''
 
 
@@ -89,6 +89,10 @@ def shell(channel, size, home, env):
                      and base.shutil.which('tmux') and Path('/usr/bin/ssh').is_file(),
                      'requires Linux, Python 3.11+, tmux and OpenSSH')
 class AttendedShell(unittest.TestCase):
+    manager_lib = Path(__file__).resolve().parents[1] / 'lib'
+    dimensions = (120, 24)
+    configured = False
+
     # Reuse the disposable fixture, without collecting the entire suite twice.
     setUp = base.TeamShell.setUp
     invoke = base.TeamShell.invoke
@@ -102,6 +106,12 @@ class AttendedShell(unittest.TestCase):
     def visible(self, text):
         deadline = time.monotonic() + 4
         while time.monotonic() < deadline:
+            # Consume the attached client display like a real terminal. Wide
+            # repaints otherwise fill the PTY and block the client on shutdown.
+            for _ in range(16):
+                if not select.select([self.display], [], [], 0)[0]:
+                    break
+                os.read(self.display, 16384)
             screen = self.screen()
             if text in screen:
                 return
@@ -159,8 +169,11 @@ class AttendedShell(unittest.TestCase):
                 requested.set()
                 return True
 
-        lib = Path(__file__).resolve().parents[1] / 'lib'
-        (self.home / 'manager.py').write_text(MANAGER.format(lib=str(lib)))
+        lib = self.manager_lib
+        self.env['LC_ALL'] = 'C.UTF-8'
+        # A file is sufficient to exercise the configured layout. No live operations.
+        target = 'manager.py' if self.configured else 'absent'
+        (self.home / 'manager.py').write_text(MANAGER.format(lib=str(lib), target=target))
         (self.home / 'manager').symlink_to(sys.executable)
 
         # Run after the fixture's kill-server cleanup but before removal of HOME.
@@ -174,6 +187,7 @@ class AttendedShell(unittest.TestCase):
         server_pid = None
         self.addCleanup(verify_shutdown)
         self.start()
+        width, height = self.dimensions
         server_pid = Path('/proc') / self.mux('logs', 'display-message', '-p', '#{pid}')
         self.assertTrue(server_pid.exists())
         with socket.socket() as listener:
@@ -200,6 +214,7 @@ class AttendedShell(unittest.TestCase):
             server.start_server(server=lab)
             channel = server.accept(5)
             self.assertTrue(requested.wait(5), self.screen())
+            self.assertEqual(lab.size, (height, width))
             with shell(channel, lab.size, self.home, self.env):
                 self.visible(login + '\nlab$')
                 self.call('claim', 'logs', 'driver', 'auto', deny=True)
@@ -207,15 +222,28 @@ class AttendedShell(unittest.TestCase):
                 self.call('attend', 'logs', str(status['revision']), data={'prompt': 'lab$ '})
                 self.command('echo FIRST', '\nFIRST\nlab$')
                 self.command('echo SECOND', '\nSECOND\nlab$')
-                self.command('./manager -IB manager.py', 'Persona Manager | 2 snapshots | Offline')
-                self.visible('> Setup  alpha')
+                self.command('./manager -IB manager.py', 'Enter Inspect')
+                panels = (lib / 'persona_layout.py').exists()
+                if panels:
+                    self.visible('TBO PERSONA MANAGER')
+                    if width >= 105 and height >= 20:
+                        self.visible('INVENTORY')
+                    self.visible('Filter: All')
+                    self.visible('Configured' if self.configured else 'Offline')
+                first = '> Setup   alpha' if panels else '> Setup  alpha'
+                self.visible(first)
                 self.call('menu', 'logs', 'driver', 'C-c', deny=True)
-                self.key('Down', '> Setup  beta')
-                self.key('Up', '> Setup  alpha')
-                self.key('Space', 'Persona > Actions > Setup/alpha.json')
-                self.key('Escape', '> Setup  alpha')
+                self.key('Down', first.replace('alpha', 'beta'))
+                self.key('Up', first)
+                details = '> V Details' if panels and width >= 62 and height >= 13 else '> [V] Inspect'
+                self.key('Space', details)
+                self.visible('Setup/alpha.json')
+                self.key('Escape', first)
+                self.key('Space', details)
                 self.key('Enter', 'Persona | Read-only export evidence | alpha')
-                self.key('Escape', '> Setup  alpha')
+                self.key('Escape', first)
+                self.key('Enter', 'Persona | Read-only export evidence | alpha')
+                self.key('Escape', first)
                 self.key('q', 'manager.py\nlab$')
                 # Stop invalidates the login boundary. A fresh chat handback
                 # alone cannot reactivate it, even with the same ssh PID.

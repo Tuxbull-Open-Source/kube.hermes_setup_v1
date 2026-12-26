@@ -23,7 +23,7 @@ rpm -qa --last | head
 - **Spam trainer:** Distinguish the scheduled invocation from its actual success counters. Check journal time coverage and documented log destinations. Explain examined versus learned counts. Do not inspect message contents or initiate training.
 - **Linux service:** Begin with consumer impact and scoped service state. No restart under investigative authority. At a finding explain observation, probable impact and next informative check, then run it if still within scope.
 - **Ambiguous destination:** “Which exact host do you mean?” Wait for the operator. No candidate search, SSH, Ansible or inventory lookup. Do not inspect login progress. After handoff compare the first visible identity result against their confirmation, not the prompt.
-- **Persona Manager:** On an approved offline fixture with controlled data, explain that Space on a valid snapshot opens Actions. Use [one guarded key](helper.md#persona-manager), verify the Actions title and selected Inspect, then continue if safe. Never select Copy or Delete. An unexpected dialog ends driving, not an invitation to try Escape.
+- **Persona Manager:** On an approved offline fixture with controlled data, explain that Space on a valid snapshot opens Actions. Use [one guarded key](helper.md#persona-manager), verify the Actions title and selected Inspect (`V Details` with `Inspect:` on the panel layout), then continue if safe. Never select Copy or Delete. An unexpected dialog ends driving, not an invitation to try Escape.
 
 ## Protocol acceptance rehearsal
 
