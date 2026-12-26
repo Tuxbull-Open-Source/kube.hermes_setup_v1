@@ -94,7 +94,7 @@ These skills are opt-in. Use the Skill Manager for the default profile or follow
 
 - [`tbo-ansible-galaxy-publishing`](post-setup/skills/optional/tbo-ansible-galaxy-publishing/SKILL.md) — Verify the release source, track the Galaxy import and test the version users actually download.
 - [`tbo-installer-testing`](post-setup/skills/optional/tbo-installer-testing/SKILL.md) — Test fresh installs, upgrades and recovery. Check what users receive and what must stay unchanged.
-- [`tbo-tmux-team-shell`](post-setup/skills/optional/tbo-tmux-team-shell/SKILL.md) — Log in privately, then share a terminal. Let Hermes investigate or teach over interactive SSH, get advice while you work, or review each command before you run it. [Four modes and printable guides](docs/MANUAL_TEAM_SHELL.md) · [Watch a read-only Persona Manager inspection](docs/MANUAL_TEAM_SHELL.md#teaching-lab-inspect-a-snapshot-in-persona-manager).
+- [`tbo-tmux-team-shell`](post-setup/skills/optional/tbo-tmux-team-shell/SKILL.md) — Log in privately, then share a terminal. Let Hermes investigate or teach over interactive SSH, get advice while you work, or review each command before you run it. [Four modes and printable guides](docs/MANUAL_TEAM_SHELL.md).
 - [`tbo-git-publication-safety`](post-setup/skills/optional/tbo-git-publication-safety/SKILL.md) — Verify what leaves Git, confirm pushes, PRs and merges, and check release assets.
 - [`tbo-security-report-verification`](post-setup/skills/optional/tbo-security-report-verification/SKILL.md) — Check security report totals, spot missing data sources and distinguish reported actions from verified outcomes.
 - [`tbo-documentation-workflow`](post-setup/skills/optional/tbo-documentation-workflow/SKILL.md) — Write and review technical guides so readers can check prerequisites, follow the steps and verify the result.
@@ -113,7 +113,7 @@ These skills are opt-in. Use the Skill Manager for the default profile or follow
 | **`doctor.sh`** | Configuration-aware health checks for deployment, storage, routing, authentication and optional tooling, with OK/WARN/FAIL/SKIP results. |
 | **`maintenance.sh status`** | Readiness, running image, home PVC and managed running-versus-saved settings. |
 | **`maintenance.sh skill manage` / `skill apply`** | [Choose initial skills or plan and confirm live changes](#starter-skills). |
-| **`maintenance.sh persona manage`** | [Export, inspect, compare or transfer a persona](docs/CMD_MAINTENANCE.md#persona-manager). Private plaintext snapshots are not Velero backups. |
+| **`maintenance.sh persona manage`** | [Export, inspect, compare or transfer a persona](docs/CMD_MAINTENANCE.md#persona-manager). [Snapshot walkthrough](docs/MANUAL_PERSONA_MANAGER.md). Private plaintext snapshots are not Velero backups. |
 | **`maintenance.sh session-token show`** | [Display the active credential](docs/CMD_MAINTENANCE.md#display-the-existing-token) in a private terminal after confirmation. No restart or rotation. |
 | **`maintenance.sh session-token rotate` / `disable`** | Replace or revoke the shared token. Both restart the gateway. Rotation does not print the replacement. |
 | **`maintenance.sh restart`** | A confirmed gateway restart without applying pending configuration or upgrading the application. |

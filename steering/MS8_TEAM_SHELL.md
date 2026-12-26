@@ -29,7 +29,7 @@
 | TS11 | Offer a one-page German or English A4 excerpt at launch and on help. Keep Markdown authoritative. | No automatic attachment, printing, network lookup or installation of PDF assets. |
 | TS12 | After **each** Manual Enter line show Enter pressed or free-text Correction. Verify what actually ran, including edits. The retired Pair workflow cannot acquire a turn. | No replay, no action keys, no assumption that chat feedback submitted anything. |
 | TS13 | After handoff run visible reads to the agreed objective or a decision. Teach in chat alongside each demonstration. After private operator login, pin the OpenSSH client and verify the agreed shell. | No silent manual downgrade, hidden diagnostics, agent login, credential discovery or unapproved writes. |
-| TS14 | Only Debug and Teaching may navigate recognized Persona Manager screens. Guard each read-only transition against the exact screen, pane, client and foreground process. Verify the effect separately. | Unknown screens, stale selections, arbitrary keys and mutation shortcuts are not supported. |
+| TS14 | Only Debug and Teaching may navigate screens explicitly recognized by the guard. Guard each read-only transition against the exact screen, pane, client and foreground process. Verify the effect separately. | Unknown screens, stale selections, arbitrary keys and mutation shortcuts are not supported. |
 | TS15 | Keep routine setup concise. Show a login completion menu; never read private login history. Guide the operator through interrupted-claim recovery without repeating setup. | No automatic unlock, replay, identity inference from a prompt or implicit handoff. |
 
 ## Trust model and limits

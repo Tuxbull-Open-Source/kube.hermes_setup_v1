@@ -34,7 +34,7 @@ On any help request, show the following compact reference in the user's language
 #manual-hermes           Alias for manual
 ```
 
-**Remote work:** Choose **Logged in**, **Stay local** or **Cancel**. No viewing or input during login, including scrollback. Clear the display yourself and keep private scrollback outside the shared view. Confirm host, user, OS, clean empty Bash, normal echo, no immediate bindings and the exact non-secret prompt. Hand over explicitly when ready. Hermes checks identity first. Debug and Teaching then continue visible reads and safe Persona Manager steps without asking at each line. No silent mode changes. See [routes](session-setup.md#remote-execution).
+**Remote work:** Choose **Logged in**, **Stay local** or **Cancel**. No viewing or input during login, including scrollback. Clear the display yourself and keep private scrollback outside the shared view. Confirm host, user, OS, clean empty Bash, normal echo, no immediate bindings and the exact non-secret prompt. Hand over explicitly when ready. Hermes checks identity first. Debug and Teaching then continue visible reads and explicitly supported read-only menu steps without asking at each line. No silent mode changes. See [routes](session-setup.md#remote-execution).
 
 **Manual Enter:** After every complete line choose **Enter pressed** only after you submit, or **Correction** and describe the edit in free text. Hermes checks what actually ran and never presses action keys. In Observe, you do everything at the terminal; advice comes in chat, one fenced command at a time. Summary or documentation is optional.
 
