@@ -3,18 +3,18 @@ import fcntl
 import hashlib
 import json
 import os
+import shutil
 import stat
 import sys
 from contextlib import nullcontext
 
+import persona_layout as layout
+from persona_panels import action_rows
 import persona_snapshot as ps
 from persona_cli import export, load_target, safe
+from persona_layout import label
 from setup_screen import session
-from tui_layout import footer, search
-
-
-def label(row):
-    return row['store'] + '/' + safe(row['path'].name)
+from tui_layout import footer, paint, search
 
 
 def read(row):
@@ -72,7 +72,7 @@ def delete(row):
         raise ps.SnapshotError('Could not verify removal')
 
 
-def choose(title, items, pos, hint, main=False, *, status='', explicit=None):
+def choose(title, items, pos, hint, *, main=None, explicit=None, menu=None):
     tty = sys.stdin.isatty() and sys.stdout.isatty() and os.getenv('TERM', 'dumb') not in ('', 'dumb')
     with (session() if tty else nullcontext()) as screen:
         while True:
@@ -82,16 +82,29 @@ def choose(title, items, pos, hint, main=False, *, status='', explicit=None):
                 c = screen.c
                 h, w = screen.win.getmaxyx()
                 if h < 6 or w < 24:
-                    raise ps.SnapshotError('Enlarge the terminal or use TERM=dumb')
-                action = (explicit or {}).get(pos)
-                shortcuts = hint if not action else f'Esc back | {action} | Up/Down'
-                count = f'{pos+1 if items else 0}/{len(items)}'
-                foot = footer(shortcuts, count + (' | ' + status if status else ''), w-1, min(4, h-3))
-                room = h - 1 - len(foot)
-                start = min(max(0, pos-room//2), max(0, len(lines)-room))
-                page = [(('> ' if items and i == pos else '  ') + line, c.A_REVERSE if items and i == pos else 0)
-                        for i, line in enumerate(lines[start:start+room], start)]
-                screen.draw([(title, c.A_BOLD)] + page + [('', 0)] * (room-len(page)) + [(x, 0) for x in foot], w)
+                    screen.draw([('Resize to 24 x 6 | ' + ('Q quit' if main else 'Esc back'), 0)], w)
+                    key = screen.win.get_wch()
+                    if key in ('q', 'Q') or (not main and key in ('b', 'B', '\x1b')):
+                        return pos, key.lower()
+                    continue
+                if main:
+                    page, room = main(pos, w, h)
+                    paint(screen, page, w)
+                elif menu and w >= 62 and h >= 13:
+                    room = len(items)
+                    page = [(' TBO PERSONA MANAGER / ACTIONS', 'title')]
+                    page.extend(action_rows(menu[0], menu[1], pos, w, h - 1))
+                    paint(screen, page, w)
+                else:
+                    action = (explicit or {}).get(pos)
+                    shortcuts = hint if not action else f'Esc back | {action} | Up/Down'
+                    count = f'{pos+1 if items else 0}/{len(items)}'
+                    foot = footer(shortcuts, count, w-1, min(4, h-3))
+                    room = h - 1 - len(foot)
+                    start = min(max(0, pos-room//2), max(0, len(lines)-room))
+                    page = [(('> ' if items and i == pos else '  ') + line, c.A_REVERSE if items and i == pos else 0)
+                            for i, line in enumerate(lines[start:start+room], start)]
+                    screen.draw([(title, c.A_BOLD)] + page + [('', 0)] * (room-len(page)) + [(x, 0) for x in foot], w)
                 key = screen.win.get_wch()
                 if main and key == '/':
                     result = search(screen)
@@ -107,9 +120,14 @@ def choose(title, items, pos, hint, main=False, *, status='', explicit=None):
                 if not isinstance(key, str):
                     continue
             else:
-                print(title + (' | ' + status if status else ''))
-                for i, line in enumerate(lines):
-                    print('>' if i == pos else ' ', line)
+                if main:
+                    w = max(24, shutil.get_terminal_size((120, 24)).columns)
+                    page, _ = main(pos, w, None)
+                    paint(None, page, w)
+                else:
+                    print(title)
+                    for i, line in enumerate(lines):
+                        print('>' if i == pos else ' ', line)
                 try:
                     key = input(hint + ' > ')
                     if main and key == '/':
@@ -139,7 +157,7 @@ def actions(row, many, live):
     opts += [('c', 'Copy to ' + dest), ('x', 'Delete'), ('b', 'Back')]
     explicit = {i: k.upper() + ' ' + text.lower() for i, (k, text) in enumerate(opts) if k in ('c', 'x')}
     pos, key = choose('Persona > Actions > ' + label(row), [f'[{k.upper()}] {text}' for k, text in opts],
-                      0, 'Esc back | Enter selects | Up/Down', explicit=explicit)
+                      0, 'Esc back | Enter selects | Up/Down', explicit=explicit, menu=(label(row), opts))
     return opts[pos][0] if not key else key if key in dict(opts) else 'b'
 
 
@@ -174,36 +192,36 @@ def act(app, root, path, row, rows, key):
 
 
 def manage(app, root, path):
-    pos = mode = 0
+    mode = sort = 0
+    selected = None
     query = ''
-    filters = ('All', 'Setup', 'Global')
     while True:
         rows = ps.list_snapshots(root=root)
-        visible = [r for r in rows if (not mode or r['store'] == filters[mode]) and
-                   query in (label(r) + ' ' + str(r['namespace']) + ' ' + str(r['note'])).casefold()]
-        live = path.is_file()
-        title = f'Persona Manager | {len(rows)} snapshots'
-        status = 'Filter: ' + filters[mode] + (' | Search: ' + safe(query) if query else '')
-        if not live:
-            title += ' | Offline'
-        lines = [rehearsal(r) + safe('{store}  {namespace}  {exported_at}  {skills} skills  {size} B  '.format(**r)) +
-                 safe(r['note'] or '') + '  ' + safe(r['path'].name) if r['valid'] else 'Invalid: ' + label(r)
-                 for r in visible]
-        hint = 'Esc clear | ' if mode or query else ''
-        if lines:
-            hint += 'Enter Inspect | Space Actions | Up/Down | '
-        hint += '/ Search | F Filter | ' + ('E Export | ' if live else '') + 'Q Quit'
-        pos, key = choose(title, lines, pos, hint, True, status=status)
+        if not any(r['path'] == selected for r in rows):
+            selected = None
+        scope, order = layout.FILTERS[mode], layout.ORDERS[sort]
+        visible, start = layout.listing(rows, selected, scope, query, order)
+        configured = path.is_file()
+        statuses = {r['path']: rehearsal(r).strip() for r in visible if r['valid']}
+
+        def render(pos, width, height):
+            return layout.overview(rows, visible, pos, width, height, configured=configured,
+                                   scope=scope, query=query, order=order, statuses=statuses)
+
+        pos, key = choose('', visible, start, 'Persona Manager', main=render)
+        selected = layout.remember(selected, visible, start, pos, key)
         try:
             if key == 'q':
                 return 0
             if key == 'f':
-                mode, pos = (mode+1) % len(filters), 0
+                mode = (mode+1) % len(layout.FILTERS)
+            elif key == 'o':
+                sort = (sort+1) % len(layout.ORDERS)
             elif key.startswith('/'):
-                query, pos = key[1:].casefold(), 0
+                query = key[1:].casefold()
             elif key == '\x1b' and (mode or query):
-                mode, query, pos = 0, '', 0
-            elif key == 'e':
+                mode, query = 0, ''
+            elif key == 'e' and configured:
                 choice = input('Export to [S]etup / [G]lobal / Enter cancels: ').lower()
                 if choice in ('s', 'g'):
                     note = input('Optional non-secret note (Esc then Enter cancels): ')
@@ -214,12 +232,9 @@ def manage(app, root, path):
                 if not row['valid']:
                     print('Invalid snapshot. Verify format, size and checksums.')
                     continue
-                key = 'v' if not key else actions(row, sum(r['valid'] for r in rows) > 1, live)
+                key = 'v' if not key else actions(row, sum(r['valid'] for r in rows) > 1, configured)
                 if key != 'b':
                     act(app, root, path, row, rows, key)
-                    refreshed = ps.list_snapshots(root=root)
-                    if row['path'] in [r['path'] for r in refreshed] and key == 'c' and not mode and not query:
-                        pos = next(i for i, r in enumerate(refreshed) if r['path'] == row['path'])
         except EOFError:
             return 0
         except FileExistsError:

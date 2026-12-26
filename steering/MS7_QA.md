@@ -1,6 +1,9 @@
 # MS7 — Skill Manager acceptance record
 
-**v0.7.2 candidate. Operator sign-off and release are pending.**
+**MS7 acceptance criteria.** The v0.7.2 results below are historical. See the
+[Persona verification matrix](PERSONA_QA.md) for the v0.8.0 baseline and the
+[live round trip](PERSONA_QA.md#live-round-trip). Pending
+means operator sign-off is outstanding, not that no tests have run.
 
 Use the IDs in [MS7 requirements](MS7_SKILL_MANAGER.md). The [operator manual](../docs/CMD_MAINTENANCE.md#tbo-skill-manager)
 explains the commands. [Skill QA](SKILLS_QA.md) covers the separate question of
@@ -148,7 +151,7 @@ once the corresponding execution path is agreed. See the [decision table](MS7_SK
 ## Pending acceptance — MS7-19
 
 Use one synthetic snapshot on separate disposable destinations for both
-[import modes](MS7_SKILL_MANAGER.md#one-snapshot-two-import-modes). No trial has been performed.
+[import modes](MS7_SKILL_MANAGER.md#one-snapshot-two-import-modes).
 
 1. Verify Migration preselects the user profile and Clone makes it opt-in.
    In both modes preview the mandatory reset. Seed nonzero source and target
@@ -164,7 +167,7 @@ Use one synthetic snapshot on separate disposable destinations for both
 ## Pending acceptance — MS7-20
 
 Use disposable packages to test the [JSON export](MS7_SKILL_MANAGER.md#ms7-20--persona-export-format-and-skill-contents).
-No export or import test has been performed.
+Distinguish isolated round trips from the historical Kubernetes preview below.
 
 1. Cover every source, unchanged Stock, a modified skill, disabled packages,
    nested categories and a catalog-only entry. Verify the installed files,
@@ -184,7 +187,7 @@ No export or import test has been performed.
 ## Pending acceptance — MS7-21
 
 Test the [offline browser](MS7_SKILL_MANAGER.md#ms7-21--interactive-offline-snapshot-browser)
-with synthetic snapshots. No implementation or test pass is claimed.
+with synthetic snapshots. Record line and full-screen results separately.
 
 1. Without a configured instance, agent or network, open the overview, filter
    and sort skills, inspect files, browse memory and dependencies, search text,
@@ -294,7 +297,7 @@ For [persona compatibility](MS7_SKILL_MANAGER.md#ms7-27--persona-compatibility-a
 5. Verify an unregistered Hub import appears as Custom, with historical origin
    only in the snapshot and optional handover. For registered targets, reject
    conflicting or ambiguous origins even with identical content. Test same-origin
-   Skip and reviewed replacement, blocking unsafe replacement. Verify no provider
+   Skip and refusal of replacement until registration preservation can be proven. Verify no provider
    requests, new registration or local provenance database.
 6. In both modes verify source activation for new and existing selected skills
    in both directions. Include identical content with different preferences:

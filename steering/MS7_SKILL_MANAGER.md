@@ -1,6 +1,6 @@
 # MS7 — Skill Manager requirements
 
-**v0.7.2 candidate · [Implementation PR #43](https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1/pull/43)**
+**MS7 requirements · [Implementation PR #43](https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1/pull/43) · [Persona verification](PERSONA_QA.md)**
 
 An operator should be able to answer three questions before changing a skill:
 Where did this package come from? How does it differ from the available copy?
@@ -650,7 +650,8 @@ that require a live target depend on its availability.
   search, filter and ordering on return. `Q` quits from the overview only.
 - Offer eligible actions: inspect, compare with the current agent or another
   snapshot, preview import, copy to the opposite store, delete or return.
-  Focus a safe action. `Enter` selects; `Esc`, `B` or `Q` dismisses the menu.
+  Focus a safe action. `Enter` selects except for Copy and Delete, which require
+  the explicit `C` and `X` shortcuts. `Esc`, `B` or `Q` dismisses the menu.
   Opening it or repeating `Space` must never write. Import still requires the
   separate MS7-23 confirmation. Reuse the direct commands' validation rules.
 - Identify the exact source and destination for copies. Preserve the original,
@@ -685,7 +686,7 @@ update freeze or a ban on creating new skills.
 ## Outside the current implementation
 
 MS7-17 and MS7-29 specify consistent controls, not a shared implementation.
-Extracting common Skill and Persona Manager UI components is deferred to
+Shared UI extraction has started; track remaining work in
 [MS8-01](PROJECT_DESCRIPTION.md#ms8-01--shared-manager-ui-components).
 
 No named-profile, plugin, project or external-root inventory; no registry polling,

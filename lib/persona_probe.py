@@ -38,10 +38,6 @@ def _original_stock(skill, baseline):
 
 
 def _excluded(name):
-    lower = name.lower()
-    if lower in {'auth.json', 'proxy_token', '.docker', '.gnupg', '.azure', '.pypirc', '.password-store'} or re.fullmatch(
-            r'\.?(?:credentials?|secrets?|tokens?|passwords?|api[_-]?keys?|service[_-]?account)(?:\..*)?', lower):
-        return 'credentials'
     return ps.exclusion_reason(name)
 
 

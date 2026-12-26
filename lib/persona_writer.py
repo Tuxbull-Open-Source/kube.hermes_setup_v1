@@ -504,7 +504,8 @@ def skills(root, stack, request, plan, home, policy):
         require(new[path]['source'] != 'Stock' or name in stock)
         before, omitted = package_files(prior) if prior else ({}, set())
         after, _ = package_files(new[path])
-        require(path in selected or before == after)
+        # Activation alone must not add or replace any file. Local extras stay in the plan.
+        require(path in selected or after.items() <= before.items())
         expected[path] = before.keys() | omitted
         resulting[path] = expected[path] | after.keys()
         require(not any(f == o or f.startswith(o + '/') or o.startswith(f + '/')

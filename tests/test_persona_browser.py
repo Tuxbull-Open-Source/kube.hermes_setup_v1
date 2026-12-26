@@ -1,5 +1,5 @@
 """Synthetic offline browser sessions; no agent or installation required."""
-from contextlib import redirect_stdout
+from contextlib import nullcontext, redirect_stdout
 import io
 import json
 from pathlib import Path
@@ -33,6 +33,33 @@ class Browser(unittest.TestCase):
         self.assertEqual(json.dumps(docs), before)
         return out.getvalue()
 
+    def frames(self, *docs, keys, size=(24, 100), **options):
+        import curses
+        from unittest.mock import Mock
+        import persona_browser as browser
+        screen = Mock(c=curses, colors={'review': 101, 'ready': 102, 'locked': 103})
+        screen.win.getmaxyx.return_value = size
+        screen.win.get_wch.side_effect = keys
+        with patch.object(browser, '_terminal', return_value=nullcontext(screen)):
+            self.display(*docs, nested=True, **options)
+        return [call.args[0] for call in screen.draw.call_args_list]
+
+    def test_inspection_chrome_and_return(self):
+        import curses
+        summary, skills, ordered, detail, returned = self.frames(fixture(), keys='so\nbq')
+        self.assertEqual(ordered, returned)
+        for frame in (summary, skills, ordered, detail):
+            self.assertEqual(len(frame), 24)
+            self.assertIn('TBO PERSONA MANAGER', frame[0][0])
+            self.assertEqual(frame[0][1], curses.A_BOLD)
+            text = '\n'.join(line for line, _ in frame)
+            self.assertNotIn('private-', text)
+            self.assertRegex(text, 'ACTIONS.*│.*STATUS')
+            self.assertIn('Esc', text)
+        self.assertIn(('> cat/demo  Custom  limited', curses.A_REVERSE), skills)
+        self.assertIn('Order: Source', str(ordered))
+        self.assertIn('Usage Count: 0', str(detail))
+
     def test_summary(self):
         doc = fixture()
         text = self.display(doc, json_output=True, size=1200)
@@ -41,6 +68,16 @@ class Browser(unittest.TestCase):
         doc['components'][0]['text'] = 'bad'
         with self.assertRaises(ps.SnapshotError):
             self.display(doc, json_output=True)
+
+    def test_skill_order_keeps_package_and_shows_capture_state(self):
+        doc = fixture()
+        doc['skills'].append(dict(doc['skills'][0], path='cat/another', source='Stock', omissions=[]))
+        summary, names, source = self.frames(doc, keys='soq')
+        self.assertIn('> cat/another', str(names))
+        self.assertIn(('  cat/demo  Custom  limited', 101), names)
+        self.assertIn('> cat/another', str(source))
+        self.assertIn('Order: Source', str(source))
+        self.assertIn('O Sort', str(source))
 
     def test_selection_only(self):
         keys = 'd\nb\ns\no\nf\nf\nf\nf\n/demo\n\n'
@@ -54,6 +91,19 @@ class Browser(unittest.TestCase):
         self.assertNotIn('\x1b', text)
         self.assertIn('private-soul', text)
         self.assertIn('Column', text)
+
+    def test_comparison_direction_styles_and_filters(self):
+        left, right = fixture(), fixture()
+        right['components'] = [ps.file_record('SOUL.md', b'changed')]
+        right['skills'][0]['enabled'] = True
+        changes, all_rows = self.frames(left, right, keys='fq')
+        self.assertIn('COMPARE', changes[0][0])
+        self.assertIn('First snapshot (sample) -> Second snapshot (sample)', changes[1][0])
+        self.assertIn(('  Modified Activation cat/demo: False -> True', 101), changes)
+        self.assertIn('Filter: Differences', str(changes))
+        self.assertIn('Differences: 2', str(changes))
+        self.assertIn('Identical skills/cat/demo/SKILL.md', str(all_rows))
+        self.assertNotIn('private-', str(all_rows))
 
     def test_comparison_summary(self):
         left, right = fixture(), fixture()
@@ -83,6 +133,33 @@ class Browser(unittest.TestCase):
         right['schema'] = 999
         with self.assertRaises(ps.SnapshotError):
             summary(left, right)
+
+    def test_private_diff_chrome_and_navigation(self):
+        left, right = fixture(), fixture()
+        right['components'] = [ps.file_record('SOUL.md', b'changed')]
+        with patch('persona_browser.sc._draw') as draw, patch.dict('os.environ', NO_COLOR='1'):
+            before, after = self.frames(left, right, keys='\nwbq')
+        self.assertEqual(before, after)
+        self.assertEqual(draw.call_count, 2)
+        for call in draw.call_args_list:
+            rows = call.args[1]
+            self.assertEqual(len(rows), 24)
+            text = '\n'.join(''.join(s for s, _ in row) for row in rows)
+            self.assertIn('Private | First snapshot (sample) -> Second snapshot (sample)', text)
+            self.assertIn('-private-soul', text)
+            self.assertRegex(text, 'ACTIONS.*│.*STATUS')
+            self.assertIn('Rows 1-', text)
+        self.assertIn('Column 1', text)
+
+    def test_compact_live_comparison_keeps_direction(self):
+        left, right = fixture(), fixture()
+        right['components'] = [ps.file_record('SOUL.md', b'changed')]
+        with patch('persona_browser.sc._draw') as draw, patch.dict('os.environ', NO_COLOR='1'):
+            menu, = self.frames(left, right, keys='\nq', size=(6, 32), live=True)
+        self.assertIn('First -> Live agent', menu[0][0])
+        viewer = draw.call_args.args[1]
+        self.assertEqual(len(viewer), 6)
+        self.assertIn('Private | First -> Live agent', viewer[0][0][0])
 
     def test_explicit_diff(self):
         a, b = fixture(), fixture()

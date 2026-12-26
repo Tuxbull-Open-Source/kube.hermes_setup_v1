@@ -9,6 +9,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+import native_fixture
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'lib'))
 import persona_snapshot as ps
@@ -261,7 +263,7 @@ class Capture(unittest.TestCase):
                 self.assertEqual(runtime.path, [])
                 self.assertEqual(probe._NATIVE_HASHES[build][path], writer._NATIVE_MODULES[build][path])
 
-    @unittest.skipUnless(Path('/opt/hermes/install-stamp.json').exists(), 'requires trusted Hermes image')
+    @unittest.skipUnless((native_fixture.ROOT / 'install-stamp.json').exists(), 'requires trusted Hermes image')
     def test_native_gateway_in_isolated_home(self):
         import persona_capture as pc
         import persona_import as planning
@@ -269,14 +271,17 @@ class Capture(unittest.TestCase):
         self.put('skills/example/SKILL.md', b'hello')
         env = dict(HOME=str(self.home), HERMES_HOME=str(self.home), TMPDIR=str(self.home),
                    HERMES_MANAGED_DIR=str(self.home / 'policy'), FIXTURE='privatevalue', PATH='/usr/bin:/bin')
-        code = pc._program().replace("'/opt/data'", repr(str(self.home))).replace('rt.drop_privileges()', 'pass')
-        stamp = json.loads(Path('/opt/hermes/install-stamp.json').read_text())
+        code = native_fixture.native_source(pc._program())
+        code = code.replace("'/opt/data'", repr(str(self.home))).replace('rt.drop_privileges()', 'pass')
+        stamp = json.loads((native_fixture.ROOT / 'install-stamp.json').read_text())
         build = stamp['displayVersion']
         self.assertIn(build, ('1.0.8', '1.1.1'))
         def capture(source=code, requested=build):
             return subprocess.run([sys.executable, '-I', '-S', '-B', '-', 'id', 'demo', '{}', requested],
                                   input=source.encode(), env=env, cwd=self.home, capture_output=True, timeout=15)
         doc = ps.decode_snapshot(capture().stdout)
+        self.assertTrue(set(ps.MEMORY_LIMITS) <= doc['capabilities'].keys(),
+                        'Native settings unavailable: check Hermes build and policy qualification')
         self.assertEqual([doc['capabilities'][k] for k in ps.MEMORY_LIMITS], [1375, 2200])
         self.assertIs(doc['skills'][0]['enabled'], True)
         other = '1.0.8' if build == '1.1.1' else '1.1.1'

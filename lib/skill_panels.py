@@ -2,7 +2,7 @@
 import textwrap
 from collections import Counter
 
-from tui_layout import cells, fit
+from tui_layout import action_columns, action_widths, cells, fit
 
 
 HELP = {
@@ -39,9 +39,7 @@ def _wrap(lines, width):
 
 def menu_rows(header, items, focus, h, w, screen):
     """Keep keyboard order identical to the supplied eligible action mapping."""
-    pad = ' ' * min(7, max(0, (w - 70) // 2))
-    left_width = 30 if w >= 84 else 16
-    right_width = w - len(pad) - left_width - 4
+    _, left_width, right_width = action_widths(w)
     left = []
     section = None
     for i, (key, label) in enumerate(items.items()):
@@ -70,13 +68,7 @@ def menu_rows(header, items, focus, h, w, screen):
     if len(name) > room:
         name = [fit(header[0][::-1], right_width)[::-1]]
     right = name + right
-    rows = []
-    for i in range(max(len(left), len(right))):
-        label, style = left[i] if i < len(left) else ('', '')
-        info = right[i] if i < len(right) else ''
-        rows.append((f'{pad}{label:<{left_width}} | {info}', style))
-    rows.append((pad + 'Up/Down or J/K   Enter Select   Esc/B/Q Back', 'muted'))
-    return rows[:h]
+    return action_columns(left, right, w, h, 'Up/Down or J/K   Enter Select   Esc/B/Q Back')
 
 
 COMPARISONS = ('Installed vs baseline', 'Reference vs baseline', 'Installed vs reference')
