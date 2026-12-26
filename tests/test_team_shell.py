@@ -369,114 +369,153 @@ class TeamShell(unittest.TestCase):
         (self.root / 'inventory.json').chmod(0o644)
         self.call('status', deny=True)
 
-    def revision(self):
-        return str(self.call('status')['revision'])
-
-    def bar(self, name='logs'):
-        return self.mux(name, 'show-options', '-qv', '-t', '$0', 'status-format[0]')
-
-    def test_pair_turn_and_restore(self):
+    def test_retired_handoffs_refused(self):
         self.start()
-        original = self.mux('logs', 'show-options', '-gv', 'status-format[0]')
-        self.call('pair', 'logs', 'alex', '30', self.revision())
-        self.assertIn('DRIVER: ALEX | 30 ms | 1 session', self.bar())
-        self.call('claim', 'logs', 'driver', 'manual', deny=True)
-        rev = self.revision()
-        token = self.call('give', 'logs', 'driver', 'manual', rev)['claim']
-        self.assertIn('DRIVER: HERMES', self.bar())
-        self.call('type', 'logs', data=dict(self.packet(token, 'echo ok'), delay=30))
-        self.assertIn('DRIVER: ALEX', self.bar())
-        self.assertEqual(self.screen(), 'lab$ echo ok')
-        self.call('give', 'logs', 'driver', 'manual', rev, deny=True)
-        self.call('unpair', 'logs', self.revision())
-        self.assertEqual(self.bar(), '')
-        self.assertEqual(self.mux('logs', 'show-options', '-gv', 'status-format[0]'), original)
-
-    def test_pair_auto_turn_at_30_ms(self):
-        self.start()
-        self.call('pair', 'logs', 'alex', '30', self.revision())
-        token = self.call('give', 'logs', 'driver', 'auto', self.revision())['claim']
-        data = dict(self.packet(token, 'echo READY'), delay=30)
-        self.assertFalse(self.call('type', 'logs', data=data)['submitted'])
-        self.assertIn('DRIVER: HERMES | 30 ms', self.bar())
-        self.assertEqual(self.screen(), 'lab$ echo READY')
-        time.sleep(2)
-        self.assertTrue(self.call('submit', 'logs', data=data)['submitted'])
-        self.assertIn('DRIVER: ALEX | 30 ms', self.bar())
-        self.assertFalse(self.call('status')['sessions']['logs']['hasClaim'])
-        self.call('submit', 'logs', data=data, deny=True)
-        self.assertEqual(self.screen().splitlines(), ['lab$ echo READY', 'READY', 'lab$'])
-
-    def test_pair_auto_rejects_mismatched_speed_before_typing(self):
-        self.start()
-        self.call('pair', 'logs', 'alex', '30', self.revision())
-        token = self.call('give', 'logs', 'driver', 'auto', self.revision())['claim']
-        data = dict(self.packet(token, 'echo READY'), delay=31)
-        self.call('type', 'logs', data=data, deny=True)
-        self.assertEqual(self.screen(), 'lab$')
-        self.assertEqual(self.call('status')['sessions']['logs']['delay'], 30)
-
-    def test_pair_take_pending_and_stop(self):
-        self.start()
-        self.call('pair', 'logs', 'operator', '1', self.revision())
-        token = self.call('give', 'logs', 'driver', 'auto', self.revision())['claim']
-        data = self.packet(token, 'echo WAIT')
-        self.call('type', 'logs', data=data)
-        self.call('take', 'logs')
-        self.assertIn('DRIVER: OPERATOR', self.bar())
-        time.sleep(2)
-        self.call('submit', 'logs', data=data, deny=True)
-        self.assertEqual(self.screen(), 'lab$ echo WAIT')
-        self.call('stop', 'logs')
+        rev = str(self.call('status')['revision'])
+        self.call('pair', 'logs', 'alex', '30', rev, deny=True)
+        self.call('give', 'logs', 'driver', 'auto', rev, deny=True)
         self.call('take', 'logs', deny=True)
-        self.call('give', 'logs', 'driver', 'auto', self.revision(), deny=True)
-        self.assertIn('STOPPED', self.bar())
+        self.assertEqual(self.screen(), 'lab$')
+        self.assertFalse(self.call('status')['sessions']['logs']['hasClaim'])
+
+    def test_manual_feedback_after_every_line(self):
+        self.start()
+        for text in ('echo FIRST', 'echo SECOND'):
+            packet = dict(self.packet(self.claim(), text), delay=30)
+            result = self.call('type', 'logs', data=packet)
+            self.assertEqual(result['feedback'], ['enter_pressed', 'correction'])
+            self.assertFalse(result['submitted'] or result['pending'])
+            self.assertTrue(self.screen().endswith('lab$ ' + text))
+            self.call('submit', 'logs', data=packet, deny=True)
+            # Simulate the operator editing and running the prepared line.
+            self.mux('logs', 'send-keys', '-t', '%0', '_EDITED', 'Enter')
+            for _ in range(40):
+                if self.screen().endswith('lab$'):
+                    break
+                time.sleep(.025)
+            self.assertEqual(self.screen().splitlines()[-2:], [text.split()[1] + '_EDITED', 'lab$'])
+
+    def test_auto_rejects_nested_bash_with_same_prompt(self):
+        self.start()
+        self.mux('logs', 'send-keys', '-t', '%0', '/bin/bash --noprofile --norc -i', 'Enter')
+        for _ in range(40):
+            if len(self.screen().splitlines()) == 2 and self.screen().endswith('lab$'):
+                break
+            time.sleep(.025)
+        self.assertEqual(self.screen().splitlines()[-1], 'lab$')
+        self.call('claim', 'logs', 'driver', 'auto', deny=True)
+
+    @unittest.skipUnless(shutil.which('ssh'), 'requires OpenSSH')
+    def test_two_visible_ssh_reads_without_operator_enter(self):
+        # Optional integration fixture. No external host, credentials or shell
+        # interpreter: accept only two exact, read-only exec requests on loopback.
+        try:
+            import paramiko
+        except ImportError:
+            self.skipTest('optional loopback test requires paramiko')
+        import socket
+        import threading
+
+        reads = {'uname -s': '/usr/bin/uname', 'id -un': '/usr/bin/id'}
+        seen = []
+
+        class Lab(paramiko.ServerInterface):
+            def check_auth_none(self, username):
+                return (paramiko.AUTH_SUCCESSFUL if username == 'student'
+                        else paramiko.AUTH_FAILED)
+
+            def check_channel_request(self, kind, chanid):
+                return (paramiko.OPEN_SUCCEEDED if kind == 'session'
+                        else paramiko.OPEN_FAILED_ADMINISTRATIVELY_PROHIBITED)
+
+            def check_channel_exec_request(self, channel, command):
+                if command.decode('ascii') not in reads:
+                    return False
+                seen.append(command.decode('ascii'))
+                self.request.set()
+                return True
+
+        host_key = paramiko.RSAKey.generate(2048)
+        with socket.socket() as listener:
+            listener.bind(('127.0.0.1', 0))
+            listener.listen(1)
+            listener.settimeout(18)
+            port = listener.getsockname()[1]
+            (self.home / 'hosts').write_text(
+                f'[127.0.0.1]:{port} {host_key.get_name()} {host_key.get_base64()}\n')
+            (self.home / 'lab.conf').write_text(
+                f'Host lab\n HostName 127.0.0.1\n User student\n Port {port}\n'
+                ' BatchMode yes\n StrictHostKeyChecking yes\n UserKnownHostsFile hosts\n'
+                ' GlobalKnownHostsFile /dev/null\n IdentityAgent none\n IdentitiesOnly yes\n'
+                ' IdentityFile none\n PubkeyAuthentication no\n ClearAllForwardings yes\n')
+
+            def serve():
+                for _ in reads:
+                    conn, _ = listener.accept()
+                    with conn, paramiko.Transport(conn) as server:
+                        lab = Lab()
+                        lab.request = threading.Event()
+                        server.add_server_key(host_key)
+                        server.start_server(server=lab)
+                        channel = server.accept(5)
+                        self.assertTrue(lab.request.wait(5))
+                        cmd = seen[-1]
+                        channel.sendall(subprocess.check_output([reads[cmd], cmd.split()[1]], env=self.env))
+                        channel.send_exit_status(0)
+                        channel.shutdown_write()
+                        channel.settimeout(3)
+                        channel.recv(1)
+                        channel.close()
+                        server.join(timeout=3)
+
+            self.start()
+            with concurrent.futures.ThreadPoolExecutor(1) as pool:
+                task = pool.submit(serve)
+                for cmd in reads:
+                    line = f"ssh -F lab.conf -naT lab '{cmd}'"
+                    packet = dict(self.packet(self.claim('auto'), line), delay=30)
+                    self.assertTrue(self.call('type', 'logs', data=packet)['pending'])
+                    self.assertTrue(self.screen().endswith('lab$ ' + line))
+                    time.sleep(2)
+                    self.assertTrue(self.call('submit', 'logs', data=packet)['submitted'])
+                    for _ in range(120):
+                        if self.screen().endswith('lab$'):
+                            break
+                        time.sleep(.025)
+                    expected = subprocess.check_output(cmd.split(), env=self.env, text=True).strip()
+                    self.assertEqual(self.screen().splitlines()[-2:], [expected, 'lab$'])
+                task.result(timeout=5)
+            self.assertEqual(seen, list(reads))
+
+    def test_legacy_inventory_stays_visible_but_cannot_drive(self):
+        self.start()
+        path = self.root / 'inventory.json'
+        db = json.loads(path.read_text())
+        db['sessions']['logs']['pair'] = dict(operator='alex', delay=30)
+        path.write_text(json.dumps(db))
+        self.assertTrue(self.call('status')['sessions']['logs']['legacy'])
+        self.call('claim', 'logs', 'driver', 'manual', deny=True)
+        self.mux('logs', 'set-option', '-t', '$0', 'status-format[0]',
+                 'TEAM SHELL | PAIR | DRIVER: HERMES | 30 ms | 1 session')
+        self.call('stop', 'logs')
         self.assertEqual(self.call('status')['sessions']['logs']['guard'], 'stopped')
+        self.assertEqual(self.mux('logs', 'show-options', '-qv', '-t', '$0', 'status-format'),
+                         'TEAM SHELL | STOPPED | Operator logout required')
+        self.mux('logs', 'set-option', '-t', '$0', 'status-format[0]', 'Custom')
+        self.call('stop', 'logs')
+        self.assertEqual(self.mux('logs', 'show-options', '-qv', '-t', '$0', 'status-format'), 'Custom')
+        self.assertEqual(self.screen(), 'lab$')
 
-    def test_pair_scope_and_count(self):
+    def test_stop_during_typing_leaves_partial_line(self):
         self.start()
-        self.call('pair', 'logs', 'operator', '100', self.revision())
-        self.start('review')
-        self.assertIn('2 sessions', self.bar())
-        self.assertEqual(self.bar('review'), '')
-        self.mux('review', 'set-option', '-t', '$0', 'status-format[0]', 'custom')
-        self.call('pair', 'review', 'alex', '100', self.revision(), deny=True)
-        self.assertEqual(self.bar('review'), 'custom')
-        self.call('pair', 'logs', 'hermes', '100', self.revision(), deny=True)
-        self.call('pair', 'logs', 'bad#name', '100', self.revision(), deny=True)
-        self.call('pair', 'logs', 'alex', '200', self.revision())
-        self.assertIn('ALEX | 200 ms', self.bar())
-        self.mux('logs', 'set-option', '-t', '$0', 'status-format[0]', 'mine')
-        self.call('give', 'logs', 'driver', 'manual', self.revision(), deny=True)
-        self.assertEqual(self.bar(), 'mine')
-
-    def test_pair_client_sees_driver_and_take_interrupts_typing(self):
-        import select
-
-        def visible(label):
-            end = time.monotonic() + 2
-            output = b''
-            while time.monotonic() < end:
-                if select.select([self.display], [], [], .1)[0]:
-                    output += os.read(self.display, 16384)
-                    if label in output:
-                        return
-            self.fail('missing driver on attached tmux client')
-
-        self.start()
-        self.call('pair', 'logs', 'alex', '500', self.revision())
-        visible(b'ALEX')
-        token = self.call('give', 'logs', 'driver', 'manual', self.revision())['claim']
-        visible(b'HERMES')
-        data = dict(self.packet(token, 'abc'), delay=500)
+        data = dict(self.packet(self.claim('auto'), 'abc'), delay=500)
         with concurrent.futures.ThreadPoolExecutor(1) as pool:
             job = pool.submit(self.invoke, 'type', 'logs', data=data)
             for _ in range(40):
                 if self.screen() == 'lab$ a':
                     break
                 time.sleep(.025)
-            self.call('take', 'logs')
+            self.call('stop', 'logs')
             self.assertEqual(job.result().returncode, 2)
-        visible(b'ALEX')
         self.assertEqual(self.screen(), 'lab$ a')
-        self.assertFalse(self.call('status')['sessions']['logs']['hasClaim'])
+        self.assertEqual(self.call('status')['sessions']['logs']['guard'], 'stopped')

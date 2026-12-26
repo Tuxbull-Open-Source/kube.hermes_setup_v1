@@ -2,7 +2,15 @@
 
 [Requirements and release gates](MS8_TEAM_SHELL.md) · [Manual](../docs/MANUAL_TEAM_SHELL.md) · [Catalog QA](SKILLS_QA.md)
 
-## Skill 0.3.0 — installer base `de137ac`
+## Skill 0.4.0 — installer base `3d36603`
+
+Run the commands below with Python 3.10+ and Linux tmux. For the optional SSH case use a test interpreter with Paramiko and the OpenSSH client. The fixture binds only loopback, uses an ephemeral in-memory server key pinned in the private lab, accepts only two fixed reads and does not use a real account or saved client credentials.
+
+- TS04/06/07/12: 30 guard tests passed with Python 3.13, tmux 3.5a and Paramiko 5.1.0. Two consecutive Manual Enter lines returned feedback options; operator edits and execution were simulated via a disposable PTY. Stop blocked a partial line. Retired handoffs were rejected; a legacy entry remained visible for closeout. A nested Bash with the same prompt was refused.
+- TS13: two separate `ssh` commands were typed in a real attached local Bash at 30 ms, submitted after the guard delay and checked against actual loopback results. No human Enter between reads. This is not automatic Enter inside interactive SSH. No production host, interactive login or private shell was used.
+- The chat menu, question order, mode selection, interpretation of writes and documentation are agent instructions, not a daemon or a permission boundary. Test the actual chat client before treating it as qualified. Do not infer target-hosted deployment or continuous observation.
+
+## Historical skill 0.3.0 — installer base `de137ac`
 
 - 30/30 local guard tests passed in 33.684 s with disposable tmux 3.5a servers. Verified empty inventory, graceful logout by process disappearance, and an unchanged pane PID in the retained detached session. Auto Pair returned control after a successful 30 ms turn; a 31 ms packet failed before typing. This checks the configured delay, not wall-clock throughput.
 - Optional selection, isolated installation and contribution checks passed. Static review covered the two questions, direct requests, speed reset, retention and handoff. Retention decisions are a separate operator workflow, not a new field in the guard. No real chat wizard, live SSH, remote discovery or durable retention index was exercised.
