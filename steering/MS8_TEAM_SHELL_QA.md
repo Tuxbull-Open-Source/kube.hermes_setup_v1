@@ -4,6 +4,25 @@
 
 ## Skill 0.5.0 — installer base `48ed723`
 
+### Documentation follow-up after #52 — comparison with `390928f`
+
+The [Persona Manager walkthrough](../docs/MANUAL_TEAM_SHELL.md#teaching-lab-inspect-a-snapshot-in-persona-manager) shows the responsive preview, not a new installer build. The new GIF uses a disposable tmux lab with two synthetic snapshots. Both one-page A4 sheets distinguish `[V] Inspect` from `V Details` and `Inspect:`. The installer, optional skill and tests are unchanged.
+
+**Full discovery was not green.** On Debian 13, Python 3.14.9 and Hermes 1.1.1, the baseline and documentation checkout produced the same sorted failure and error IDs. No additional failing tests were observed.
+
+| `python3 -B -m unittest discover -s tests -v` | Run | Passed | Failures | Errors | Skipped |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Main `390928f` | 802 | 781 | 12 | 6 | 3 |
+| Documentation candidate | 802 | 781 | 12 | 6 | 3 |
+
+The matched runs used temporary homes, read-only sources, network restrictions, a short scratch path, `TERM=dumb` and `PDF_CREATE` pointing to the trusted native renderer. The native PDF and localhost Ansible tests passed. Earlier sandbox runs also failed on directory traversal, terminal mode, local Git metadata and Ansible IPC; the initial candidate run reported 20 failures, 39 errors and 2 skips. These were not the matched comparison conditions.
+
+The opt-in `test_large_home` passed with `HERMES_LARGE_BACKUP_TEST=1` in the initial run (100,001 entries, pack and online pack, verified restore). The two optional SSH tests skipped without Paramiko passed separately with Python 3.13, Paramiko and disposable loopback fixtures (`-p 'test_team_shell*.py' -k ssh`). No live cluster or production restore was tested.
+
+The remaining failures affect native Persona capture/writes, skill locks, Stock and transport. This runtime differs from the 1.0.8 version and module fingerprints required by some native checks. Reproduce in the qualified image before attributing individual failures or changing compatibility gates. This comparison is not a release qualification.
+
+### Guard and interactive SSH qualification
+
 On Linux with tmux 3.5a, Python 3.13 and Paramiko 5.1.0, run `python3 -B -m unittest discover -s tests -p 'test_team_shell*.py'`. Use an unprivileged lab with loopback, OpenSSH and PTYs. Check skips explicitly. The interactive test needs Python 3.11+ for `termios.tcsetwinsize`.
 
 - 37 guard tests and one interactive SSH test passed. The latter used a private temporary directory, disposable keys, a real OpenSSH client and a loopback PTY. No external accounts, profiles or production systems. Snapshot storage was replaced with two in-memory documents, not the manager or its inspector.
