@@ -2,6 +2,15 @@
 
 [Requirements and release gates](MS8_TEAM_SHELL.md) · [Manual](../docs/MANUAL_TEAM_SHELL.md) · [Catalog QA](SKILLS_QA.md)
 
+## Skill 0.3.0 — installer base `de137ac`
+
+- 30/30 local guard tests passed in 33.684 s with disposable tmux 3.5a servers. Verified empty inventory, graceful logout by process disappearance, and an unchanged pane PID in the retained detached session. Auto Pair returned control after a successful 30 ms turn; a 31 ms packet failed before typing. This checks the configured delay, not wall-clock throughput.
+- Optional selection, isolated installation and contribution checks passed. Static review covered the two questions, direct requests, speed reset, retention and handoff. Retention decisions are a separate operator workflow, not a new field in the guard. No real chat wizard, live SSH, remote discovery or durable retention index was exercised.
+- Both one-page A4 sheets were rendered and inspected. Both GIFs show captured local lab output with five ten-second steps. The driver played both roles; no production incident or restore is claimed.
+- Scope: targeted checks, not full installer regression or deployment.
+
+## Historical 0.2.0 candidate
+
 **Local working tree based on `8399d00`, not a release.** Linux, Python 3.14.9, tmux 3.5a. Disposable unprivileged Bash PTYs, private sockets and synthetic data; no real user terminal, remote host or Kubernetes access. The earlier GIF is a scripted illustration, not guard qualification.
 
 ## Reproduction

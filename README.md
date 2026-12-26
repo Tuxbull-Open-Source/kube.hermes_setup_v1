@@ -94,7 +94,7 @@ These skills are opt-in. Use the Skill Manager for the default profile or follow
 
 - [`tbo-ansible-galaxy-publishing`](post-setup/skills/optional/tbo-ansible-galaxy-publishing/SKILL.md) — Verify the release source, track the Galaxy import and test the version users actually download.
 - [`tbo-installer-testing`](post-setup/skills/optional/tbo-installer-testing/SKILL.md) — Test fresh installs, upgrades and recovery. Check what users receive and what must stay unchanged.
-- [`tbo-tmux-team-shell`](post-setup/skills/optional/tbo-tmux-team-shell/SKILL.md) — Share a tmux pane for guided debugging with explicit keyboard handoff. [Manual and animated demo](docs/MANUAL_TEAM_SHELL.md).
+- [`tbo-tmux-team-shell`](post-setup/skills/optional/tbo-tmux-team-shell/SKILL.md) — Share a tmux pane for guided debugging with explicit keyboard handoff. [Manual: fix a broken download and check a backup](docs/MANUAL_TEAM_SHELL.md).
 - [`tbo-git-publication-safety`](post-setup/skills/optional/tbo-git-publication-safety/SKILL.md) — Verify what leaves Git, confirm pushes, PRs and merges, and check release assets.
 - [`tbo-security-report-verification`](post-setup/skills/optional/tbo-security-report-verification/SKILL.md) — Check security report totals, spot missing data sources and distinguish reported actions from verified outcomes.
 - [`tbo-documentation-workflow`](post-setup/skills/optional/tbo-documentation-workflow/SKILL.md) — Write and review technical guides so readers can check prerequisites, follow the steps and verify the result.

@@ -134,13 +134,33 @@ class TeamShell(unittest.TestCase):
         self.assertEqual(self.call('status')['sessions']['logs']['guard'], 'idle')
 
     def test_parallel_closeout(self):
-        self.start()
+        initial = self.call('status')
+        self.assertEqual(initial['sessions'], {})
+        self.assertEqual(initial['untracked'], 0)
         self.start('review')
+        pane = self.mux('review', 'display-message', '-p', '#{pane_pid}')
+        self.mux('review', 'detach-client', '-s', '=review')
+        self.start()
+        sessions = self.call('status')['sessions']
+        self.assertEqual(sessions['review']['state'], 'detached')
+        self.assertEqual(sessions['review']['closer'], 'operator')
+        self.assertEqual(sessions['logs']['state'], 'attached')
+        self.call('closed', 'review', deny=True)
         self.call('closed', 'logs', deny=True)
+        server = Path('/proc') / self.mux('logs', 'display-message', '-p', '#{pid}')
+        self.assertTrue(server.exists())
         self.mux('logs', 'send-keys', '-t', '%0', 'exit', 'Enter')
-        time.sleep(.25)
+        for _ in range(80):
+            if not server.exists():
+                break
+            time.sleep(.025)
+        self.assertFalse(server.exists(), 'logs server still present after logout')
         self.call('closed', 'logs')
-        self.assertEqual(list(self.call('status')['sessions']), ['review'])
+        remaining = self.call('status')
+        self.assertEqual(remaining['untracked'], 0)
+        self.assertEqual(list(remaining['sessions']), ['review'])
+        self.assertEqual(remaining['sessions']['review']['state'], 'detached')
+        self.assertEqual(self.mux('review', 'display-message', '-p', '#{pane_pid}'), pane)
         self.assertEqual(self.screen('review'), 'lab$')
 
     def test_racing_claims(self):
@@ -371,6 +391,30 @@ class TeamShell(unittest.TestCase):
         self.call('unpair', 'logs', self.revision())
         self.assertEqual(self.bar(), '')
         self.assertEqual(self.mux('logs', 'show-options', '-gv', 'status-format[0]'), original)
+
+    def test_pair_auto_turn_at_30_ms(self):
+        self.start()
+        self.call('pair', 'logs', 'alex', '30', self.revision())
+        token = self.call('give', 'logs', 'driver', 'auto', self.revision())['claim']
+        data = dict(self.packet(token, 'echo READY'), delay=30)
+        self.assertFalse(self.call('type', 'logs', data=data)['submitted'])
+        self.assertIn('DRIVER: HERMES | 30 ms', self.bar())
+        self.assertEqual(self.screen(), 'lab$ echo READY')
+        time.sleep(2)
+        self.assertTrue(self.call('submit', 'logs', data=data)['submitted'])
+        self.assertIn('DRIVER: ALEX | 30 ms', self.bar())
+        self.assertFalse(self.call('status')['sessions']['logs']['hasClaim'])
+        self.call('submit', 'logs', data=data, deny=True)
+        self.assertEqual(self.screen().splitlines(), ['lab$ echo READY', 'READY', 'lab$'])
+
+    def test_pair_auto_rejects_mismatched_speed_before_typing(self):
+        self.start()
+        self.call('pair', 'logs', 'alex', '30', self.revision())
+        token = self.call('give', 'logs', 'driver', 'auto', self.revision())['claim']
+        data = dict(self.packet(token, 'echo READY'), delay=31)
+        self.call('type', 'logs', data=data, deny=True)
+        self.assertEqual(self.screen(), 'lab$')
+        self.assertEqual(self.call('status')['sessions']['logs']['delay'], 30)
 
     def test_pair_take_pending_and_stop(self):
         self.start()

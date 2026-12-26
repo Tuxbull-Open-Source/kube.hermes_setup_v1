@@ -4,16 +4,20 @@ Use the interactive question tool (`clarify` when available), with localized lab
 
 ## Before either route
 
-Run the mandatory session check first. Show task, session alias, last verified state and designated closer. Ask whether any other sessions are unfinished. Confirm **Continue**, **I will close it** or **Hermes will close it** per session, in batches if needed. Continuing a task preserves its closer unless explicitly reassigned. For a new session ask who will close it before Start. When several sessions remain open, ask which one to drive; never broadcast. A cancelled wizard does not remove existing entries.
+Run the mandatory session check first. Show task, session alias, last verified state and designated closer. Ask only about unresolved entries or missing records, not when verified clear. Respect confirmed Keep open decisions and recheck them silently. Offer **Continue**, **Keep open**, **I will close it** or **Hermes will close it** per unresolved session, in batches if needed. Continuing a task preserves its closer unless explicitly reassigned. Propose operator logout in the Start summary unless otherwise agreed. Start confirms tracking and the closer, not keyboard control. When several sessions remain open, ask which one to drive; never broadcast. A cancelled wizard does not remove existing entries.
 
 ## Start without an objective
 
-1. Ask for the entry: Webapp terminal (preferred), external terminal attached to the agent pod, operator-hosted on a target, or reuse a specific session. Reuse is not a fourth transport. Ask for an identifier only if needed; do not enumerate unrelated private sessions.
-2. Ask for mode. Offer Guided Debugging, Teaching, Pair Working and a fourth choice for Observe or Manual Enter. If the interface only allows four options, follow that last choice with a two-option selector. Explain the difference: Observe sends no input; Manual Enter types but never submits. For Pair, confirm a public alias, the selected session and the local status bar. Explain `#take-hermes` and `#give-hermes`. Use this same selector for bare `#mode-hermes`.
-3. Ask for typing delay unless observing: 100 ms default, 30 ms fast, 200 ms slow, or a custom integer from 1 to 1000. Use the same selector for bare `#speed-hermes`. Mode never silently changes speed. If reconfiguring, offer to retain the current value.
-4. Determine the working destination: controller shell, managed inventory host, existing authorized connection or operator will connect. Confirm any ambiguous alias in chat. A terminal location and the host reached through it are different facts.
-5. Ask for an optional objective or accept setup only. Collect independent questions together when possible. Summarize entry, session/pane, destination, mode, pacing, submission policy, scope, operator ownership, recording off, private inventory and mandatory logout. Offer Start, Edit, Manual or Cancel. Manual returns help without losing choices. Edit only requested fields.
-6. On Start, prepare only the agreed terminal and provide one verified connection step. Wait for attachment and explicit handoff. Start is not consent for remote changes. If an existing session is already attached, recheck it rather than creating a duplicate.
+Ask only two questions together, omitting answered ones:
+
+1. Where shall we meet? **Webapp terminal** or **terminal on target** (user@host via free text; ask for it only if missing). Distinguish the meeting point from a host investigated through the Webapp. Reuse an agreed verified dedicated session. External pod entry only on explicit request.
+2. What shall we do? **Guided Debugging** by default. Accept a free-text objective, another mode or setup only. No separate mode or destination menu. Without diagnostic scope prepare only the session.
+
+Use 30 ms per character without asking on new sessions. Keep explicit session overrides. Change via chat or fresh standalone operator marker per [controls](controls.md). Only bare `#speed-hermes` opens the selector (30 default, 100, 200 or custom 1–1000). Bare `#mode-hermes` offers Debug, Teaching, Pair, Observe/Manual Enter; split the last option when selected. Observe sends nothing; Manual leaves submission to the operator. For Pair confirm public alias, session, driver bar and handoff controls. Verify guard provenance internally; never ask the user to certify a commit. If unavailable, stay in guided chat.
+
+Combine required consent in one brief Start summary. Summarize entry, session/pane, destination, mode, pacing, submission policy, scope, operator ownership, recording off, private inventory and agreed closeout. Offer Start, Edit, Manual or Cancel. Manual returns help without losing choices. Edit only requested fields.
+
+On Start, prepare only the agreed terminal and provide one verified connection step. Wait for attachment and explicit handoff. Start is not consent for remote changes. If an existing session is already attached, recheck it rather than creating a duplicate.
 
 ## Direct entry
 
