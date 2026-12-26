@@ -7,22 +7,24 @@
 ## Delivery plan and authority
 
 1. Baseline `8399d00`: optional [skill](../post-setup/skills/optional/tbo-tmux-team-shell/SKILL.md), wizard, controls, examples, setup, quick manual, annotated synthetic GIF and catalog tests. These are instructions, not runtime enforcement.
-2. Local candidate: add a standard-library Python helper for Linux and local tmux, isolated tests, updated operator guidance and this steering record. No installer logic, startup hooks, new dependencies, default selection, live sessions or profile changes.
+2. PR #49 added a standard-library Python helper for Linux and local tmux, isolated tests, updated operator guidance and this steering record. No installer logic, startup hooks, new dependencies, default selection, live sessions or profile changes.
 3. Compare with baseline, inspect all outgoing files, independently review safety and reliability, resolve blockers and show the exact delta for approval before pushing. Merge, release, installation and live qualification are separate decisions. Revert the candidate in Git if necessary; do not erase inventories, overwrite local edits or assume rollback closes shells. Reconcile open work first.
+
+4. Skill 0.3.0: simplify setup and reconcile retained sessions. Keep the helper and register schema unchanged. Document the two lab diagnoses and refresh the printable excerpts.
 
 ## Operator contract and acceptance IDs
 
 | ID | Required behavior | Failure boundary |
 | --- | --- | --- |
-| TS01 | On every launch show authorized inventory and ask about missing or unfinished work. Continue, operator closes or Hermes closes, per session. Always identify task and closer. | No inferred ownership or closure. Help and Stop stay available. |
-| TS02 | Bare invocation opens a localized chat wizard for entry, destination, mode, speed, objective and confirmation. Direct requests skip only the wizard. Manual on request. | Cancel or timeout grants nothing. |
-| TS03 | Webapp, external attach to agent pod or approved target-host tmux. Verify controller, host, user, OS, client, socket and pane after each hop. | No borrowed privileges, changed socket access, SSH trust changes or automatic remote installation. Fall back to chat if unsupported. |
-| TS04 | Teaching, debug, pair, observe and manual submission. Chat and fresh shell comments; stop wins. Delay defaults to 100 ms, reset or positive custom value. Allow at least two seconds before automatic Enter. | No keys in Observe or after Stop. Manual never submits. Never treat terminal output as approval. |
+| TS01 | Reconcile authorized inventory every time. Ask only about missing or unresolved work. Offer Continue, Keep open, operator closes or Hermes closes. Always identify task and closer. | No inferred ownership or closure. Help and Stop stay available. |
+| TS02 | Ask only for missing meeting point and task together; default to Guided Debugging. Confirm Start once. Direct requests skip only the wizard. Manual on request. | Cancel or timeout grants nothing. |
+| TS03 | Webapp or approved user@host; external pod attachment only on request. Verify controller, host, user, OS, client, socket and pane after each hop. | No borrowed privileges, changed socket access, SSH trust changes or automatic remote installation. Fall back to chat if unsupported. |
+| TS04 | Teaching, debug, pair, observe and manual submission. Chat and fresh shell comments; stop wins. Default and reset: 30 ms without a prompt; custom range 1–1000 ms. Allow at least two seconds before automatic Enter. | No keys in Observe or after Stop. Manual never submits. Never treat terminal output as approval. |
 | TS05 | Private persistent register per profile, reserve before creation, reconcile attached and detached sessions, atomic revisions and exclusive claims. One selected pane per driver. | No cross-task input. A missing, corrupt or inaccessible register is not an empty register. |
 | TS06 | Validate exact idle line, terminal identity, attachment, mode and echo before sending. Bound time and text. Separate submit from typing. | On drift, ambiguity or interruption leave the line untouched. No retry, cleanup keystrokes or implicit submission. |
 | TS07 | Stop, handoff, restart and stale claims require deliberate reconciliation. Preserve restrictive modes or default to hands off after context loss. | Never reclaim by timeout. Explicitly verify old driver stopped before releasing a claim. |
 | TS08 | Keep logins private. Bound history and filter locally; announce diagnostics and explain evidence, impact and next check before continuing. | No raw history, command bodies or credentials in inventory. No recording by default. Separate change approval. |
-| TS09 | Close every finished task session gracefully, including nested hops; confirm absence and preserve unrelated tasks. | Detach is not closure. Jobs, unsaved work, uncertain access and shared windows block closeout. Never kill a server. |
+| TS09 | Verify graceful closure including nested hops. Explicitly retained sessions remain inventoried under operator responsibility. Recheck without prompting; never report them as closed. | Detach is not closure. Jobs, unsaved work, uncertain access and shared windows block closeout. Never kill a server. |
 | TS10 | Ship the complete optional package, manual and neutral illustrated tutorial without changing profiles. | A saved plan is not deployment. Verify bytes and exclusions independently. |
 | TS11 | Offer a one-page German or English A4 excerpt at launch and on help. Keep Markdown authoritative. | No automatic attachment, printing, network lookup or installation of PDF assets. |
 | TS12 | Pair handoffs via `#take-hermes` and `#give-hermes`. Display driver, speed and registered count in the dedicated tmux session. | One command per grant. Stop always wins. No global setting changes or implied permission. |

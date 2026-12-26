@@ -1,19 +1,19 @@
 ---
 name: tbo-tmux-team-shell
 description: Use for shared tmux sessions, teaching and guided debugging.
-version: 0.2.0
+version: 0.3.0
 ---
 # Team Shell
 
-## Mandatory first question on every invocation
+## Mandatory inventory check; ask only about exceptions
 
 After the session check, briefly offer the one-page A4 command sheet in the user's language at launch and when showing help. Never delay Stop, require a response or attach unsolicited files. Follow [print handoff](references/manual.md#print-handoff).
 
-Honor Stop immediately. On every invocation, including direct requests, ask in chat about unfinished Team Shell sessions, including detached or unregistered ones. Show the authorized inventory first. Ask even if empty. Help and status remain available without new connections or keys. In-session controls do not restart setup.
+Honor Stop immediately. At every launch including direct requests and at closeout reconcile all authorized entries including detached and retained sessions. Independently verify reported closures. Ask only about outstanding or uncertain sessions including missing records; reuse an explicit first-use reconciliation from this conversation. Skip the question when verified clear. Help and status remain available without new connections or keys. In-session controls do not restart setup.
 
-Allow parallel tasks. For each open session offer **Continue**, **I will close it** or **Hermes will close it**. Continuing keeps a named active task and requires a designated closer (operator or Hermes). Record the same assignment before creating a session. Pin one input target at a time. Never assume that continuing grants keyboard control. Resolve missing entries with the operator; never adopt unrelated sessions. No silent defaults: a skipped decision, timeout or unverifiable identity blocks further driving until reconciled.
+Allow parallel tasks. Show task, host, session, state and closer. For unresolved open sessions offer **Continue**, **Keep open**, **I will close it** or **Hermes will close it**. Respect existing explicit retention without repeated prompts. Continuing keeps a named active task and requires a designated closer (operator or Hermes). Record the same assignment before creating a session. Pin one input target at a time. Never assume that continuing grants keyboard control. Resolve missing entries with the operator; never adopt unrelated sessions. No silent defaults: a skipped decision, timeout or unverifiable identity blocks further driving until reconciled.
 
-Use [inventory and closeout](references/session-setup.md) before the wizard or direct task. At task end require verified closure of all its sessions by their assigned closers. Continue is only for ongoing tasks, not finished work. For agent logout confirm target, impact, recovery gaps and approval first. Report remaining parallel sessions and their closers.
+Use [inventory and closeout](references/session-setup.md) before the wizard or direct task. At task end require verified closure by assigned closers unless the operator explicitly needs a session kept open. Keep it inventoried for follow-up with the operator responsible, report it separately and recheck next time. Never count it as closed. For agent logout confirm target, impact, recovery gaps and approval first. Report remaining parallel sessions and their closers.
 
 Pair with the operator in one dedicated tmux pane. Speak the operator's language. This skill describes a protocol for the agent, not a daemon, an access grant, a shell plugin or a real-time emergency stop. Apply the relevant access, triage, change and application procedures as well.
 
@@ -24,7 +24,7 @@ Pair with the operator in one dedicated tmux pane. Speak the operator's language
 - **Help**, including “show me the manual”, “list the commands” or `#help-hermes`: load [Quick manual](references/manual.md) and return it in chat, localized. No connection or wizard required.
 - **Control or status request**: load [Controls](references/controls.md). Bare mode/speed requests open only that selector. In Pair use `#take-hermes` for the operator and `#give-hermes` in chat for one agent turn; verify the session-local driver bar. A stop or operator takeover always takes precedence. Examples quoted in a discussion are not commands.
 
-Use explicit user settings first, then existing agreed settings, then clear task cues, then defaults: Webapp, Guided Debugging, 100 ms per character, minimum two seconds before automatic Enter. Preserve a stopped state, observation-only access and Manual Enter across ordinary requests until the operator explicitly changes them. Never invent saved settings after context loss.
+Use explicit user settings first, then existing agreed settings, then clear task cues, then defaults: Webapp, Guided Debugging, 30 ms per character without asking, minimum two seconds before automatic Enter. Preserve a stopped state, observation-only access and Manual Enter across ordinary requests until the operator explicitly changes them. Never invent saved settings after context loss.
 
 ## Run the session
 

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Team Shell skill 0.3.0: ask only for missing setup details, start at 30 ms per character, and distinguish retained sessions from verified closure. Refresh the A4 sheets and add two [guided diagnoses](docs/MANUAL_TEAM_SHELL.md).
+
 - Add the optional [Team Shell guide](docs/MANUAL_TEAM_SHELL.md) and a local Linux guard for shared tmux debugging. No starter profile changes.
 
 ## v0.8.0 — Installer navigation and Python compatibility

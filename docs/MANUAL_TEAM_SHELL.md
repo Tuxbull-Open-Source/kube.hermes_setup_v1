@@ -4,17 +4,27 @@
 
 Use one tmux pane to watch Hermes type, take over the keyboard or ask it to observe. Several tasks can stay open. Only one person or agent types in the selected pane at a time.
 
-## Count warnings and close only the finished session
+## A PDF download returns 404 after deployment
 
-![Two lab sessions are listed. A warning count is typed, submitted and verified. Only the unrelated review session remains.](images/team-shell.gif)
+![Alex reproduces an HTTP 404. Hermes prepares a directory listing. Alex spots the case mismatch, restores the requested path and compares the downloaded PDF.](images/team-shell.gif)
 
-Five steps, ten seconds each. The terminal text comes from an isolated tmux rehearsal with synthetic data. This illustrates the workflow, not the guard: a test driver plays both roles; the captions explain who would act. `clients: 0` means detached, not closed. In a real session attach and confirm control before typing.
+1. **Reproduce the customer request.** In this local web server, `$url` points to `/Guide.pdf`. The server responds with 404, so check the path before restarting it.
+2. **Hand over one check.** In Pair mode, Alex sends `#give-hermes` in chat and asks Hermes to list the published files. The status shows `DRIVER: HERMES` for that turn.
+3. **Keep Enter manual.** When the keyboard returns to Alex, the command is visible but has not run. Alex checks `ls -1 public/` and presses Enter.
+4. **Compare exact names.** The server has `guide.pdf`, not `Guide.pdf`. Alex adds an alias in this disposable web root. For a real deployment, correct the release or routing configuration through its normal change process.
+5. **Verify the original link.** Alex downloads the file again. `cmp` reports success: the response matches the intended PDF byte for byte.
 
-1. **Check the inventory.** Keep `review` open for its current task. Select `logs` for the diagnostic. Assign yourself to close `logs` and agree who will close `review`.
-2. **Inspect the sample.** To reproduce this in an empty disposable directory, create a new sample with `printf '%s\n' INFO WARN INFO WARN > demo.log` only if the file does not exist. Run `cat demo.log` yourself.
-3. **Request Manual Enter.** In chat: “Count lines containing exactly WARN in demo.log. Type the command, but I will press Enter.” Hand over the empty prompt. Wait until Hermes hands it back.
-4. **Read before submitting.** Check `grep -c '^WARN$' demo.log` and press Enter yourself. The result is `2`. This counts matching lines; it does not diagnose a fault.
-5. **Close `logs`.** Check for jobs or unsaved work. Exit its dedicated shell normally. Ask for `#status-hermes` in chat. Verify that `logs` disappeared and `review` still has its original identity and closer. Close `review` separately when its task ends. The rehearsal did this after the last frame.
+## Can we recover a document from last night's backup?
+
+![A truncated gzip archive fails. The pair checks a previous archive against its manifest, lists its contents and extracts the document to a separate directory.](images/team-shell-backup.gif)
+
+1. **Reject the broken archive.** `gzip -t` reports an unexpected end of file. Stop before writing anything to the destination.
+2. **Don't trust size alone.** The archives look nearly the same size, but the newer stream is incomplete.
+3. **Check the fallback.** With a separate handoff for each check, Hermes prepares the commands and Alex submits them. `sha256sum -c` verifies the previous archive against a saved manifest. Use an independently trusted reference.
+4. **Check the contents.** The older archive passes the gzip test. `tar -tzf` shows the required manual.
+5. **Extract away from production.** Alex uses an empty directory and a trusted lab archive. The terminal checks for a nonempty file. The rehearsal also compared the extracted bytes with the original. This does not prove a service restore.
+
+Both walkthroughs use captured tmux output and the actual Pair guard in isolated sessions. A test driver played both roles; the chat captions explain the decisions. Each step lasts ten seconds. The web server listened only on loopback. The backup exercise deliberately truncated a disposable copy. No production data was used. After each exercise the driver exited the dedicated shell and verified an empty register. In your own session, check jobs and nested logins first, then verify closure with `#status-hermes`.
 
 ## Set up once
 
@@ -24,11 +34,19 @@ Start a fresh chat. Where skill shortcuts are supported, use `/tbo-tmux-team-she
 
 > Use Team Shell. I am connected to the lab. Observe only and explain the last command.
 
-**Every launch still asks about unfinished sessions.** Mention any session missing from the list, even if detached or started before tracking began. A new task does not cancel an old one.
+## Start with two questions
+
+1. **Where shall we meet?** Use the Webapp terminal or name an authorized target as `user@host`. External pod attachment is available on request, not a third setup prompt.
+2. **What shall we do?** Guided Debugging is the default. Describe the problem or choose a different mode. Already supplied answers are not requested again.
+
+New sessions use **30 ms per character** without a speed prompt. A short Start summary covers tracking, scope and who closes the shell. Start does not hand over the keyboard or authorize a repair. Hermes checks the helper internally rather than asking you to certify a commit. Ask for the A4 sheet in chat if you want to print the controls.
+
+**Every launch checks the inventory.** When all entries are accounted for, there is no extra question. A missing register is not an empty register. Mention any session missing from the list, even if detached or started before tracking began. A new task does not cancel an old one.
 
 | Choice per session | What happens |
 | --- | --- |
 | Continue | Keep an active task open with its designated closer. Choose the pane to drive separately. |
+| Keep open | Explicitly retain the session under your responsibility. It stays on the follow-up list and is rechecked without another prompt. |
 | I will close it | You log out. Hermes checks that this session ended. |
 | Hermes will close it | Review the target, jobs, potential data loss and recovery options. Explicitly approve graceful logout in chat. |
 
@@ -36,12 +54,12 @@ Before starting, agree on a private, persistent [inventory](../post-setup/skills
 
 ## Choose where tmux runs
 
-**First session:** Ask for Team Shell, confirm there are no older sessions after checking the agreed locations, and approve a private register. Choose Webapp, Manual Enter and a task alias such as `logs`. Select yourself as closer. Confirm Start. After Hermes reserves the alias, follow its verified connection step in a clean terminal. Check the inventory now shows the attached session. Confirm the host, user and pane in chat and say “You can type the warning count in logs; I will press Enter.” A reservation alone is not a handoff.
+**First session:** Ask for Team Shell, confirm there are no older sessions after checking the agreed locations, and approve a private register. Choose Webapp, Manual Enter and a task alias such as `web`. Select yourself as closer. Confirm Start. After Hermes reserves the alias, follow its verified connection step in a clean terminal. Check the inventory now shows the attached session. Confirm the host, user and pane in chat and say “You can list the web root in web; I will press Enter.” A reservation alone is not a handoff.
 
 | Entry | How to join |
 | --- | --- |
 | Webapp | Open Terminal beside chat. Verify that it shares the approved host and account with the agent. |
-| External terminal → agent pod | Ask for the exact verified attach command for the current cluster, pod, container and user. Pod replacement can lose the session. |
+| External terminal → agent pod (on request) | Ask for the exact verified attach command for the current cluster, pod, container and user. Pod replacement can lose the session. |
 | Target host | Start a dedicated session there. Both parties need authorized access to its socket. If unavailable, run commands yourself and share sanitized results in chat. |
 
 Use the [setup guide](../post-setup/skills/optional/tbo-tmux-team-shell/references/session-setup.md) for command templates. Confirm the host, account and pane before handing over. Do not share a socket publicly or change its permissions to make this work.
@@ -50,8 +68,8 @@ Use the [setup guide](../post-setup/skills/optional/tbo-tmux-team-shell/referenc
 
 ### Pair mode: take turns at the same prompt
 
-1. Send `#mode-hermes pair` in chat. Choose the dedicated session and a short public alias, for example `alex`. The operator starts. A session-local bar stays visible: `TEAM SHELL | PAIR | DRIVER: ALEX | 100 ms | 2 sessions`. The count includes all registered entries, not just attached clients.
-2. At an empty prompt, ask “Count the warnings in demo.log; I will press Enter.” Send `#give-hermes` in chat. Wait for acknowledgment and `DRIVER: HERMES`. Hermes may type one agreed command. Over SSH you always submit it yourself.
+1. Send `#mode-hermes pair` in chat. Choose the dedicated session and a short public alias, for example `alex`. The operator starts. A session-local bar stays visible: `TEAM SHELL | PAIR | DRIVER: ALEX | 30 ms | 2 sessions`. The count includes all registered entries, not just attached clients.
+2. At an empty prompt, ask “List the files in the web root; I will press Enter.” Send `#give-hermes` in chat. Wait for acknowledgment and `DRIVER: HERMES`. Hermes may type one agreed command. Over SSH you always submit it yourself.
 3. When the bar returns to `ALEX` and Hermes confirms the handoff, check the line and press Enter. To take over earlier send `#take-hermes`. Wait for acknowledgment. The partial line stays in place. Check it before editing; do not press Enter blindly.
 4. You can now run your own checks. Give control back explicitly for another command. To leave Pair, ask for another mode at an idle boundary. The session returns to its inherited status line.
 
@@ -65,11 +83,11 @@ Use the [setup guide](../post-setup/skills/optional/tbo-tmux-team-shell/referenc
 | `#mode-hermes` | Choose `debug` (pause at findings), `teaching` (explain each step), `pair` (alternate), `observe` (no input) or `manual` (you submit). |
 | `#take-hermes` | Pair: request the keyboard for yourself. Wait for confirmation. |
 | `#give-hermes` | Pair: hand one agreed command to Hermes in chat. Not permission to make changes. |
-| `#speed-hermes 30`, `#speed-hermes reset` | Set milliseconds per character or restore 100 ms. Automatic Enter waits at least two seconds after typing. |
+| `#speed-hermes 100`, `#speed-hermes reset` | Slow down to 100 ms per character or reset to 30 ms. Automatic Enter waits at least two seconds after typing. |
 | `#explain-hermes` | Pause for an explanation. |
 | `#stop-hermes` | Hands off on detection. Wait for acknowledgment before typing. This does not interrupt a running command. |
 | `#continue-hermes` | Request handback. After Stop explicitly return control in chat and recheck the pane. |
 
 Prefer chat. At an idle interactive Bash prompt with comments enabled, a standalone marker can also be entered as a comment. Never type over another writer or into an application. Hermes checks markers on reads, not continuously. The helper serializes cooperating writers but does not control other clients, listen to chat or interpret shell comments. A marker can block further input even after handback: the guard rejects `-hermes` anywhere on the screen or in its bounded history. Prefer chat controls. Auto submission requires a separate checked step. Use Manual Enter if you need to intervene before submission. After lost context explicitly confirm the mode and hand back control.
 
-**Finished?** Detaching with Ctrl+B then D leaves the shell running. Check every session of the completed task, exit nested logins first and verify closure. Ask for a final list of other tasks, their open sessions and who will close them. After a crash, reconcile the register with live tmux metadata at the next launch.
+**Finished?** Detaching with Ctrl+B then D leaves the shell running. Check every session of the completed task. For sessions not explicitly retained, exit nested logins first and verify closure. A retained session is never reported as closed. If private tracking is unavailable, the decision remains pending. Ask for a final list of other tasks, their open sessions and who will close them. After a crash, reconcile the register with live tmux metadata at the next launch.
