@@ -1,0 +1,47 @@
+# MS8-02 — Team Shell acceptance record
+
+[Requirements and release gates](MS8_TEAM_SHELL.md) · [Manual](../docs/MANUAL_TEAM_SHELL.md) · [Catalog QA](SKILLS_QA.md)
+
+**Local working tree based on `8399d00`, not a release.** Linux, Python 3.14.9, tmux 3.5a. Disposable unprivileged Bash PTYs, private sockets and synthetic data; no real user terminal, remote host or Kubernetes access. The earlier GIF is a scripted illustration, not guard qualification.
+
+## Reproduction
+
+Use a trusted checkout, private scratch and an isolated runner without credentials or network. Review helper and fixtures first. Tests may terminate only their own disposable servers. Check skips; a missing tmux binary is not a pass.
+
+```sh
+python3 -B -m unittest discover -s tests -p test_team_shell.py -v
+python3 -B -m unittest discover -s tests -p test_skill_apply.py -k team_shell
+python3 -B -m unittest discover -s tests -p test_starter_selection.py -k optional
+python3 -I -B tests/check_skill_contributions.py post-setup/skills/optional
+```
+
+| IDs | Observed offline | Remaining acceptance |
+| --- | --- | --- |
+| TS01–03 | Reservations, cancellation and attached/detached inventory exercised. | Fresh chat, wizard and direct request, operator handback, all entry routes and host changes. |
+| TS04, TS06 | Literal manual line, two-second automatic delay, stop before Enter, stale token, control characters, partial input and synchronized panes exercised. | Real chat delivery delays, SSH echo, custom bindings and private login boundaries. |
+| TS05, TS07 | Competing claims, unsafe permissions, malformed and linked inventory, untracked socket, replacement server and stopped-claim recovery exercised. | Hard crash during persistence, container replacement and independent controller qualification. |
+| TS08 | No command body found in the manual test register. | Privileged log redaction and bounded history with an operator. |
+| TS09 | Two dedicated disposable servers: normal logout of one, refusal to clear a live server and survival of the second verified. | Nested hops, jobs and unsaved editor work require human confirmation. |
+| TS10 | Optional discovery, cancelled apply, file-for-file isolated install and privacy checker passed. | Installed discovery and controlled deployment are separate approvals. |
+| TS11 | Both A4 sheets rendered and visually inspected. Single-page size, selectable commands, reference path and version checked. | Physical print quality and offer in a freshly installed chat not tested. |
+| TS12 | A real attached tmux PTY showed ALEX → HERMES → ALEX. Tests cover takeover during typing, pending Enter, Stop priority, stale revision, parallel entries, custom status refusal and restoration. | No live operator or SSH handoff qualification. |
+
+Do not infer production readiness from a scenario description. Record regressions against the same environment and disclose any gaps before review. No unattended termination, no automatic repair and no bypass when a guard fails.
+
+## First candidate — rejected in independent review
+
+The initial helper suite passed 12 tests. The full run reported 776 tests, 12 failures, 6 errors and 2 skips. These totals do not establish safe operation. Two negative cases reused an already consumed claim, so their assertions did not establish the intended safeguards. Supersede the affected evidence before sign-off.
+
+| Gate | Required independent evidence before approval |
+| --- | --- |
+| TS04/07 | Stop survives recovery. Wrong revision or previous claim cannot clear it. A separate handback precedes a new claim. |
+| TS04/06 | Typing returns without Enter. A fresh chat and pane check precedes separate submission. Stop and line changes prevent submission. |
+| TS05/06 | No first byte for an impossible delay budget. Expiry during validation blocks the next send. Unknown inventory changes block further typing. |
+| TS05/07 | A stopped reservation can bind a verified server without enabling input. |
+| TS06 | Exercise unexpected user input and lost attachment separately, each with a fresh claim. Verify the actual line left in the pane. |
+
+## Corrected local candidate — offline evidence
+
+All 24 guard tests passed in the isolated lab. The independent static re-review cleared all six original blockers. Recovery now preserves Stop; resume is separate. Typing never submits. Pending submission expires, rechecks the context and cannot replay a lost response. Fresh-claim tests cover attachment loss and changed input independently. Unknown inventory, delayed validation past expiry and a stopped reservation are covered. The helper is cooperative: outside clients, SSH identity and chat delivery are not controlled by the lock.
+
+Full test discovery: 788 tests in 119.393 seconds, 12 failures, 6 errors, 2 skips. No new failing test names compared with `8399d00` (763 tests, 12 failures, 6 errors, 2 skips). The existing Persona, skill lock, Stock and transport failures remain unresolved; the large disk and native PDF fixtures were skipped. This is not a green full-suite result. Optional catalog validation and the isolated cancel/install byte comparison passed. The contribution checker reported zero findings. No live upgrade, remote login, privileged session or production recovery was tested.

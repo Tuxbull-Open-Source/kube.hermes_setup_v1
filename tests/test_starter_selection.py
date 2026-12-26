@@ -245,6 +245,7 @@ class Selection(unittest.TestCase):
         self.assertIn('tbo-ansible-galaxy-publishing', names)
         guides = {
             'tbo-installer-testing': ('scenario-matrix', 'worked-example', 'recovery-example'),
+            'tbo-tmux-team-shell': ('session-wizard', 'session-setup', 'controls', 'manual', 'examples', 'helper'),
             'tbo-git-publication-safety': ('publication-checks', 'reconciliation', 'practice-cases',
                                            'asset-verification'),
             'tbo-security-report-verification': ('coverage-and-counts', 'claims-and-delivery',

@@ -64,6 +64,24 @@ class Apply(test_skill_live.LiveFixture, unittest.TestCase):
         self.command('apply', 'y\n')
         self.assertEqual((other / 'SKILL.md').read_text(), 'private-example')
 
+    def test_team_shell_delivery_is_complete_and_optional(self):
+        name = 'tbo-tmux-team-shell'
+        self.command(keys='/tmux-team-shell\n \ni\ns\ny\n')
+        target = self.home / 'skills' / name
+        self.command('apply', 'n\n')
+        self.assertFalse(target.exists())
+        self.assertEqual(self.calls, 0)
+        self.command('apply', 'y\n')
+
+        def tree(root):
+            return {p.relative_to(root).as_posix(): p.read_bytes() for p in root.rglob('*') if p.is_file()}
+
+        files = tree(target)
+        self.assertEqual(files, tree(ROOT / 'post-setup/skills/optional' / name))
+        self.assertIn('scripts/team_shell.py', files)
+        self.assertIn('references/helper.md', files)
+        self.assertFalse((self.home / 'team-shell').exists())
+
     def test_roundtrip(self):
         self.command()
         self.assertFalse(self.skill.exists())

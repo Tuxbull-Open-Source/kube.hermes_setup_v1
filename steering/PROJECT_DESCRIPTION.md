@@ -512,6 +512,13 @@ transfer. No full rewrite, new TUI dependency or general-purpose framework.
 Verify both managers retain their MS7 controls and confirmation safeguards
 in full-screen and line modes. This refactoring does not block MS7.
 
+## MS8-02 — Team Shell
+
+Optional guided tmux sessions with explicit keyboard handoff, private inventory,
+parallel tasks and verified closeout. See [requirements, safeguards and delivery
+plan](MS8_TEAM_SHELL.md) and [acceptance evidence](MS8_TEAM_SHELL_QA.md).
+The protocol is not a background service or a grant of host access.
+
 ## Scope boundaries
 
 No automatic image upgrades, general reset/uninstall command, separate backup engine, identity-provider administration or model-provider setup. v0.3.0 includes reviewed maintenance changes and destructive clean restore through operator-managed Velero within the documented verification limits. Explicitly authorized test resets are separate operator actions. Do not equate local tests with live SSO, backup/recovery, multi-architecture or network-isolation acceptance.
