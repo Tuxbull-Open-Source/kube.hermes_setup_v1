@@ -21,6 +21,6 @@ Read only the dedicated, authorized pane and agreed recent interval. For “hist
 | Handoff is cancelled before acknowledgment | No new writer. The operator resolves the pending line and explicitly hands back control. |
 | The server restarts with a recycled session ID | The old identity is not reused. Keep the entry blocked until independently reconciled. |
 
-Open two synthetic sessions on a private server. Detach one. On a new invocation check both IDs, continue one and close the other with its assigned closer. Verify the survivor is unchanged. Repeat with an unreachable server and an interrupted reservation: neither is proof of closure. Close and verify the remaining lab session separately.
+Open two synthetic sessions on separate private servers. Detach one. On a new invocation check both IDs, continue one and close the other with its assigned closer. Verify the survivor is unchanged. Repeat with an unreachable server and an interrupted reservation: neither is proof of closure. Close and verify the remaining lab session separately.
 
 Use a disposable local tmux session, never a production shell. Check blank invocation versus direct task, all three connection instructions, manual and status, mode and speed selectors, 30 ms then reset, invalid speed, typed punctuation, SSH echo lag, operator takeover before Enter, stale markers, lost context and handback. Confirm that Stop overrides Continue in the same capture. Record what was actually observed; do not claim remote testing based on a local rehearsal.
