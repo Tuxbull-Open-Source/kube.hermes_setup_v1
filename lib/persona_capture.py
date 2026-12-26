@@ -7,6 +7,7 @@ import subprocess
 import persona_snapshot as ps
 import skill_catalog
 import skill_live
+import skill_runtime as rt
 from skill_transport import gateway
 import starter_copy
 from skill_selection import selected_files
@@ -33,8 +34,9 @@ def capture(app, root, c, *, note=None):
         catalog = dict.fromkeys(sorted(state.entries))
         before = skill_live.identity(app, c)
         image = c.get('image') or app.IMAGE
-        pinned = re.fullmatch(r'docker\.io/nousresearch/hermes-agent:v1\.0\.8@sha256:[0-9a-f]{64}', image)
-        if pinned and state.selection:
+        pin = re.fullmatch(r'docker\.io/nousresearch/hermes-agent:v([0-9]+\.[0-9]+\.[0-9]+)@sha256:[0-9a-f]{64}', image)
+        build = pin[1] if pin and pin[1] in rt.NATIVE_COMMITS else 'unsupported'
+        if build != 'unsupported' and state.selection:
             # Only attest a reproducible delivery, not a mere catalog match.
             match = re.fullmatch(r'complete:[0-9a-f]{32}:([a-z0-9-]+):([0-9a-f]{64})', before[0][3])
             if (match and match[1] == state.role and
@@ -42,7 +44,7 @@ def capture(app, root, c, *, note=None):
                 for name in state.selection:
                     catalog[name] = skill_catalog.digest(state.entries[name].files)
         raw = gateway(app, c, _program(), c['installation_id'], namespace, json.dumps(catalog),
-                      '1.0.8' if pinned else 'unsupported', timeout=60)
+                      build, timeout=60)
         if before != skill_live.identity(app, c):
             raise ValueError('Changed target')
         if not isinstance(raw, str) or len(raw) > ps.MAX_BYTES:

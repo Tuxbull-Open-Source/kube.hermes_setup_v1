@@ -39,7 +39,8 @@ def apply_stock(app, c, relative_path, action, expected):
                 'Expected one verified Stock package and Update or Reset.')
     try:
         result = _call(app, c, relative_path, action=action, expected=expected)
-        app.require(result.get('verified') is True and result['reference'] == expected['reference'] and
+        app.require(result.get('verified') is True and result['version'] == expected['version'] and
+                    result['reference'] == expected['reference'] and
                     result['installed'] == _result(expected, action) and result['baseline'] == expected['image_hash'],
                     'Stock read-back failed.')
         return result
@@ -54,7 +55,7 @@ def _result(info, action):
 
 def _validate_report(info):
     # Do not expose malformed paths or accept an incomplete preview as a plan.
-    _check(info['version'] == '1.0.8' and re.fullmatch('[a-f0-9]{64}', info['lock_id']))
+    _check(info['version'] in NATIVE_COMMITS and re.fullmatch('[a-f0-9]{64}', info['lock_id']))
     _check(all(re.fullmatch('[a-f0-9]{32}', info[k]) for k in ('baseline', 'image_hash', 'local_hash')))
     for key in ('installed', 'reference'):
         files, modes = info[key], info[key + '_modes']
@@ -70,7 +71,8 @@ def _validate_report(info):
 
 # Below this point the gateway runs with skill_runtime prepended, not the TBO writer.
 if __name__ != '__main__':
-    from skill_runtime import (directory, inspect_bundle, read, stock_digest, lock_state,
+    from skill_runtime import (NATIVE_COMMITS, qualified_build, directory, inspect_bundle, read,
+                               stock_digest, lock_state,
                                lock_identity, native_locks, verified_usage, safe_path,
                                declared_name, unresolved, EXCLUDED)
 
@@ -187,7 +189,7 @@ def _ownership(native, store, image, target):
            [image / target], reason)
 
 
-def _snapshot(native, store, image, path):
+def _snapshot(native, store, image, path, build_version):
     name = Path(path).name
     _ownership(native, store, image, Path(path))
     installed, local_hash, local_modes = _tree(store, path)
@@ -199,7 +201,8 @@ def _snapshot(native, store, image, path):
     _check(not any(k + '/' in image_modes for k in installed) and
            not any(k + '/' in local_modes for k in reference), 'File/directory collision.')
     extras, effects = _effects(installed, reference)
-    return dict(verified=True, path=path, lock_id=token, version='1.0.8', installed=installed, reference=reference,
+    return dict(verified=True, path=path, lock_id=token, version=build_version,
+                installed=installed, reference=reference,
                 local_only=extras, effects=effects, baseline=manifest[name], image_hash=image_hash,
                 local_hash=local_hash, inventory=refs[name], installed_modes=local_modes,
                 reference_modes=image_modes), manifest, refs
@@ -218,7 +221,7 @@ def _effects(installed, reference):
     return extras, effects
 
 
-def _replace(native, home, store, image, request, identity):
+def _replace(native, home, store, image, request, identity, build_version):
     import ctypes
     import fcntl
     import shutil
@@ -233,7 +236,7 @@ def _replace(native, home, store, image, request, identity):
         stack.callback(os.close, lock)
         _check(stat.S_ISREG(os.fstat(lock).st_mode) and os.fstat(lock).st_nlink == 1)
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        before, manifest, refs = _snapshot(native, store, image, path)
+        before, manifest, refs = _snapshot(native, store, image, path, build_version)
         _check(before == request['expected'], 'Stale Stock plan.')
         wanted = _result(before, action)
         modes = (before['installed_modes'] if action == 'Update' else {}) | before['reference_modes']
@@ -263,7 +266,7 @@ def _replace(native, home, store, image, request, identity):
             if key.endswith('/'):
                 (prepared / key).chmod(modes[key])
         _check(_tree(home / stage, name)[::2] == (wanted, modes))
-        _check(_snapshot(native, store, image, path) == (before, manifest, refs))
+        _check(_snapshot(native, store, image, path, build_version) == (before, manifest, refs))
         # RENAME_EXCHANGE keeps the displaced package as evidence until both
         # native writers (which may swallow errors) have passed read-back.
         exchange = ctypes.CDLL(None).renameat2
@@ -277,7 +280,7 @@ def _replace(native, home, store, image, request, identity):
         _check(native.read_reference_inventory(native._manifest_file()) == updated and
                native._read_manifest() == manifest)
         native._write_manifest(manifest | {name: baseline})
-        after, recorded, inventory = _snapshot(native, store, image, path)
+        after, recorded, inventory = _snapshot(native, store, image, path, build_version)
         _check(recorded == manifest | {name: baseline} and inventory == updated and
                after['installed'] == wanted and after['installed_modes'] == modes and
                after['reference'] == before['reference'] and after['reference_modes'] == before['reference_modes'])
@@ -300,8 +303,7 @@ def _gateway(home, image, identity, request):
     from tools import skills_sync as native
     from hermes_cli.version_info import get_version_info
     version = get_version_info()
-    _check(version.display_version == '1.0.8' and not version.dirty and
-           version.commit == 'a6a705983d77be85fa50121eb5f7768f4f6c321d' and
+    _check(qualified_build(version) and
            hashlib.sha256(Path(native.__file__).read_bytes()).hexdigest() ==
            'c98316c7b04af31eca79ad30c694e304d4314343408c57581da9a5339aa753ee',
            'Unsupported Hermes build.')
@@ -314,8 +316,8 @@ def _gateway(home, image, identity, request):
     _check(native._skills_dir() == store and native._get_bundled_dir() == image and
            native._manifest_file() == store / '.bundled_manifest')
     if 'action' in request:
-        return _replace(native, home, store, image, request, identity)
-    return _snapshot(native, store, image, request['path'])[0]
+        return _replace(native, home, store, image, request, identity, version.display_version)
+    return _snapshot(native, store, image, request['path'], version.display_version)[0]
 
 
 if __name__ == '__main__':

@@ -358,14 +358,34 @@ def lock_state(records, name):
     return value if type(value) is bool else None
 
 
+# This module is also sent as standalone source to an isolated gateway.
+NATIVE_COMMITS = {
+    '1.0.8': 'a6a705983d77be85fa50121eb5f7768f4f6c321d',
+    '1.1.1': '4f19896848cf7d09d934ec99c12f1c2e6c7de6ec',
+}
+_USAGE_DIGESTS = {
+    '1.0.8': 'a67d75cf06cd12db9090e715df7b23927e84c6b221db5c8f5ee3069181a5a684',
+    '1.1.1': 'b38f7c3f07d2f6e2a577cc545f5601cf61475bb0ed34286c1db1bfd840ec16fe',
+}
+
+
+def qualified_build(build):
+    return (build.dirty is False and build.display_version in NATIVE_COMMITS
+            and build.commit == NATIVE_COMMITS[build.display_version])
+
+
 def native_locks(home):
     # Qualified Linux implementation: strict reader, reentrant sidecar flock,
     # directory-name keys and atomic set_locked. Never load from profile paths.
     try:
         sys.path.extend(['/opt/hermes', '/opt/hermes/.venv/lib/python%d.%d/site-packages' % sys.version_info[:2]])
+        from hermes_cli.version_info import get_version_info
+        build = get_version_info()
+        if not qualified_build(build):
+            return None
         from tools import skill_usage, skill_lock
         for module, checksum in (
-                (skill_usage, 'a67d75cf06cd12db9090e715df7b23927e84c6b221db5c8f5ee3069181a5a684'),
+                (skill_usage, _USAGE_DIGESTS[build.display_version]),
                 (skill_lock, '65e6f9fdd75791bdf9396f0d053808bd15b08f2da2ce6608e2ab196c6d05392e')):
             path = Path(module.__file__)
             if path.parent != Path('/opt/hermes/tools') or hashlib.sha256(path.read_bytes()).hexdigest() != checksum:

@@ -198,17 +198,52 @@ def managed_policy(scope):
     return settings
 
 
-def qualify(root, home):
-    # Qualify the image implementation, not a version supplied by a snapshot.
+# Verify one coherent implementation, never a per-file union. The image is
+# trusted separately; these pins qualify the native read/write contract.
+_COMMON_MODULES = {
+    'hermes_cli/managed_scope.py': 'b4aa0e8d38f71cf6a02500f991d017e4b9a0afe3e95b64e834b96c6bcedceaee',
+    'hermes_constants.py': 'f3ba08baaca60aa0ad28afb6248ea91a3b6ccb8420b054ffa8e41f17093faa67',
+    'hermes_cli/config_backend.py': '572300e6f5da4aaf85b6ba99e9a76168b44f2806a799e1d219e247775442e45d',
+    'hermes_cli/config_effective.py': 'ff084d3bd9ec3f409559808ab0acf48f4bdbfa2248988cf2035c61556bdb06f0',
+    'hermes_cli/observability/shared_metrics_disabled.py': '6d8660f00d7b829414d0c20d8f8ec4edf56d4cc6ce50417638150ea5b645d795',
+    'hermes_cli/config_backend_selection.py': '85dfee076e898c9266ebc92656d2dc51f8fdd49d95f51bb20148a9805a49bb80',
+}
+_NATIVE_MODULES = {
+    '1.0.8': {  # NousResearch/hermes-agent a6a705983d77be85fa50121eb5f7768f4f6c321d
+        **_COMMON_MODULES,
+        'agent/skill_utils.py': '069e9b7031181ddd160b3beec70f032299b08173ef0a6bbf1c9ac94ede6b7320',
+        'hermes_cli/config.py': '66571b0ebbc77c5e4deaa81219f5cd03897b3a431f4d2aab136abd2f6036f6e2',
+        'hermes_cli/env_loader.py': '945811b95b923fca5a7710b3fac9250fdb5b5fea1c59e65ed63a9cce44857298',
+        'hermes_cli/skills_config.py': '1ae57ae896fc5d276919b870a37d436e4b593ff1a19c059f7c07931a7af8c072',
+        'hermes_cli/profiles_run_elsewhere.py': 'bec7a11b648daa70ea2a58361586807ab554585627b1585060577869f1592244',
+        'hermes_cli/config_defaults.py': 'a7d9f26a56fc7ac770f0e8ae7ea0f7597907f8d2bd4df88f2492e24d7a92381f',
+        'hermes_cli/config_worker_save.py': 'bc5f5b7c0b7b675da8d66e1c30b048c8ad58e55c3e620e6884d0b0e079273d64',
+    },
+    '1.1.1': {  # NousResearch/hermes-agent 4f19896848cf7d09d934ec99c12f1c2e6c7de6ec
+        **_COMMON_MODULES,
+        'agent/skill_utils.py': 'eba1dc5ffce18af748f68a68bec2b7f04ba704af6e6312b59cbf98ec307bfb6b',
+        'hermes_cli/config.py': 'f078ef880c99db5cbce12baed191a7e683a16940000d92204fc510213a859088',
+        'hermes_cli/env_loader.py': '59904c516cea8d486d723c5633a73e36350463455d0da11fc8728e9b4abd43ea',
+        'hermes_cli/skills_config.py': '5c9f3607200a3f5bf049b7237b5fd7745705ea91e39d44c398e184d7bf651be9',
+        'hermes_cli/profiles_run_elsewhere.py': 'a8302e79b636adf8aacacc12cd4184babb5e1c90b1a08201d12e88ce603ba3fb',
+        'hermes_cli/config_defaults.py': '47a25727e7e6c47f6b6ac8fedd5e58890ad16bb09e481b756fd50773d0e62df5',
+        'hermes_cli/config_worker_save.py': '1b3c0f24010dec866b4750e481d26b5d5867f6269d8cfed8218c136964d2e050',
+    },
+}
+
+
+def qualify_modules():
     require(sys.flags.isolated and sys.flags.no_site and sys.dont_write_bytecode)
-    for relative, digest in (
-            ('agent/skill_utils.py', '069e9b7031181ddd160b3beec70f032299b08173ef0a6bbf1c9ac94ede6b7320'),
-            ('hermes_cli/config.py', '66571b0ebbc77c5e4deaa81219f5cd03897b3a431f4d2aab136abd2f6036f6e2'),
-            ('hermes_cli/env_loader.py', '945811b95b923fca5a7710b3fac9250fdb5b5fea1c59e65ed63a9cce44857298'),
-            ('hermes_cli/skills_config.py', '1ae57ae896fc5d276919b870a37d436e4b593ff1a19c059f7c07931a7af8c072'),
-            ('hermes_cli/managed_scope.py', 'b4aa0e8d38f71cf6a02500f991d017e4b9a0afe3e95b64e834b96c6bcedceaee'),
-            ('hermes_constants.py', 'f3ba08baaca60aa0ad28afb6248ea91a3b6ccb8420b054ffa8e41f17093faa67')):
-        require(hashlib.sha256((Path('/opt/hermes') / relative).read_bytes()).hexdigest() == digest)
+    try:
+        observed = {path: hashlib.sha256((Path('/opt/hermes') / path).read_bytes()).hexdigest()
+                    for path in _NATIVE_MODULES['1.0.8']}
+    except FileNotFoundError as exc:
+        raise ValidationError('Missing native Hermes module') from exc
+    require(observed in _NATIVE_MODULES.values())
+    return observed
+
+
+def qualify(root, home):
     require(home.resolve() == home and os.path.samestat(home.stat(), os.fstat(root)))
     require(not any(os.environ.get(key) for key in ('HERMES_PLATFORM', 'HERMES_SESSION_PLATFORM',
                                                      'PYTEST_CURRENT_TEST')))
@@ -532,15 +567,19 @@ def skills(root, stack, request, plan, home, policy):
 
 
 def prepare(root, stack, home, installation_id, request):
+    native = request['skills'] or request['activation']
+    modules = qualify_modules() if native else None
     operation = request.get('operation_id')
     require(operation is None or (isinstance(operation, str) and re.fullmatch('[a-f0-9]{32}', operation)))
     for key in ('before', 'incoming'):
         require(request[key]['format'] == 'hermes-persona' and request[key]['schema'] == 1)
     policy = read(root, 'config.yaml', 524288)
     plan = components(root, request)
-    verify = skills(root, stack, request, plan, home, policy) if request['skills'] or request['activation'] else None
+    verify = skills(root, stack, request, plan, home, policy) if native else None
 
     def check(finished=False):
+        if modules is not None:
+            require(qualify_modules() == modules)
         require(read(root, '.hermes-setup-id', 64) == installation_id.encode())
         if 'config.yaml' not in plan:
             require(read(root, 'config.yaml', 524288) == policy)
