@@ -5,6 +5,8 @@ import subprocess
 import sys
 import unittest
 from unittest.mock import patch
+
+import native_fixture
 from urllib.parse import urlencode
 
 from test_skill_live import LiveFixture, ROOT, app
@@ -17,7 +19,8 @@ def unpack(case, args, data):
     case.assertEqual(args[:-1], ('exec', '-i', 'deployment/gateway', '-c', 'gateway', '--',
                                  '/opt/hermes/.venv/bin/python', '-I', '-S', '-B', '-c'))
     case.assertEqual(int(data[:8], 16), len(data[8:]))
-    return json.loads(data[8:])
+    source, argv, body = json.loads(data[8:])
+    return native_fixture.native_source(source), argv, body
 
 
 class Transport(LiveFixture, unittest.TestCase):
@@ -50,6 +53,7 @@ class Transport(LiveFixture, unittest.TestCase):
                 patch.object(app, 'kube', side_effect=self.gateway):
             view = skill_live.load_view(app, ROOT, self.c)
             name = 'tbo-installer-testing'
+            self.assertIn('Install', view.choices(name), 'Check native lock qualification before dispatch')
             view.choose(name, 'Install')
             skill_apply.dispatch(app, self.c, view)
             self.assertEqual((self.home / 'skills' / name / 'SKILL.md').read_bytes(),

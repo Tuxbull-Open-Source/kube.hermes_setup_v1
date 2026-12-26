@@ -504,7 +504,15 @@ and record verification separately in [MS7 QA](MS7_QA.md).
 
 ## MS8-01 — Shared manager UI components
 
-**Deferred to Milestone 8.** Incrementally share navigation, tables, terminal
+**In progress — overview, actions and inspection exercised live.** Match the Skill Manager in
+both information hierarchy and keyboard interaction, not just shortcuts.
+Review the actual full-screen views side by side before acceptance. See the
+[visual contract](PERSONA_QA.md#visual-acceptance-ms8-01).
+
+Both managers use `setup_screen.session`, `tui_layout` and
+`skill_compare` for terminal sessions, layout and comparison. See the
+[Persona verification matrix](PERSONA_QA.md) for acceptance boundaries.
+Continue to share navigation, tables, terminal
 resizing, scrolling, status colours, search, filters, menus, confirmations,
 file browsing and diff rendering between Skill Manager and Persona Manager.
 Keep skill provenance and updates separate from snapshot validation and

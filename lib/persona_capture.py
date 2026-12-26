@@ -5,7 +5,9 @@ import re
 import subprocess
 
 import persona_snapshot as ps
+import maintenance_release
 import skill_catalog
+import skill_inspect
 import skill_live
 import skill_runtime as rt
 from skill_transport import gateway
@@ -23,6 +25,24 @@ def _program():
                         f'exec({source!r}, module.__dict__)'])
     program.append(Path(__file__).with_name('persona_probe.py').read_text(encoding='utf-8'))
     return '\n'.join(program)
+
+
+def _installer_version(root):
+    # Local checkout evidence only, not a publication check or a gateway claim.
+    try:
+        git = skill_inspect._git
+        if git(root, 'rev-parse', '--show-toplevel') != str(Path(root).resolve()):
+            return None
+        commit = git(root, 'rev-parse', 'HEAD')
+        if not re.fullmatch(r'(?:[0-9a-f]{40}|[0-9a-f]{64})', commit):
+            return None
+        if git(root, 'status', '--porcelain', '--untracked-files=normal', '--ignore-submodules=none'):
+            return None
+        tags = [t for t in git(root, 'tag', '--points-at', commit).splitlines()
+                if len(t) <= 128 and maintenance_release.version(t)]
+        return tags[0].removeprefix('v') if len(tags) == 1 else None
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
 
 
 def capture(app, root, c, *, note=None):
@@ -55,8 +75,9 @@ def capture(app, root, c, *, note=None):
         doc['note'] = note
         # Only the version from the identity-checked image, never its registry.
         version = re.search(r':v?([0-9]+\.[0-9]+\.[0-9]+)(?:@sha256:[0-9a-f]{64})?$', image)
-        if version and doc.get('capabilities') is not None:
-            doc['capabilities']['hermes_version'] = version[1]
+        if doc.get('capabilities') is not None:
+            doc['capabilities']['installer_version'] = _installer_version(root)
+            doc['capabilities']['hermes_version'] = version[1] if version else None
         ps.encode_snapshot(doc)  # Final schema, integrity and formatted byte limit including note.
         return doc
     except (OSError, ValueError, TypeError, KeyError, subprocess.SubprocessError, app.InputError):

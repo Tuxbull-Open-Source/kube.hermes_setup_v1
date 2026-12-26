@@ -6,6 +6,8 @@ import subprocess
 import tempfile
 import unittest
 
+import native_fixture
+
 from test_ms1 import CONFIG, app
 from test_skill_transport import unpack
 from skill_transport import frame
@@ -42,7 +44,7 @@ class Stock(unittest.TestCase):
     def run_python(self, code, *args, data=None):
         env = dict(HOME=str(self.home), HERMES_HOME=str(self.home),
                    HERMES_BUNDLED_SKILLS=str(self.image), HERMES_OPTIONAL_SKILLS=str(self.home / 'optional'))
-        return subprocess.run([PYTHON, '-ISB', '-c', code, *args], env=env, cwd=self.home,
+        return subprocess.run([PYTHON, '-ISB', '-c', native_fixture.native_source(code), *args], env=env, cwd=self.home,
                               input=data, text=True, capture_output=True, check=True, timeout=20).stdout
 
     def sync(self):

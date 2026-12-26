@@ -104,9 +104,23 @@ does not disable a skill, and cannot freeze native synchronization at startup.
 
 ## Persona Manager
 
-In the interactive persona menu use Enter to inspect, Space for actions and Esc
-to return. Use the displayed C or X shortcut for Copy or Delete; Enter alone does
-not choose these operations. Review the separate confirmation prompts.
+The layout follows Skill Manager. The left footer shows actions and the right
+shows status. **Configured** means the settings file exists, not that the
+agent responded. **O** in the overview sorts by Newest, Namespace, Store, Size
+or Skills. **Space** opens actions for the selected file. Check its store and
+filename before any action. Start with **Enter** to inspect a local snapshot
+without contacting a gateway.
+Use **/** to search, **F** to cycle All, Setup and Global, and **Esc** to
+clear the filter or leave a menu. In the action menu, **V** inspects and
+**O** compares with another snapshot. **D** compares with the current agent;
+**I** starts import review. These last two actions require a live destination.
+Opening the menu does not confirm a write.
+
+**C** copies to the opposite store without overwriting an existing file.
+**X** requests deletion; check the store and filename before typing the exact
+confirmation. Enter alone does not choose Copy or Delete. Identical filenames
+in Setup and Global can refer to different snapshots. If a selected file
+changes, refresh and inspect it again instead of retrying blindly.
 
 Use `./maintenance.sh persona manage` for the Setup and Global stores on the
 machine running the installer. **E** exports, **Enter** inspects and **Space**
@@ -138,6 +152,18 @@ activation and memory limits requires a supported, digest-pinned Hermes image
 (1.0.8 or 1.1.1) and a matching native implementation. If the target
 cannot supply that evidence, affected skills or memory files are blocked.
 Check the preview before scheduling downtime, especially on newer images.
+A missing native memory limit is not an unlimited allowance. Do not copy limits
+from a different image, change adapter checksums or bypass a blocked write.
+Use offline inspection while the destination adapter is being qualified.
+
+The import preview distinguishes current, requested and expected activation.
+A clean checkout with one release tag can supply the installer version;
+otherwise it may be unknown. Version notices do not override compatibility
+checks. Inspect the private package diff before individually confirming a
+replacement. An incomplete diff is not consent. If every incoming file already
+matches and only the destination has extra files, changing activation preserves
+those files and the existing activity counters. Missing source components
+leave destination files intact.
 
 1. Run import from the **destination** checkout. Choose Migration or Clone.
    Clone skips the source `memories/USER.md` by default. Review whole-file

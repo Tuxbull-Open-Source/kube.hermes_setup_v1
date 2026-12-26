@@ -5,6 +5,8 @@ import subprocess
 import unittest
 from unittest.mock import patch
 
+import native_fixture
+
 import test_skill_apply
 from test_skill_transport import unpack
 from skill_transport import frame
@@ -167,6 +169,7 @@ class Locks(unittest.TestCase):
         return self.child(args[-1], data=frame(code, argv, body))
 
     def child(self, code, *args, data=None):
+        code = native_fixture.native_source(code)
         return subprocess.run(['/opt/hermes/.venv/bin/python', '-I', '-S', '-B', '-c', code, *args],
                               input=data, capture_output=True, text=True, timeout=15, check=True,
                               cwd=self.home, env={'HOME': str(self.home), 'HERMES_HOME': str(self.home)}).stdout

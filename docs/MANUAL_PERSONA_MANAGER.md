@@ -12,9 +12,9 @@ From the installer directory, run:
 
 ![Select the lab snapshot, open Actions, inspect its summary, then return to the list and quit.](images/persona-inspect.gif)
 
-The illustration uses two synthetic snapshots in a **responsive preview**. This checkout ships the classic interface. Both show the same read-only evidence.
+The illustration uses two synthetic snapshots in the responsive interface. Older checkouts and compact menus may show the classic labels.
 
-| Step | Classic | Responsive preview |
+| Step | Classic | Responsive |
 | --- | --- | --- |
 | Select with ↑ or ↓ | Check `>` and the store and filename | Check `>` and `Selected:` below the table |
 | Press Space | Look for `> [V] Inspect` | Match `> V Details` on the left with `Inspect:` on the right and `Enter Select` below |

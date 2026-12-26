@@ -8,6 +8,7 @@ from collections import Counter
 from setup_screen import session
 from skill_catalog import digest
 import skill_layout
+from tui_layout import paint
 
 
 def preview(view):
@@ -122,21 +123,6 @@ def listing(view, query, mode='All', order='Name'):
         known.sort(key=lambda row: view.metadata[row[0]][field], reverse=order != 'Least used')
         rows = known + missing
     return rows
-
-
-def paint(screen, lines, width):
-    if not screen:
-        print('\n'.join(line for line, style in lines))
-        return
-    styles = dict(screen.colors, title=screen.c.A_BOLD, cursor=screen.c.A_REVERSE,
-                  muted=screen.c.A_DIM)
-    rendered = []
-    for line, style in lines:
-        attr = styles.get(style, 0)
-        if style == 'cursor' and line.lstrip().startswith('> ') and ' | ' in line:
-            attr = (line.index('>'), line.index(' | '), attr)
-        rendered.append((line, attr))
-    screen.draw(rendered, width)
 
 
 CHANGES = {

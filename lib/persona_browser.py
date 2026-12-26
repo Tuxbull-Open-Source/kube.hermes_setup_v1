@@ -8,7 +8,7 @@ import sys
 import persona_snapshot as ps
 import skill_compare as sc
 from setup_screen import session
-from tui_layout import fit, footer, search
+from tui_layout import _wrap, cells, fit, footer, paint, search
 
 
 def inspect_snapshot(doc, *, json_output=False, size=None, nested=False):
@@ -57,10 +57,31 @@ def _show(screen, lines, width):
         print('\n'.join(lines))
 
 
+def _chrome(title, operation, controls, state, h, w):
+    head = [(fit(title, w), 'title')]
+    if h >= 10:
+        head.insert(0, (fit(' TBO PERSONA MANAGER / ' + operation, w), 'title'))
+    if w >= 95 and h >= 13:
+        split = min(54, w // 2)
+        actions = ['ACTIONS', *_wrap(' | '.join(controls), split - 3)]
+        status = ['STATUS  ' + state[0], *state[1:]]
+        # Keep the action and status columns aligned even with wide characters.
+        foot = []
+        for i in range(5):
+            left = actions[i] if i < len(actions) else ''
+            right = status[i] if i < len(status) else ''
+            line = ' ' + left + ' ' * (split - cells(left) - 2) + '│ ' + right
+            foot.append((fit(line, w), 'title' if not i else 'review' if i == 3 else ''))
+    else:
+        lines = footer(' | '.join(controls), ' | '.join(state), w, min(4, h-3))
+        foot = [(line, 'muted' if i == 0 else '') for i, line in enumerate(lines)]
+    return head, foot
+
+
 def _menu(screen, title, entries, open_item=None, *, header=(), filters=(), orders=None,
-          shortcuts=None, hint='Enter private text', status='', root=False):
+          shortcuts=None, hint='Enter private text', status='', root=False, compact='', tone=None):
     """Keep the parent's viewport alive while browsing a selected child."""
-    index = anchor = None
+    index = anchor = retain = None
     mode = order = 0
     query = ''
     while True:
@@ -78,15 +99,19 @@ def _menu(screen, title, entries, open_item=None, *, header=(), filters=(), orde
         controls = []
         state = []
         if filters:
-            controls.append('F filter')
+            controls.append('F Filter' if screen else 'F filter')
             state.append('Filter: ' + active)
         if orders:
             name = list(orders)[order]
             rows.sort(key=lambda item: orders[name](item[1]))
-            controls.append('O sort')
+            if retain is not None:
+                pos = next(i for i, item in enumerate(rows) if item[1] is retain)
+                anchor = (len(header) + pos, 0)
+                retain = None
+            controls.append('O Sort' if screen else 'O sort')
             state.append('Order: ' + name)
         if entries or query:
-            controls.append('/ search')
+            controls.append('/ Search' if screen else '/ search')
         if query:
             state.append('Search: ' + query)
         # Preserve the logical row and character offset when wrapping changes.
@@ -116,15 +141,23 @@ def _menu(screen, title, entries, open_item=None, *, header=(), filters=(), orde
             state.insert(0, f'{index+1}/{len(body)}')
         if status:
             state.append(status)
-        foot = footer(' | '.join(controls), ' | '.join(state), w, min(4, h-3))
-        room = h - 1 - len(foot)
-        start = min(max(0, index - room // 2), max(0, len(body) - room))
-        lines = [title]
-        lines.extend(('> ' if i == index else '  ') + item[0]
-                     for i, item in enumerate(body[start:start + room], start))
         if screen:
-            lines.extend([''] * (room+1-len(lines)))
-        _show(screen, [*lines, *foot], w)
+            caption = compact if compact and cells(title) > w else title
+            head, foot = _chrome(caption, 'COMPARE' if compact else 'INSPECT', controls, state, h, w)
+        else:
+            head = [(title, '')]
+            foot = [(line, '') for line in footer(' | '.join(controls), ' | '.join(state), w, 4)]
+        room = h - len(head) - len(foot)
+        start = min(max(0, index - room // 2), max(0, len(body) - room))
+        lines = head
+        for i, (text, _, number, _) in enumerate(body[start:start + room], start):
+            style = 'muted'
+            if number >= len(header) and rows:
+                style = tone(*rows[number - len(header)][1:]) if tone else ''
+            lines.append(('> ' + text, 'cursor') if i == index else ('  ' + text, style))
+        if screen:
+            lines.extend([('', '')] * (h - len(lines) - len(foot)))
+        paint(screen, lines + foot, w + 1)
         key = _key(screen)
         if key in ('\x1b', 'b') and root:
             if query or mode:
@@ -149,16 +182,19 @@ def _menu(screen, title, entries, open_item=None, *, header=(), filters=(), orde
         elif key == 'o' and orders:
             order = (order + 1) % len(orders)
             index = None
+            retain = selected if screen else None
         else:
             index += {'up': -1, 'k': -1, 'down': 1, 'j': 1, 'pgup': -room, 'pgdn': room,
                       'home': -len(body), 'end': len(body)}.get(key, 0)
             anchor = body[max(0, min(index, len(body)-1))][2:]
 
 
-def _viewer(screen, title, diff):
+def _viewer(screen, title, diff, *, compact=''):
     view = sc.Viewer(diff)
     styles = sc._styles(screen) if screen else {}
-    hunks = any(line.style == 'hunk' for line in diff.lines)
+    if screen:
+        styles.update(screen.colors, title=screen.c.A_BOLD, muted=screen.c.A_DIM)
+    hunks = bool(view.hunks)
     while True:
         h, w = _dimensions(screen)
         if h < 6 or w < 31:
@@ -175,13 +211,24 @@ def _viewer(screen, title, diff):
             status += ' | ' + view.message
         if view.query:
             status += ' | Search: ' + view.query
-        foot = footer(actions, status, w, min(3, h-3))
-        room = h - 1 - len(foot)
+        private = 'Private | ' + title
+        if screen:
+            if compact and cells(private) > w:
+                private = 'Private | ' + compact
+            head, foot = _chrome(private, 'DIFF' if compact or hunks else 'TEXT', actions.split(' | '),
+                                 status.split(' | '), h, w)
+        else:
+            head = [(fit(private, w), 'warning')]
+            foot = [(line, 'note') for line in footer(actions, status, w, 3)]
+        room = h - len(head) - len(foot)
         page = view.page(w, room)
-        rows = [[(fit('Private | ' + title, w), 'warning')], *page]
+        rows = [[line] for line in head] + page
         if screen:
             rows.extend([[]] * (room-len(page)))
-        rows.extend([(line, 'note')] for line in foot)
+            if w >= 95 and h >= 13:
+                extent = f'Rows {view.index+1}-{view.index+len(page)}/{len(view.rows)}'
+                foot[0] = (fit(foot[0][0] + '  ' + extent, w), 'title')
+        rows.extend([line] for line in foot)
         sc._draw(screen, rows, styles)
         key = _key(screen)
         if key in ('enter', 'cancel'):
@@ -220,7 +267,9 @@ def _skills(screen, doc):
     entries = [(f"{s['path']}  {s['source']}  {ps.package_status(s)}", s, s['source']) for s in doc['skills']]
     return _menu(screen, 'Persona > Exported skills', entries, lambda s: _skill(screen, s),
                  filters=('All', 'Stock', 'TBO', 'Hub', 'Custom'), hint='Enter details and files',
-                 orders={'Name': lambda s: s['path'].split('/')[-1], 'Source': lambda s: s['source'],
+                 tone=lambda s, _: {'complete': 'ready', 'limited': 'review', 'blocked': 'locked'}[ps.package_status(s)],
+                 orders={'Name': lambda s: (s['path'].split('/')[-1].casefold(), s['path']),
+                         'Source': lambda s: s['source'],
                          'Path': lambda s: s['path'], 'Size': lambda s: -sum(f['size'] for f in s['files'])})
 
 
@@ -230,12 +279,15 @@ def _inspect(screen, doc, info, *, nested=False):
     caps = doc.get('capabilities') or {}
     deps = [(key + ': ' + json.dumps(caps[key], ensure_ascii=False) if caps.get(key) is not None
              else key + ': Unknown', None, '') for key in ('os', 'arch', 'toolsets', 'addons', 'mcp')]
+    def counts(values):
+        return '  '.join(f'{key}: {value}' for key, value in sorted(values.items())) or 'none'
+
     header = [f"{info['format']} schema {info['schema']} | {info['namespace']} | {info['size']} B",
               f"Exported {info['exported_at']} | Hermes {_value(info['hermes_version'])} | "
               f"Installer {_value(info['installer_version'])}",
               f"Components: {info['components']} | Missing: {', '.join(info['missing_components']) or 'none'}",
-              f"Skills: {info['skills']} {info['sources']} | Scripts: {info['scripts']}",
-              f"Omissions: {info['omissions']} | Limited: {info['limited']} | Blocked: {info['blocked']}",
+              f"Skills: {info['skills']} {counts(info['sources'])} | Scripts: {info['scripts']}",
+              f"Omissions: {counts(info['omissions'])} | Limited: {info['limited']} | Blocked: {info['blocked']}",
               'Valid | SHA-256 OK does not establish trust. Use a private terminal.']
     _menu(screen, 'Persona | Read-only export evidence | ' + info['namespace'], [], header=header, root=not nested,
           hint='S skills M memory D dependencies', shortcuts={
@@ -347,6 +399,14 @@ def _comparison(left, right):
     yield from _dependencies(left.get('capabilities') or {}, right.get('capabilities') or {})
 
 
+def _comparison_tone(_, state):
+    if state in ('Conflict', 'Removed'):
+        return 'locked'
+    if state in ('Modified', 'Unknown', 'Excluded'):
+        return 'review'
+    return 'ready' if state == 'Added' else 'muted'
+
+
 def compare_snapshots(left, right, *, json_output=False, live=False, nested=False):
     for doc in (left, right):
         ps.validate_snapshot(doc)
@@ -360,12 +420,14 @@ def compare_snapshots(left, right, *, json_output=False, live=False, nested=Fals
                           'differences': differences}, sort_keys=True))
     else:
         with _terminal() as screen:
-            _menu(screen, direction, entries, lambda item: _diff(screen, item, direction),
-                  filters=_FILTERS, hint='Enter private file diff', status=f'Differences: {differences}', root=not nested)
+            compact = 'First -> Live agent' if live else 'First -> Second snapshot'
+            _menu(screen, direction, entries, lambda item: _diff(screen, item, direction, compact),
+                  filters=_FILTERS, hint='Enter private file diff', status=f'Differences: {differences}',
+                  root=not nested, compact=compact, tone=_comparison_tone)
     return 0
 
 
-def _diff(screen, selection, direction):
+def _diff(screen, selection, direction, compact=''):
     row, old, new = selection
     # Persona trees have no Stock/TBO reference. Reuse the bounded unified
     # line generator but not the live manager's provenance labels or policy.
@@ -387,4 +449,5 @@ def _diff(screen, selection, direction):
                 break
             remaining -= cost
             lines.append(line)
-    return _viewer(screen, direction, sc.Diff(tuple(lines), any(x.style == 'warning' for x in lines)))
+    diff = sc.Diff(tuple(lines), any(x.style == 'warning' for x in lines))
+    return _viewer(screen, direction, diff, compact=compact)

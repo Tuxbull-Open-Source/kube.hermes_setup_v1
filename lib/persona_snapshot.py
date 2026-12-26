@@ -257,9 +257,11 @@ def exclusion_reason(path):
             return 'cache'
         if part in ('project', 'projects', 'workspace', 'workspaces'):
             return 'project'
-        if (part in ('.ssh', '.aws', '.kube', '.env', '.netrc', '.npmrc', '.git-credentials', 'secrets')
-                or part.startswith(('.env.', 'id_rsa', 'id_ed25519', 'id_ecdsa', 'kubeconfig',
-                                    'credentials.', 'secrets.', 'config.private.'))
+        if (part in ('.ssh', '.aws', '.kube', '.env', '.netrc', '.npmrc', '.git-credentials',
+                     'auth.json', 'proxy_token', '.docker', '.gnupg', '.azure', '.pypirc', '.password-store')
+                or re.fullmatch(r'\.?(?:credentials?|secrets?|tokens?|passwords?|api[_-]?keys?|service[_-]?account)'
+                                r'(?:\..*)?', part, re.DOTALL)
+                or part.startswith(('.env.', 'id_rsa', 'id_ed25519', 'id_ecdsa', 'kubeconfig', 'config.private.'))
                 or part.endswith(('.pem', '.key', '.p12', '.pfx'))):
             return 'credentials'
     return None

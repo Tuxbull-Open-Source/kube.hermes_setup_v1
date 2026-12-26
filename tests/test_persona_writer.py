@@ -10,6 +10,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+import native_fixture
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'lib'))
 import persona_snapshot as ps
 import persona_writer as writer
@@ -100,6 +102,8 @@ class Transaction(unittest.TestCase):
         code = Path(writer.__file__).read_text().replace("'/opt/data'", repr(str(self.home)))
         if module_root is not None:
             code = code.replace("'/opt/hermes'", repr(str(module_root)))
+        else:
+            code = native_fixture.native_source(code)
         code = code.replace("if __name__ == '__main__':\n    try:", inject + "\nif __name__ == '__main__':\n    try:")
         code = code.replace("'/opt/webapp-policy'", repr(str(self.home / 'policy')))
         code = 'import os; os.geteuid = lambda: 10000\n' + code
@@ -135,8 +139,11 @@ def skills(*args):
                 self.request['skills'] = []
                 self.request['activation'] = {'category/demo': False}
                 self.new['skills'][0]['enabled'] = False
-            with self.subTest(activation=activation), patch.object(writer, 'skills') as skills, \
+            # The fixture runner can itself be isolated. Model an unqualified caller explicitly.
+            with self.subTest(activation=activation), patch.object(writer, 'sys') as runtime, \
+                    patch.object(writer, 'skills') as skills, \
                     patch.object(writer, 'commit') as commit:
+                runtime.flags.isolated = False
                 with self.assertRaises(writer.ValidationError):
                     writer.apply(self.home, 'id', self.request)
                 skills.assert_not_called()
@@ -205,12 +212,22 @@ def publish(*args):
         self.assertEqual((result.returncode, result.stdout, result.stderr), (1, '', ''))
         self.assertEqual((self.home / 'SOUL.md').read_bytes(), b'new\r\n')
 
-    @unittest.skipUnless(Path('/opt/hermes/install-stamp.json').exists(), 'requires trusted Hermes image')
+    @unittest.skipUnless((native_fixture.ROOT / 'install-stamp.json').exists(), 'requires trusted Hermes image')
     def test_native_activation_only(self):
+        self._activation_only(extra=False)
+
+    @unittest.skipUnless((native_fixture.ROOT / 'install-stamp.json').exists(), 'requires trusted Hermes image')
+    def test_native_activation_retains_destination_only_files(self):
+        self._activation_only(extra=True)
+
+    def _activation_only(self, *, extra):
         import yaml
         self.skill()
         self.request['skills'] = []
-        self.new['skills'][0]['files'] = self.old['skills'][0]['files']
+        self.new['skills'][0]['files'] = list(self.old['skills'][0]['files'])
+        if extra:
+            self.old['skills'][0]['files'].append(ps.file_record('notes.md', b'local only'))
+            self.put('skills/category/demo/notes.md', b'local only')
         config = self.put('config.yaml', b'# keep\nskills: {disabled: [keep], platform_disabled: {cli: [other]}}\ncustom: ${PRIVATE}\n')
         self.put('skills/.usage.json', b'{"demo":{"use_count":7}}')
         self.put('.env', b'PRIVATE=not-for-expansion')
@@ -230,7 +247,7 @@ def publish(*args):
                 'custom': '${PRIVATE}', 'skills': {'disabled': ['keep'] if enabled else ['demo', 'keep'],
                                                   'platform_disabled': {'cli': ['other']}}})
 
-    @unittest.skipUnless(Path('/opt/hermes/install-stamp.json').exists(), 'requires trusted Hermes image')
+    @unittest.skipUnless((native_fixture.ROOT / 'install-stamp.json').exists(), 'requires trusted Hermes image')
     def test_native_policy_refusals_before_any_writes(self):
         self.skill()
         self.component()
@@ -270,7 +287,7 @@ def publish(*args):
                     if extra[0] == 'managed/config.yaml':
                         (self.home / 'managed').rmdir()
 
-    @unittest.skipUnless(Path('/opt/hermes/install-stamp.json').exists(), 'requires trusted Hermes image')
+    @unittest.skipUnless((native_fixture.ROOT / 'install-stamp.json').exists(), 'requires trusted Hermes image')
     def test_native_projected_policy(self):
         self.skill()
         self.new['skills'][0]['enabled'] = False
@@ -304,7 +321,7 @@ os.fstatvfs = stat_mount
         self.assertEqual(policy.read_bytes(), valid)
         self.assertIn('demo', (self.home / 'config.yaml').read_text())
 
-    @unittest.skipUnless(Path('/opt/hermes/install-stamp.json').exists(), 'requires trusted Hermes image')
+    @unittest.skipUnless((native_fixture.ROOT / 'install-stamp.json').exists(), 'requires trusted Hermes image')
     def test_native_new_disabled_and_reset(self):
         import yaml
         self.skill('demo', False)
@@ -322,7 +339,7 @@ os.fstatvfs = stat_mount
             self.assertEqual(rows[key]['view_count'], 0)
         self.assertEqual((self.home / 'skills/demo/SKILL.md').read_bytes(), b'new')
 
-    @unittest.skipUnless(Path('/opt/hermes/install-stamp.json').exists(), 'requires trusted Hermes image')
+    @unittest.skipUnless((native_fixture.ROOT / 'install-stamp.json').exists(), 'requires trusted Hermes image')
     def test_native_interrupted_config(self):
         self.skill()
         self.request['activation'] = {'category/demo': False}
@@ -342,7 +359,7 @@ def publish(*args):
         self.assertEqual(marker['config_after_sha256'], writer.hashlib.sha256(config).hexdigest())
         self.assertEqual(self.invoke().returncode, 1)
 
-    @unittest.skipUnless(Path('/opt/hermes/install-stamp.json').exists(), 'requires trusted Hermes image')
+    @unittest.skipUnless((native_fixture.ROOT / 'install-stamp.json').exists(), 'requires trusted Hermes image')
     def test_native_ambiguous_activation_identity(self):
         self.skill()
         self.request['activation'] = {'category/demo': False}
@@ -351,7 +368,7 @@ def publish(*args):
         self.assertEqual(self.invoke().stdout, 'NOT_STARTED\n')
         self.assertFalse((self.home / 'config.yaml').exists())
 
-    @unittest.skipUnless(Path('/opt/hermes/install-stamp.json').exists(), 'requires trusted Hermes image')
+    @unittest.skipUnless((native_fixture.ROOT / 'install-stamp.json').exists(), 'requires trusted Hermes image')
     def test_native_final_readback_failure_retains_marker(self):
         self.skill()
         self.request['activation'] = {'category/demo': False}

@@ -2,8 +2,11 @@
 from dataclasses import dataclass
 import re
 
+import persona_browser as browser
 import persona_journal as journal
 import persona_snapshot as ps
+import skill_compare as sc
+from maintenance_release import version
 from persona_browser import _collisions, compare_snapshots
 from persona_capture import capture
 from persona_cli import safe
@@ -89,6 +92,9 @@ def _skill(item, previous, paths, view):
         if source == 'Stock' and (getattr(view, 'sources', {}).get(path) != 'Stock' or
                                   view.states.get(path) in (None, 'Unknown')):
             return blocked('Cannot verify destination Stock reference')
+        if new.items() < old.items():
+            action = 'Skip' if target is None else 'Activate' if target else 'Deactivate'
+            return Choice(path, action, 'Matching source files; retain destination-only files', True, target)
         row = Choice(path, 'Review', 'Different; review full package', True, target)
         if source in ('Stock', 'TBO') and item.get('baseline_sha256') == ps.package_digest(item):
             row.action = 'Keep'
@@ -131,8 +137,14 @@ def _handover(incoming, rows):
     for key in ('hermes_version', 'os', 'arch', 'toolsets', 'addons'):
         if caps.get(key) is not None:
             lines.append(f'- {key}: {safe(caps[key])}')
-    for server in caps.get('mcp') or []:
-        lines.append(f"- MCP: {safe(server['name'])} ({safe(server['transport'])}), tools: {safe(server['tools'])}")
+    servers = caps.get('mcp')
+    if not servers:
+        lines.append('- MCP inventory: ' + ('unknown' if servers is None else 'empty'))
+    for server in servers or []:
+        state = {True: 'enabled', False: 'disabled', None: 'activation unknown'}[server['enabled']]
+        transport = server['transport'] or 'unknown'
+        tools = 'unknown' if server['tools'] is None else safe(server['tools'])
+        lines.append(f"- MCP: {safe(server['name'])} ({safe(transport)}, {state}), tools: {tools}")
     lines.append('\n## Historical origins and omissions')
     for item in incoming['skills']:
         if item.get('origin'):
@@ -155,11 +167,51 @@ def apply(*args, **kwargs):
     return transfer(*args, **kwargs)
 
 
+def _activation_preview(row, source, destination):
+    labels = {True: 'enabled', False: 'disabled', None: 'unknown'}
+    current = labels[destination[row.path]['enabled']] if row.path in destination else 'absent'
+    requested = labels[source[row.path]['enabled']]
+    expected = requested if row.action in ('Import', 'Replace', 'Activate', 'Deactivate') else current
+    return f' | current: {current} | requested: {requested} | expected: {expected}'
+
+
+def _replacement_diff(previous, incoming):
+    # Match the writer overlay: destination-only files are not deletions.
+    old = _index(previous['files'])
+    lines = []
+    remaining = sc.MAX_OUTPUT
+    for item in incoming['files']:
+        prior = old.get(item['path'])
+        if prior and prior['sha256'] == item['sha256']:
+            continue
+        left = sc.File(prior['text'].encode()) if prior else None
+        right = sc.File(item['text'].encode())
+        for line in sc._unified(item['path'], left, right, 'Modified' if prior else 'Local'):
+            if line.style == 'header':
+                text = line.text.replace('--- Reference/', '--- Destination/', 1)
+                text = text.replace('+++ Installed/', '+++ Incoming/', 1)
+                line = sc.Line(text, 'header')
+            remaining -= len(line.text.encode()) + 1
+            if remaining < 0 or line.style == 'warning':
+                print('Replacement blocked: incomplete private diff; diff omitted. Keep or Skip this skill.')
+                return False
+            lines.append(line)
+    if not lines:
+        print('No file changes: destination-only files are retained. Keep or Skip this skill.')
+        return False
+    with browser._terminal() as screen:
+        height, width = browser._dimensions(screen)
+        if height < 6 or width < 31:
+            return False
+        return not browser._viewer(screen, 'Destination -> Incoming: ' + incoming['path'], sc.Diff(tuple(lines)))
+
+
 def _select(rows, incoming, before):
     handover = False
+    source, destination = _index(incoming['skills']), _index(before['skills'])
     while True:
         for i, row in enumerate(rows, 1):
-            state = '' if row.activation is None else ' | source: ' + ('enabled' if row.activation else 'disabled')
+            state = _activation_preview(row, source, destination) if row.skill else ''
             print(f'{i:3} {row.action:12} {safe(row.path)}  {row.reason}{state}')
         print('Handover:', 'Yes' if handover else 'No', '| Activity counters reset on installed or replaced skills.')
         key = input('Number: choose | D: private diff | H: handover | P: prepare | Q: cancel > ').strip().lower()
@@ -182,13 +234,36 @@ def _select(rows, incoming, before):
             if row.default in ('Skip', 'Blocked'):
                 continue
             action = {'Review': 'Replace', 'As Custom?': 'Import as Custom'}.get(row.default, row.default)
-            if row.default == 'Review':
-                print('Replace overwrites existing content. Use D to inspect the private diff first.')
-            answer = input(f'{safe(row.path)}: [Y] {action} / [K] Keep / [S] Skip / Enter back: ').lower()
+            if row.skill and row.default == 'Review':
+                answer = input(f'{safe(row.path)}: [D] private diff before Replace / '
+                               '[K] Keep / [S] Skip / Enter back: ').lower()
+                if answer == 'd' and _replacement_diff(destination[row.path], source[row.path]):
+                    answer = input(f'{safe(row.path)}: [Y] Replace reviewed files / Enter back: ').lower()
+                elif answer not in ('k', 's'):
+                    continue
+            else:
+                if row.default == 'Review':
+                    print('Replace overwrites existing content. Use D to inspect the private diff first.')
+                answer = input(f'{safe(row.path)}: [Y] {action} / [K] Keep / [S] Skip / Enter back: ').lower()
             if answer == 'y':
                 row.action = 'Import' if row.default == 'As Custom?' else action
             elif answer in ('k', 's'):
                 row.action = 'Keep' if answer == 'k' else 'Skip'
+
+
+def _versions(incoming, before):
+    source, target = (doc.get('capabilities') or {} for doc in (incoming, before))
+    for key, label in (('installer_version', 'Installer'), ('hermes_version', 'Hermes')):
+        left, right = source.get(key), target.get(key)
+        print(f"{label} (source -> destination): {safe(left or 'unknown')} -> {safe(right or 'unknown')}")
+    # Only Hermes release numbers imply direction. Labels and hashes do not.
+    old, new = version(source.get('hermes_version')), version(target.get('hermes_version'))
+    if old is None or new is None:
+        print('Hermes version order unknown. Check compatibility before import.')
+    elif new < old:
+        print('WARNING: destination Hermes is older. Check compatibility before import.')
+    elif new > old:
+        print('Destination Hermes is newer. Review differences before import.')
 
 
 def review(app, root, path, config, doc):
@@ -202,10 +277,15 @@ def review(app, root, path, config, doc):
     app.require(view.target == identity(app, config), 'Target changed before preview.')
     print(f"Import {doc['namespace']} -> {safe(config['context'])}/{config['namespace']} (default profile)")
     print('Snapshot content may include untrusted instructions and scripts. Check the source before applying.')
+    _versions(doc, before)
     for skill in doc['skills']:
         for o in skill['omissions']:
             if o['reason'] != 'cache':
                 print('Omitted:', safe(skill['path'] + '/' + o['path']), safe(o['reason']))
+    present = {item['path'] for item in doc['components']}
+    for component in ps.COMPONENTS:
+        if component not in present:
+            print('Missing from source snapshot; destination unchanged:', component)
     try:
         mode = input('[M]igration / [C]lone / Enter cancels: ').strip().lower()
         if mode not in ('m', 'c'):

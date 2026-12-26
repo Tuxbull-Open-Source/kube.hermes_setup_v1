@@ -47,6 +47,45 @@ def footer(actions, status, width, limit=2):
     return lines
 
 
+def paint(screen, lines, width):
+    if not screen:
+        print('\n'.join(line for line, style in lines))
+        return
+    styles = dict(screen.colors, title=screen.c.A_BOLD, cursor=screen.c.A_REVERSE,
+                  muted=screen.c.A_DIM)
+    rendered = []
+    for line, style in lines:
+        attr = styles.get(style, 0)
+        if style == 'cursor' and line.lstrip().startswith('> ') and ' | ' in line:
+            attr = (line.index('>'), line.index(' | '), attr)
+        rendered.append((line, attr))
+    screen.draw(rendered, width)
+
+
+def action_widths(w):
+    pad = ' ' * min(7, max(0, (w - 70) // 2))
+    left_width = 30 if w >= 84 else 16
+    right_width = w - len(pad) - left_width - 4
+    return pad, left_width, right_width
+
+
+def action_columns(left, right, w, h, shortcuts):
+    """Top-aligned actions and read-only context; keep focus and navigation visible."""
+    pad, left_width, right_width = action_widths(w)
+    focus = next((i for i, (_, style) in enumerate(left) if style == 'cursor'), 0)
+    first = max(0, focus - max(0, h - 2))
+    left = left[first:]
+    rows = []
+    for i in range(min(h - 1, max(len(left), len(right)))):
+        label, style = left[i] if i < len(left) else ('', '')
+        info = right[i] if i < len(right) else ''
+        label = fit(label, left_width)
+        space = ' ' * (left_width - cells(label))
+        rows.append((f'{pad}{label}{space} | {fit(info, right_width)}', style))
+    rows.append((fit(pad + shortcuts, w - 1), 'muted'))
+    return rows
+
+
 def search(screen):
     """Edit a transient query without leaving curses or modifying the active search."""
     query = ''
