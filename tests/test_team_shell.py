@@ -53,6 +53,10 @@ class TeamShell(unittest.TestCase):
         self.display = master
         self.addCleanup(os.close, master)
         try:
+            if hasattr(self, 'dimensions'):
+                import termios
+                width, height = self.dimensions
+                termios.tcsetwinsize(slave, (height + 1, width))  # tmux status row
             proc = subprocess.Popen(['tmux', '-S', str(self.root / (name + '.sock')),
                                      'attach-session', '-t', '=' + name], cwd=self.home,
                                     stdin=slave, stdout=slave, stderr=slave, env=self.env)
@@ -518,4 +522,185 @@ class TeamShell(unittest.TestCase):
             self.call('stop', 'logs')
             self.assertEqual(job.result().returncode, 2)
         self.assertEqual(self.screen(), 'lab$ a')
+        self.assertEqual(self.call('status')['sessions']['logs']['guard'], 'stopped')
+
+    def test_attendance_private_boundary(self):
+        module = runpy.run_path(str(SCRIPT))
+        server = module['Server'](type('Root', (), {'root': self.root})(), 'logs')
+        server.cursor = (5, 6, 90, 24, 4)
+        server.history_limit = 2000
+        server.pane = '%0'
+        server.run = mock.Mock(return_value='lab$ ' + '\n' * 17)
+        server.line('lab$ ', None, floor=10)
+        server.run.assert_called_once_with('capture-pane', '-p', '-N', '-t', '%0', '-S', '6')
+        server.cursor = (5, 0, 90, 24, 0)
+        with self.assertRaises(module['Refused']):
+            server.line('lab$ ', None, floor=10)
+        self.assertEqual(server.run.call_count, 1)
+
+    def test_attendance_cannot_pin_local_or_unverified_ssh(self):
+        self.start()
+        rev = str(self.call('status')['revision'])
+        self.call('attend', 'logs', rev, data={'prompt': 'lab$ '}, deny=True)
+        self.assertEqual(self.screen(), 'lab$')
+        self.assertEqual(str(self.call('status')['revision']), rev)
+
+    def test_attendance_matches_exact_ssh_process_client_and_prompt(self):
+        mod = runpy.run_path(str(SCRIPT))
+        server = mod['Server'](type('Root', (), {'root': self.root})(), 'logs')
+        server.cmd = 'ssh'
+        server.client = mock.Mock(return_value='42:77:%0:ssh:18:92')
+        server.cursor = (5, 6, 90, 24, 4)
+        server.line = mock.Mock()
+        row = {}
+        with self.assertRaises(mod['Refused']):
+            server.route(row)
+        for prompt in ('Password: ', 'Token: ', 'admin# ', 'lab$ \n'):
+            with self.assertRaises(mod['Refused']):
+                server.attend(row, prompt)
+        server.attend(row, 'lab$ ')
+        self.assertNotIn('lab$', json.dumps(row))
+        self.assertEqual(server.route(row, 'lab$ '), server.client())
+        server.cursor = (5, 6, 65, 24, 4)
+        with self.assertRaises(mod['Refused']):
+            server.route(row, 'lab$ ')
+        server.cursor = (5, 6, 90, 24, 4)
+        with self.assertRaises(mod['Refused']):
+            server.route(row, 'different$ ')
+        server.client.return_value = '42:77:%0:ssh:19:92'
+        with self.assertRaises(mod['Refused']):
+            server.route(row)
+        server.cmd = 'bash'
+        with self.assertRaises(mod['Refused']):
+            server.route(row)
+
+    def test_persona_navigation_rejects_dialogs_and_mutations(self):
+        mod = runpy.run_path(str(SCRIPT))
+        main = ('Persona Manager | 1 snapshots | Offline\n> Setup lab  1 skills  8 B  demo.json\n'
+                'Enter Inspect | Space Actions | Up/Down | / Search | F Filter | Q Quit  1/1 | Filter: All')
+        actions = ('Persona > Actions > Setup/demo.json\n> [V] Inspect\n  [X] Delete\n'
+                   'Esc back | Enter selects | Up/Down  1/2')
+        permit = mod['persona_key']
+        for key in ('Up', 'Down', 'Space', 'Enter', 'q'):
+            self.assertEqual(permit(main, key), key)
+        self.assertEqual(permit(actions, 'Escape'), 'Escape')
+        for note in ('password policy', 'confirmed', 'my-hermes'):
+            self.assertEqual(permit(main.replace('demo.json', note), 'Down'), 'Down')
+        self.assertEqual(permit(actions, 'Enter'), 'Enter')
+        for screen, key in [(main, 'x'), (actions, 'Tab'), (actions, 'Space'),
+                            (main + '\nPassword: ', 'Enter'), (main + '\n#stop-hermes', 'Down'),
+                            (actions.replace('[V] Inspect', '[X] Delete'), 'Enter'),
+                            (actions.replace('[V] Inspect', '[C] Copy to Setup'), 'Enter'),
+                            (main.replace('> Setup', '> Invalid:'), 'Enter'),
+                            ('Enter to confirm', 'Enter'), (main, 'Enter; Escape')]:
+            with self.assertRaises(mod['Refused']):
+                permit(screen, key)
+
+    def test_persona_panel_layouts(self):
+        mod = runpy.run_path(str(SCRIPT))
+        permit = mod['persona_key']
+        wide = """ TBO PERSONA MANAGER     | TARGET       | INVENTORY
+ LOCAL / SNAPSHOTS       | Configured   | 2 snapshots | 2 shown
+ Invalid: 0              | Not queried  | Setup: 2  Global: 0
+  STORE   NAMESPACE   EXPORTED UTC         SKILLS  SIZE        NOTE
+> Setup   alpha       2026-01-01 10:30:00  0       189 B
+  Setup   beta        2026-01-01 10:30:00  0       189 B
+ Selected: Setup/alpha.json
+ ACTIONS                               │ STATUS  1/2
+ ↑↓ Move  / Search  F Filter  O Sort   │ Filter: All
+ Enter Inspect  Space Actions          │ Order: Newest
+ E Export   Esc Clear  Q Quit          │ Valid"""
+        narrow = """ TBO PERSONA MANAGER
+ Offline | 2 snapshots | 2 shown
+ Setup: 2  Global: 0  Invalid: 0
+  STORE   NAMESPACE      DATE UTC
+> Setup   alpha          2026-01-01
+ Selected: Setup/alpha.json
+ 1/2  Filter: All
+ Order: Newest  Valid
+ Enter Inspect  Space Actions
+ ↑↓ / Search F Filter O Sort Q Quit"""
+        actions = """ TBO PERSONA MANAGER / ACTIONS
+       Inspection       | Setup/alpha.json
+       > V Details      |
+         O File diff    | Inspect:
+       Storage          | Inspect memory, skills and capabilities offline.
+         C Copy         |
+         X Delete       |
+         B Back         |
+       Enter Select   Esc/B/Q Back   Up/Down or J/K"""
+        inspect = """ TBO PERSONA MANAGER / INSPECT
+Persona | Read-only export evidence | alpha
+> hermes-persona schema 1 | alpha | 189 B
+ ACTIONS                                         │ STATUS  1/6
+ Esc back | S skills M memory D dependencies     │
+ Q quit | J/K PgUp/Dn                            │
+                                                 │
+                                                 │"""
+        for screen in (wide, narrow):
+            for key in ('Down', 'Space', 'Enter', 'q'):
+                self.assertEqual(permit(screen, key), key)
+        back = actions.replace('> V Details', '> B Back').replace('Inspect:', 'Back:')
+        for screen in (actions, back):
+            for key in ('Up', 'Down', 'Enter', 'Escape'):
+                self.assertEqual(permit(screen, key), key)
+        self.assertEqual(permit(inspect, 'Escape'), 'Escape')
+        for bad in (wide.replace('│ Valid', '│ Invalid'), wide.replace('> Setup', '> Global'),
+                    narrow.replace('Space Actions', 'E Export'), wide + '\nPassword:',
+                    wide.replace('  Setup   beta', '> Setup   beta'), actions.replace('Inspect:', 'Delete:'),
+                    actions.replace('Enter Select', 'X Delete'), inspect,
+                    *(actions.replace('> V Details', '> ' + name) for name in
+                      ('X Delete', 'C Copy', 'I Import preview', 'D Live diff', 'O File diff'))):
+            with self.assertRaises(mod['Refused']):
+                permit(bad, 'Enter')
+        for bad in (wide.splitlines()[0], wide.replace('STATUS', 'unknown'),
+                    inspect.replace('/ INSPECT', '/ DIFF'), actions + '\nDo you confirm?'):
+            with self.assertRaises(mod['Refused']):
+                permit(bad, 'Down')
+
+    def start_manager(self):
+        self.env['LC_ALL'] = 'C.UTF-8'
+        self.start()
+        entry = self.home / 'lab.py'
+        lib = Path(__file__).resolve().parents[1] / 'lib'
+        entry.write_text(f"import sys, pathlib; sys.path.insert(0, {str(lib)!r})\n"
+                         "import persona_manager as pm\n"
+                         "pm.ps.list_snapshots = lambda **kw: [dict(store='Setup', namespace='lab', "
+                         "path=pathlib.Path('lab.json'), valid=True, note='', exported_at='today', "
+                         "skills=1, size=6)]\n"
+                         "pm.manage(None, pathlib.Path('.'), pathlib.Path('absent'))\n")
+        self.mux('logs', 'send-keys', '-t', '%0', sys.executable + ' -IB lab.py', 'Enter')
+        for _ in range(120):
+            if 'Space Actions' in self.screen():
+                break
+            time.sleep(.025)
+        self.assertIn('Space Actions', self.screen())
+
+    def test_manager_menu_is_bound_and_one_use(self):
+        self.start_manager()
+        self.call('claim', 'logs', 'driver', 'auto', deny=True)
+        self.call('menu', 'logs', 'driver', 'x', deny=True)
+        turn = self.call('menu', 'logs', 'driver', 'Space')
+        proof = {'claim': turn['claim']}
+        self.call('press', 'logs', data=proof, deny=True)
+        self.assertNotIn('lab.json', (self.root / 'inventory.json').read_text())
+        time.sleep(2)
+        self.call('press', 'logs', data=proof)
+        self.call('press', 'logs', data=proof, deny=True)
+        self.assertRegex(self.screen(), r'^(?:Persona > Actions > | TBO PERSONA MANAGER / ACTIONS)')
+        turn = self.call('menu', 'logs', 'driver', 'Enter')
+        self.mux('logs', 'send-keys', '-t', '%0', 'Down')
+        time.sleep(2)
+        self.call('press', 'logs', data={'claim': turn['claim']}, deny=True)
+        self.assertRegex(self.screen(), r'^(?:Persona > Actions > | TBO PERSONA MANAGER / ACTIONS)')
+
+    def test_manager_stop_and_recovery(self):
+        self.start_manager()
+        turn = self.call('menu', 'logs', 'driver', 'Space')
+        rev = str(self.call('stop', 'logs')['revision'])
+        time.sleep(2)
+        self.call('press', 'logs', data={'claim': turn['claim']}, deny=True)
+        self.assertIn('Space Actions', self.screen())
+        proof = self.call('recovery-id', 'logs', rev)
+        self.call('recover', 'logs', rev, data=proof)
         self.assertEqual(self.call('status')['sessions']['logs']['guard'], 'stopped')

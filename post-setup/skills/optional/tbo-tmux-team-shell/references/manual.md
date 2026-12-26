@@ -10,7 +10,7 @@ On any help request, show the following compact reference in the user's language
 | --- | --- |
 | Webapp (default) | Open Terminal beside chat. At a fresh prompt create a dedicated session with the [reserved socket procedure](helper.md) or attach to the agreed existing one. `-f /dev/null` only skips tmux configuration on a new server. It does not isolate shell startup files, history or inherited environment. Use a sanitized environment and a clean shell with history disabled before sharing. |
 | Pod (explicit request only) | From the management host use the verified `kubectl exec` command for the agent pod and session owner. |
-| Target | After approval and reservation on the authorized host start a dedicated tmux session and tell the agent which host, socket and session to use. |
+| Target | You guide the session to the agreed host privately from the dedicated Webapp pane. Hermes never connects for you. |
 
 **Chat or a free shell prompt** — use chat while either person is typing, a command is running, or an application is open. Markers are not native tmux commands. At a verified interactive Bash prompt with comments enabled, enter a marker alone as a comment and press Enter. Tell the agent in chat to check if it is idle. No always-on listener. Shell markers can block further guarded typing while in scrollback. Prefer chat. Recovery does not release Stop; explicit handback and separate resume are required.
 
@@ -34,15 +34,17 @@ On any help request, show the following compact reference in the user's language
 #manual-hermes           Alias for manual
 ```
 
-**Remote work:** Before starting, agree on visible one-shot SSH from verified local Bash or an independently approved guard at the target. No automatic Enter inside interactive SSH. No silent mode changes. See [routes](session-setup.md#remote-execution).
+**Remote work:** Choose **Logged in**, **Stay local** or **Cancel**. No viewing or input during login, including scrollback. Clear the display yourself and keep private scrollback outside the shared view. Confirm host, user, OS, clean empty Bash, normal echo, no immediate bindings and the exact non-secret prompt. Hand over explicitly when ready. Hermes checks identity first. Debug and Teaching then continue visible reads and safe Persona Manager steps without asking at each line. No silent mode changes. See [routes](session-setup.md#remote-execution).
 
 **Manual Enter:** After every complete line choose **Enter pressed** only after you submit, or **Correction** and describe the edit in free text. Hermes checks what actually ran and never presses action keys. In Observe, you do everything at the terminal; advice comes in chat, one fenced command at a time. Summary or documentation is optional.
+
+**Interrupted input:** You handle unfinished lines. Once the old writer is confirmed dead, releasing its claim leaves Stop on. Hand back explicitly to resume.
 
 **Closeout:** Agree on private session tracking before starting. Detach is not logout. Verify closure of every dedicated task shell against the actual tmux server. Explicitly retained sessions remain tracked for follow-up. A disconnected host remains unverified.
 
 **Default tmux keys:** Ctrl+B then D detaches; Ctrl+B then [ enters scrollback; Q leaves copy mode with default bindings. Do not press Q in a running application unless you intend its own Quit action.
 
-**Safety:** Automatic Enter waits at least two seconds regardless of speed. In Manual Enter the agent must leave submission to you. Stop wins; no timing guarantee. Writes, including preparation, require specific approval. A root prompt is not change approval.
+**Safety:** Automatic Enter or a guarded menu key waits at least two seconds regardless of speed. In Manual Enter the agent must leave submission to you. Stop wins; no timing guarantee. Writes, including preparation, require specific approval. A root prompt is not change approval.
 
 ## Print handoff
 

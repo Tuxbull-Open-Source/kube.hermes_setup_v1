@@ -2,7 +2,17 @@
 
 [Requirements and release gates](MS8_TEAM_SHELL.md) · [Manual](../docs/MANUAL_TEAM_SHELL.md) · [Catalog QA](SKILLS_QA.md)
 
-## Skill 0.4.0 — installer base `3d36603`
+## Skill 0.5.0 — installer base `48ed723`
+
+On Linux with tmux 3.5a, Python 3.13 and Paramiko 5.1.0, run `python3 -B -m unittest discover -s tests -p 'test_team_shell*.py'`. Use an unprivileged lab with loopback, OpenSSH and PTYs. Check skips explicitly. The interactive test needs Python 3.11+ for `termios.tcsetwinsize`.
+
+- 37 guard tests and one interactive SSH test passed. The latter used a private temporary directory, disposable keys, a real OpenSSH client and a loopback PTY. No external accounts, profiles or production systems. Snapshot storage was replaced with two in-memory documents, not the manager or its inspector.
+- Layout regression: the old guard refused the first Down in the responsive overview. The complete interactive SSH test passed on the bundled classic manager (120×24) and separately on a reviewed, unmerged responsive manager (55×12, 80×16, 120×24 offline and 217×48 configured using a dummy file). The latter is not bundled by this PR. No live agent action was requested. The test verifies the actual PTY size, Actions → Details → Inspect and direct Inspect. Static cases reject ambiguous rows, mismatched labels and mutating selections.
+- To repeat the additional compatibility run in an isolated test process, import `AttendedShell` from `tests/test_team_shell_attended.py` with `tests` on the module path. Set its `manager_lib` class attribute to the absolute `Path` of a trusted candidate `lib`, `dimensions` to `(width, height)` and `configured` to the desired boolean before running the case. The standard test uses only this checkout.
+- TS13–15: automatic input was refused before handoff. Two commands ran without operator Enter, including delayed echo. The real curses menu accepted Down, Up, Space, Escape, Enter to Inspect, Escape and quit. A disallowed key was refused. Stop with a claim required recovery, separate resume and fresh attendance before a further read. The fixture verified its tmux server exited.
+- Review cases included pane resize, changed selection, private row boundary, stale input and marker-like words in notes. These checks do not prove remote trust, replace explicit change approval or qualify arbitrary TUIs. Chat dialog rendering and the deployment-specific login were not tested.
+
+## Historical skill 0.4.0 — installer base `3d36603`
 
 Run the commands below with Python 3.10+ and Linux tmux. For the optional SSH case use a test interpreter with Paramiko and the OpenSSH client. The fixture binds only loopback, uses an ephemeral in-memory server key pinned in the private lab, accepts only two fixed reads and does not use a real account or saved client credentials.
 

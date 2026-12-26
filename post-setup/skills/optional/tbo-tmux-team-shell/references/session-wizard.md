@@ -14,16 +14,24 @@ Ask one question at a time in this order. Skip every answered field, including c
 2. **Goal** — “What should we establish or learn?” Accept free text, including setup only. Clarify only consequential scope gaps; no diagnostics on setup alone.
 3. **Meeting point** — “Where shall we meet?” Offer **Webapp** (recommended) or **user@host** (free text; request the exact authorized identity only if missing). Distinguish the shared terminal from the destination being investigated. External pod attachment is an explicit access variant, not another wizard choice.
 
-For remote Debug or Teaching, explain [execution routes](session-setup.md#remote-execution) before Start. Offer visible one-shot SSH from verified local Bash or an independently approved target-local setup where feasible. Flag any interactive SSH limitation now. Resolve only necessary choices; do not silently change mode or destination. In Observe use an existing agreed view or ask the operator for sanitized evidence; no setup probes.
+The operator always navigates privately, even when the meeting point names a host. Ask for the exact destination if ambiguous; never look for candidates. For remote work use [operator-led login](session-setup.md#remote-execution). No access automation. In Observe use only agreed passive evidence or sanitized excerpts.
 
-Keep explicit session speed overrides. Otherwise use 30 ms per character without asking. Only bare `#speed-hermes` opens its selector (30, 100, 200 or custom 1–1000). Verify guard provenance internally, not by asking the operator to certify code.
+Keep explicit speed overrides; otherwise use 30 ms per character. Only bare `#speed-hermes` opens its selector (30, 100, 200 or custom 1–1000). Verify guard provenance internally.
 
 ## One Start summary
 
-Combine the choices into a single approval: mode, goal and limits, meeting point, destination and route, session/pane or proposed alias, ownership, speed and Enter policy, recording off, private tracking, closer and closeout. Identify any specific proposed preparation writes, their location, effects and recovery; omit them if not needed. Offer **Start**, **Edit**, **Help** or **Cancel**. Edit only requested fields; help preserves selections. Do not ask for serial confirmations of unchanged choices.
+Use one localized Start card/menu, at most five short rows **including choices**. No second summary, plumbing checklist, command dump or repeated setup. Example for an existing registered session:
 
-Start authorizes only the described scope and explicitly itemized setup, not other writes, privileged access or a keyboard handoff. Require separate specific approval for any additional preparation, change or agent logout. Recheck an existing attachment instead of duplicating it. Otherwise provide one verified join step when authorized. Wait for attachment and explicit handoff before typing. In Observe the operator keeps control.
+```text
+Debug · Check mail queue counts only
+Webapp · mail1 · You log in privately
+You close · Hermes may update private session tracking
+After handoff: verify identity, then read counts
+Start | Edit | Help | Cancel
+```
+
+Adapt the action, scope, closer and minimum permission to the actual case. In Observe: advice only, no setup or input. In Manual Enter: you submit. For new sessions name only necessary setup, e.g. “Allow private tracking + Stop for lab1; remove after verified close.” If exact location, effects or recovery need clarification, resolve that specific approval before writing. Recording stays off. Start grants only listed setup and scope, never keyboard control, privileged access, task writes or logout. Obtain separate specific change approval. Edit just the requested field; Help preserves choices. Reuse an existing verified attachment or give one approved join step. Then wait for the operator.
 
 ## Direct entry
 
-Skip the checklist for concrete tasks. “Already connected, just watch” means Observe. “Debug Postfix, I will press Enter” means Manual Enter. “history 100” requests bounded observation only. Interpret `webapp`, `pod`, `target=HOST`, `speed=30` and mode names as preferences, not shell arguments. Ask only for missing decisions and obtain any required setup approval once, not again for each read. Never interpolate unchecked values.
+Skip the checklist for concrete tasks. “Already connected, just watch” means Observe. “Debug Postfix, I will press Enter” means Manual Enter. “history 100” requests only agreed post-handoff evidence, never private history. Interpret `webapp`, `pod`, `target=HOST`, `speed=30` and mode names as preferences, not shell arguments. Ask only for missing decisions and obtain any required setup approval once, not again for each read. Never interpolate unchecked values.
