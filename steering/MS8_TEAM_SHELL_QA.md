@@ -4,22 +4,7 @@
 
 ## Skill 0.5.0 — installer base `48ed723`
 
-### Documentation follow-up after #52 — comparison with `390928f`
-
-The [Persona Manager walkthrough](../docs/MANUAL_TEAM_SHELL.md#teaching-lab-inspect-a-snapshot-in-persona-manager) shows the responsive preview, not a new installer build. The new GIF uses a disposable tmux lab with two synthetic snapshots. Both one-page A4 sheets distinguish `[V] Inspect` from `V Details` and `Inspect:`. The installer, optional skill and tests are unchanged.
-
-**Full discovery was not green.** On Debian 13, Python 3.14.9 and Hermes 1.1.1, the baseline and documentation checkout produced the same sorted failure and error IDs. No additional failing tests were observed.
-
-| `python3 -B -m unittest discover -s tests -v` | Run | Passed | Failures | Errors | Skipped |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Main `390928f` | 802 | 781 | 12 | 6 | 3 |
-| Documentation candidate | 802 | 781 | 12 | 6 | 3 |
-
-The matched runs used temporary homes, read-only sources, network restrictions, a short scratch path, `TERM=dumb` and `PDF_CREATE` pointing to the trusted native renderer. The native PDF and localhost Ansible tests passed. Earlier sandbox runs also failed on directory traversal, terminal mode, local Git metadata and Ansible IPC; the initial candidate run reported 20 failures, 39 errors and 2 skips. These were not the matched comparison conditions.
-
-The opt-in `test_large_home` passed with `HERMES_LARGE_BACKUP_TEST=1` in the initial run (100,001 entries, pack and online pack, verified restore). The two optional SSH tests skipped without Paramiko passed separately with Python 3.13, Paramiko and disposable loopback fixtures (`-p 'test_team_shell*.py' -k ssh`). No live cluster or production restore was tested.
-
-The remaining failures affect native Persona capture/writes, skill locks, Stock and transport. This runtime differs from the 1.0.8 version and module fingerprints required by some native checks. Reproduce in the qualified image before attributing individual failures or changing compatibility gates. This comparison is not a release qualification.
+The four mode illustrations use synthetic terminal exercises. The English and German A4 sheets cover session controls only. [Installer regression results for the earlier documentation update](INSTALLER_REGRESSION_390928F.md) are tracked separately.
 
 ### Guard and interactive SSH qualification
 
@@ -90,4 +75,4 @@ The initial helper suite passed 12 tests. The full run reported 776 tests, 12 fa
 
 All 24 guard tests passed in the isolated lab. The independent static re-review cleared all six original blockers. Recovery now preserves Stop; resume is separate. Typing never submits. Pending submission expires, rechecks the context and cannot replay a lost response. Fresh-claim tests cover attachment loss and changed input independently. Unknown inventory, delayed validation past expiry and a stopped reservation are covered. The helper is cooperative: outside clients, SSH identity and chat delivery are not controlled by the lock.
 
-Full test discovery: 788 tests in 119.393 seconds, 12 failures, 6 errors, 2 skips. No new failing test names compared with `8399d00` (763 tests, 12 failures, 6 errors, 2 skips). The existing Persona, skill lock, Stock and transport failures remain unresolved; the large disk and native PDF fixtures were skipped. This is not a green full-suite result. Optional catalog validation and the isolated cancel/install byte comparison passed. The contribution checker reported zero findings. No live upgrade, remote login, privileged session or production recovery was tested.
+Full test discovery: 788 tests in 119.393 seconds, 12 failures, 6 errors, 2 skips. No new failing test names compared with `8399d00` (763 tests, 12 failures, 6 errors, 2 skips). The existing installer failures were unresolved at the time; the large disk and native PDF fixtures were skipped. This is not a green full-suite result. Optional catalog validation and the isolated cancel/install byte comparison passed. The contribution checker reported zero findings. No live upgrade, remote login, privileged session or production recovery was tested.

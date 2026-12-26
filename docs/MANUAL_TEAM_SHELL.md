@@ -41,7 +41,7 @@ Typing defaults to **30 ms per character**. After typing, Hermes waits **at leas
 
 All task commands and results stay in the agreed visible pane. No hidden diagnostics. Any write, including preparation, needs separate approval **before Hermes types it**, even if you will press Enter.
 
-The GIFs illustrate the chat and terminal side by side using local lab output. They are not recordings of a live operator or a production system. Each mode includes a practice exercise. The [Persona Manager lab](#teaching-lab-inspect-a-snapshot-in-persona-manager) shows how Teaching works in a full-screen menu.
+The GIFs illustrate the chat and terminal side by side using local lab output. They are not recordings of a live operator or a production system. Each mode includes a practice exercise.
 
 ## 1. Debug: follow the evidence
 
@@ -64,31 +64,6 @@ The GIFs illustrate the chat and terminal side by side using local lab output. T
 2. Before typing, Hermes explains `rpm -qa --last | head`: query all installed packages, sort by installation time with the newest first, then show the first ten lines.
 3. Watch the command run in the pane. Afterwards Hermes explains the package identifiers and timestamps in the actual output, or why the query failed.
 4. Ask in chat: “Does that prove the update caused the fault?” Hermes answers in chat: timing alone doesn't establish cause. Questions and answers never go into the shell. Every further command gets its own explanation before and after it runs.
-
-## Teaching lab: inspect a snapshot in Persona Manager
-
-![Hermes opens Actions for a lab snapshot, checks V Details against Inspect, reads the summary and returns to the list.](images/team-shell-persona.gif)
-
-**Follow the selection:** Down moves from `alpha` to `beta`; Up returns to `alpha`. Space opens Actions. After Enter, the summary for `alpha` shows **0 skills, 0 components and 3 missing files**. Those counts describe this synthetic snapshot, not the live system. Escape returns to the list; `q` returns to Bash.
-
-**Which label should I look for?** The GIF shows the responsive preview, not a change to the manager shipped in this checkout. Both layouts lead to the same read-only summary.
-
-| Screen | Classic | Responsive preview |
-| --- | --- | --- |
-| List | `Persona Manager` | `TBO PERSONA MANAGER` with a selected filename |
-| Actions after Space | `> [V] Inspect` | `> V Details` on the left, `Inspect:` on the right, `Enter Select` below |
-| After Enter | `Persona \| Read-only export evidence` | The same caption below `TBO PERSONA MANAGER / INSPECT` |
-
-`V` is part of the label. Hermes presses **Enter** on the verified selection, not the letter V. Narrow windows may show the classic submenu. If the selection or hints are clipped, stop and arrange a wider pane before a fresh handoff.
-
-**Goal:** “Show me how many skills the lab snapshot reports and whether it lists missing components. Don't open private content or change anything.” Use a trusted installer checkout and an existing, non-sensitive test snapshot. [Persona Manager](CMD_MAINTENANCE.md#persona-manager) handles unencrypted files. Even names and notes can be sensitive. If you cannot share the entire list and summary safely, don't start this exercise.
-
-1. After handoff and identity checks, Hermes explains and runs `./maintenance.sh persona manage` from the installer directory. Check for **Persona Manager** in the alternate screen, a valid lab row marked `>` and the `Enter Inspect` and `Space Actions` hints. If the list is empty, the selection is invalid or you see a text prompt instead, stop. Don't create a snapshot for the exercise.
-2. If necessary, Hermes moves **Up** or **Down** to the agreed snapshot. Check the store, namespace and filename. **Space** opens the actions for that row. Match the highlighted entry to the table above. Never select by counting keystrokes.
-3. **Enter** on **Inspect** or verified **V Details** opens **Persona | Read-only export evidence**. Read `Skills` and `Components: … | Missing: …` together. These describe the export, not the current agent. A valid checksum doesn't prove trust. Don't open memory, files or other private views.
-4. **Escape** where the footer says `Esc back` returns from the inspection to the list. In Actions, **Enter** on a verified **Back** also returns to the list. Only at the **Persona Manager** root does Hermes send **q** to quit. Verify the original empty Bash prompt before any further shell input.
-
-Only Debug and Teaching may navigate this known alternate screen. Hermes checks the screen and selection, waits at least **2 seconds** and checks again before **each single key**, then verifies the result. Enter is only for Inspect (including a valid list row labeled `Enter Inspect`) or Back. No Tab, shortcut guesses, queued keys, export, import, copy or delete. A changed or unknown view, secret, confirmation or unexpected return to the shell means stop, not even a blind Escape. In Observe and Manual Enter, you handle all navigation.
 
 ## 3. Observe: run your own checks
 
