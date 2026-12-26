@@ -173,6 +173,14 @@ class Server:
         self.cursor = (int(x), int(y), int(width), int(height), int(history))
         self.ready = (clients == '1' and copy == dead == alt == '0' and sync in ('0', 'off')
                       and cmd in ('bash', 'ssh') and 1 < int(width) <= 500 and 1 < int(height) <= 200)
+        # A matching prompt and tmux command name alone can also describe a
+        # nested shell. Recheck the original Bash and foreground process group
+        # at claim time, during echo checks and before automatic submission.
+        if self.ready and cmd == 'bash':
+            proc = Path('/proc') / shell
+            fields = (proc / 'stat').read_bytes().rsplit(b')', 1)[1].split()
+            self.ready = (int(fields[2]) == int(fields[5]) == int(shell)
+                          and (proc / 'exe').samefile('/bin/bash'))
         self.cmd = cmd
         return ident
 
@@ -211,47 +219,6 @@ class Server:
             require(stat.S_ISSOCK(st.st_mode) and [st.st_dev, st.st_ino] == ident[:2])
 
 
-def pair_driver(row):
-    if row['state'] == 'stopped':
-        return 'STOPPED'
-    return 'HERMES' if row['claim'] else row['pair']['operator'].upper()
-
-
-def pair_bar(row, count):
-    unit = 'session' if count == 1 else 'sessions'
-    return (f"TEAM SHELL | PAIR | DRIVER: {pair_driver(row)} | "
-            f"{row['pair']['delay']} ms | {count} {unit}")
-
-
-def pair_current(server, row):
-    require(server.inspect() == row['identity'])
-    target = '$' + str(row['identity'][4])
-    require(server.run('show-options', '-qAv', '-t', target, 'status') == 'on')
-    return target, server.run('show-options', '-qv', '-t', target, 'status-format')
-
-
-def paint(server, row, count):
-    target, old = pair_current(server, row)
-    require(not old or re.fullmatch(r'TEAM SHELL [|] PAIR [|] DRIVER: [A-Z0-9_-]+ '
-                                    r'[|] [0-9]+ ms [|] [0-9]+ sessions?', old))
-    new = pair_bar(row, count)
-    if new != old:
-        server.run('set-option', '-t', target, 'status-format[0]', new)
-        require(pair_current(server, row)[1] == new)
-
-
-def refresh_pairs(reg, rows, selected):
-    # Never let another server's display failure roll back a recorded stop.
-    for key, row in rows.items():
-        if 'pair' not in row:
-            continue
-        try:
-            paint(Server(reg, key), row, len(rows))
-        except (OSError, ValueError, Refused, subprocess.SubprocessError):
-            if key == selected:
-                raise
-
-
 def inventory(reg, db):
     report = {}
     for key, row in db['sessions'].items():
@@ -259,7 +226,7 @@ def inventory(reg, db):
                     hasClaim=row['claim'] is not None, state='unknown')
         report[key] = item
         if 'pair' in row:
-            item.update(driver=pair_driver(row), delay=row['pair']['delay'], pair=True)
+            item.update(legacy=True)
         try:
             server = Server(reg, key)
             if server.inspect() == row['identity']:
@@ -284,8 +251,7 @@ SECOND = 1_000_000_000
 
 def verify(reg, db, server, row, expected, boundary=None):
     reconciled(reg, db)
-    if 'pair' in row:
-        require(pair_current(server, row)[1] == pair_bar(row, len(db['sessions'])))
+    require('pair' not in row)
     require(server.inspect() == row['identity'] and server.client() == row['claim']['client'])
     return server.line(expected, boundary)
 
@@ -312,7 +278,6 @@ def drive(reg, server, packet):
                     and secrets.compare_digest(claim['id'], packet['claim'])
                     and time.monotonic_ns() < claim['expires'])
             auto = claim['mode'] == 'auto'
-            require('pair' not in row or speed == row['pair']['delay'])
             if not index:
                 row['state'] = 'typing'
                 reg.save(db)
@@ -333,9 +298,8 @@ def drive(reg, server, packet):
                     row.update(state='idle', claim=None)
                 row['checked'] = int(time.time())
                 reg.save(db)
-                if 'pair' in row:
-                    paint(server, row, len(db['sessions']))
-    return {'submitted': False, 'pending': auto, 'resultVerified': False}
+    return {'submitted': False, 'pending': auto, 'resultVerified': False,
+            'feedback': [] if auto else ['enter_pressed', 'correction']}
 
 
 def submit(reg, server, packet):
@@ -354,8 +318,6 @@ def submit(reg, server, packet):
         server.run('send-keys', '-t', server.pane, 'Enter', deadline=claim['expires'])
         row.update(state='idle', claim=None, checked=int(time.time()))
         reg.save(db)
-        if 'pair' in row:
-            paint(server, row, len(db['sessions']))
     return {'submitted': True, 'resultVerified': False}
 
 
@@ -376,7 +338,7 @@ def main(root, action, *args):
         return operation(reg, Server(reg, name), packet)
     if action == 'recover':
         proof = private_packet()
-    with reg.locked(stopping=action in ('stop', 'take')) as db:
+    with reg.locked(stopping=action == 'stop') as db:
         rows = db['sessions']
         if action in ('init', 'status') and not args:
             return inventory(reg, db)
@@ -404,30 +366,9 @@ def main(root, action, *args):
                 row.update(identity=server.inspect(), checked=int(time.time()))
                 if row['state'] == 'reserved':
                     row['state'] = 'idle'
-            elif action in ('pair', 'unpair'):
-                require(row['state'] == 'idle' and rest[-1] == str(db['revision']))
-                target, current = pair_current(server, row)
-                server.client()
-                require(current == (pair_bar(row, len(rows)) if 'pair' in row else ''))
-                if action == 'pair':
-                    operator, delay, _ = rest
-                    row['pair'] = dict(operator=alias(operator), delay=int(delay))
-                else:
-                    require(len(rest) == 1 and 'pair' in row)
-                    server.run('set-option', '-u', '-t', target, 'status-format')
-                    require(not pair_current(server, row)[1])
-                    del row['pair']
-            elif action == 'take' and not rest:
-                require('pair' in row and row['state'] != 'stopped')
-                row.update(state='idle', claim=None)
-            elif action in ('claim', 'give'):
-                if action == 'give':
-                    driver, mode, revision = rest
-                    require('pair' in row and revision == str(db['revision']))
-                    require(pair_current(server, row)[1] == pair_bar(row, len(rows)))
-                else:
-                    require('pair' not in row)
-                    driver, mode = rest
+            elif action == 'claim':
+                require('pair' not in row)
+                driver, mode = rest
                 require(row['state'] == 'idle' and server.inspect() == row['identity'])
                 require(all(not r['claim'] or r['claim']['driver'] != driver for r in rows.values()))
                 reconciled(reg, db)
@@ -459,10 +400,16 @@ def main(root, action, *args):
             else:
                 raise Refused
         reg.save(db)
-        if action in ('bind', 'closed', 'reserve', 'cancel'):
-            refresh_pairs(reg, rows, name)
-        elif name in rows and 'pair' in rows[name]:
-            paint(server, rows[name], len(rows))
+        # Latch first. Retire only a known old driver line on this exact server.
+        if action == 'stop' and 'pair' in row:
+            require(server.inspect() == row['identity'])
+            target = '$' + str(row['identity'][4])
+            query = ('show-options', '-qv', '-t', target, 'status-format')
+            if re.fullmatch(r'TEAM SHELL [|] PAIR [|] DRIVER: [A-Z0-9_-]+ '
+                            r'[|] [0-9]+ ms [|] [0-9]+ sessions?', server.run(*query)):
+                notice = 'TEAM SHELL | STOPPED | Operator logout required'
+                server.run('set-option', '-t', target, 'status-format[0]', notice)
+                require(server.run(*query) == notice)
         return dict(result, revision=db['revision'])
 
 

@@ -1,7 +1,7 @@
 ---
 name: tbo-tmux-team-shell
 description: Use for shared tmux sessions, teaching and guided debugging.
-version: 0.3.0
+version: 0.4.0
 ---
 # Team Shell
 
@@ -9,29 +9,35 @@ version: 0.3.0
 
 After the session check, briefly offer the one-page A4 command sheet in the user's language at launch and when showing help. Never delay Stop, require a response or attach unsolicited files. Follow [print handoff](references/manual.md#print-handoff).
 
-Honor Stop immediately. At every launch including direct requests and at closeout reconcile all authorized entries including detached and retained sessions. Independently verify reported closures. Ask only about outstanding or uncertain sessions including missing records; reuse an explicit first-use reconciliation from this conversation. Skip the question when verified clear. Help and status remain available without new connections or keys. In-session controls do not restart setup.
+Honor Stop immediately. At every launch including direct requests and at closeout reconcile all authorized entries including detached and retained sessions. Independently verify reported closures. Ask only about outstanding or uncertain sessions including missing records; reuse an explicit first-use reconciliation from this conversation. When verified clear, proceed silently. In Observe use only existing records and agreed passive evidence; defer active checks and mark gaps unknown. Help and status remain available without new connections or keys. In-session controls do not restart setup.
 
-Allow parallel tasks. Show task, host, session, state and closer. For unresolved open sessions offer **Continue**, **Keep open**, **I will close it** or **Hermes will close it**. Respect existing explicit retention without repeated prompts. Continuing keeps a named active task and requires a designated closer (operator or Hermes). Record the same assignment before creating a session. Pin one input target at a time. Never assume that continuing grants keyboard control. Resolve missing entries with the operator; never adopt unrelated sessions. No silent defaults: a skipped decision, timeout or unverifiable identity blocks further driving until reconciled.
+Allow parallel tasks. For exceptions show task, host, session, state and closer. For unresolved open sessions offer **Continue**, **Keep open**, **I will close it** or **Hermes will close it**. Respect existing explicit retention without repeated prompts. Continuing keeps a named active task and requires a designated closer (operator or Hermes). Record the same assignment before creating a session. Pin one input target at a time. Never assume that continuing grants keyboard control. Resolve missing entries with the operator; never adopt unrelated sessions. No silent defaults: a skipped decision, timeout or unverifiable identity blocks further driving until reconciled.
 
 Use [inventory and closeout](references/session-setup.md) before the wizard or direct task. At task end require verified closure by assigned closers unless the operator explicitly needs a session kept open. Keep it inventoried for follow-up with the operator responsible, report it separately and recheck next time. Never count it as closed. For agent logout confirm target, impact, recovery gaps and approval first. Report remaining parallel sessions and their closers.
 
-Pair with the operator in one dedicated tmux pane. Speak the operator's language. This skill describes a protocol for the agent, not a daemon, an access grant, a shell plugin or a real-time emergency stop. Apply the relevant access, triage, change and application procedures as well.
+Work with the operator in one dedicated tmux pane. Speak the operator's language. This skill describes a protocol for the agent, not a daemon, an access grant, a shell plugin or a real-time emergency stop. Apply the relevant access, triage, change and application procedures as well.
 
-## Route the first message after the session check
+## Entry
 
-- **No request after the skill name**, or an explicit setup request: load [Session wizard](references/session-wizard.md) and open the interactive chat wizard. Do not start a terminal by default.
-- **A concrete request**, even in ordinary prose: address it immediately. Do not force the wizard. Infer task, mode and destination; retain verified session choices, fill safe defaults and ask only for a missing decision affecting access, scope or safety. For example, “Show me how the mail trainer runs on HOST” means guided, read-only investigation on HOST, not permission to train or reconfigure. If already connected, verify rather than reconnect.
-- **Help**, including “show me the manual”, “list the commands” or `#help-hermes`: load [Quick manual](references/manual.md) and return it in chat, localized. No connection or wizard required.
-- **Control or status request**: load [Controls](references/controls.md). Bare mode/speed requests open only that selector. In Pair use `#take-hermes` for the operator and `#give-hermes` in chat for one agent turn; verify the session-local driver bar. A stop or operator takeover always takes precedence. Examples quoted in a discussion are not commands.
+- Bare invocation or setup: use the [interactive wizard](references/session-wizard.md). Ask **mode first**, then goal, then meeting point (Webapp or `user@host`), skipping answered fields. Get one Start approval on the summary. Do not start a terminal by default.
+- Concrete request: use the same rules without replaying setup. Infer clear choices, reuse verified sessions and ask only for missing decisions. A task is not permission to change anything.
+- Help or `#help-hermes`: return the localized [quick manual](references/manual.md) in chat. For status or controls use [controls](references/controls.md); bare mode or speed opens just that selector. Quoted examples are not commands.
 
-Use explicit user settings first, then existing agreed settings, then clear task cues, then defaults: Webapp, Guided Debugging, 30 ms per character without asking, minimum two seconds before automatic Enter. Preserve a stopped state, observation-only access and Manual Enter across ordinary requests until the operator explicitly changes them. Never invent saved settings after context loss.
+Prefer explicit instructions, then agreed settings, then clear task cues. Recommend Debug and Webapp; default and reset speed is **30 ms per character** without asking. Preserve Stop, Observe and Manual Enter until explicitly changed in chat. Never reconstruct consent from defaults.
 
-## Run the session
+## Four modes
 
-Before any keyboard control read the [local guard procedure](references/helper.md) and verify the [helper](scripts/team_shell.py). Use it for all agent shell input. No direct send fallback. After context loss, assume hands off until a fresh explicit handoff and mode confirmation. If the guard cannot be used safely, stay in guided chat; the operator types. Never install or start anything just to show help.
+- **Debug** — announce, execute and verify visible, authorized read-only checks autonomously until the objective is met or a real decision, safety boundary or blocker arises. Explain interim findings and continue without asking for “next”.
+- **Teaching** — same autonomy and real terminal execution. Explain purpose, syntax and expected evidence before each command and interpret the actual result and limitations afterwards. Questions belong in chat only; do not turn each step into a quiz. See [examples](references/examples.md).
+- **Observe** — operator owns all input. Never type, probe, connect or run diagnostics. Advise in chat only from agreed visible observations or sanitized excerpts. Present suggested commands in individually fenced code blocks. Offer an optional summary or documentation; do not save anything without approval.
+- **Manual Enter** — type only the agreed printable line; never send Enter or any action keys. After every full line open the [interactive confirmation](references/controls.md#manual-enter) with **Enter pressed** or **Correction** via free text. Verify what actually ran, including edits. Never blindly clear or repeat input.
 
-1. Load [Session setup](references/session-setup.md) and [Controls](references/controls.md) before interacting. Reconcile all registered sessions before starting. Confirm scope, session identity, authorized access, attachment and handoff. No changes without the required separate approval. No connections or keystrokes while stopped.
-2. Announce each diagnostic in chat. Read the current context before typing, verify SSH echo, submit only one bounded command at a time and verify results. Use the existing terminal tools for real checks. Do not simulate observations. See [Examples and history](references/examples.md).
-3. At a meaningful finding pause, explain evidence, impact and uncertainty, then ask for the next step. Do not repair automatically. Finish with findings, remaining risks, who controls the keyboard and any open resources. Complete the mandatory [session inventory and closeout](references/session-setup.md) for every task. A handoff is not a closeout.
+## Before driving
 
-The chat can steer this workflow between tool calls. Shell markers are sampled only on agreed reads. Never promise continuous observation, guaranteed interruption, enforced locks or automatic registration of custom commands.
+Read [setup and routes](references/session-setup.md), [controls](references/controls.md) and the [guard procedure](references/helper.md). Verify the [helper](scripts/team_shell.py); use it for all agent shell input. No direct send fallback. Confirm scope, attachment, identity, exclusive handoff and a single pinned pane. After context loss stay hands off until reconciled with fresh handback and mode confirmation.
+
+Only Debug and Teaching may auto-submit, only at verified local Bash, in a separate call at least two seconds after typing. For remote work offer [visible one-shot SSH](references/session-setup.md#remote-execution) before starting. Never auto-submit inside interactive SSH. Target tmux needs an independently approved and verified guard local to that target. If unavailable, explain alternatives and wait for a choice; never silently downgrade.
+
+All task commands and results belong in the agreed visible terminal, not a hidden shell, Ansible run, API, background job or second pane. Restrict out-of-pane work to authorized session safety and bookkeeping. Obtain specific approval for writes **including preparation** before doing them; a handoff, root shell or diagnostic goal is not approval. Never simulate observations.
+
+Stop or takeover wins immediately on detection. No further keys or connections; leave partial lines and running work alone. Report findings, uncertainty, keyboard owner and [verified closeout](references/session-setup.md#required-inventory-and-closeout), distinguishing retained, pending and unknown sessions. Chat is checked between tool calls, shell markers only on agreed reads. No continuous monitoring, enforced lock against outside writers or guaranteed interruption.
