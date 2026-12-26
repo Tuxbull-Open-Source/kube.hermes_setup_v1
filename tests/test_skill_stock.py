@@ -162,13 +162,26 @@ class Stock(unittest.TestCase):
     def test_native_inspection(self):
         info = self.inspect()
         self.assertTrue(info['verified'], info)
-        self.assertEqual(info['version'], '1.0.8')
+        actual = self.run_python(
+            "import sys; sys.path.append('/opt/hermes'); "
+            "from hermes_cli.version_info import get_version_info; print(get_version_info().display_version)")
+        self.assertIn(actual.strip(), ('1.0.8', '1.1.1'))
+        self.assertEqual(info['version'], actual.strip())
         self.assertEqual(info['local_only'], ['references/local', 'references/old'])
         self.assertEqual(info['effects']['Update']['Overwritten'], ['SKILL.md'])
         self.assertEqual(info['effects']['Reset']['Deleted'], info['local_only'])
         self.assertEqual(info['effects']['Reset']['Added'], ['references/new'])
         self.assertEqual(set(info['installed']), {'SKILL.md', *info['local_only']})
         self.assertEqual(set(info['reference']), {'SKILL.md', 'references/new'})
+
+    def test_different_qualified_version_cannot_reuse_plan(self):
+        preview = self.inspect()
+        self.assertTrue(preview['verified'])
+        other = '1.0.8' if preview['version'] == '1.1.1' else '1.1.1'
+        with self.assertRaises(app.InputError):
+            self.apply('Reset', dict(preview, version=other))
+        self.assertEqual(self.inspect(), preview)
+        self.assertFalse(list(self.home.glob('.skill-stage-*')))
 
     def test_incompatible(self):
         for self.inject in ('version = __import__("dataclasses").replace(version, base_version="1.0.9")',

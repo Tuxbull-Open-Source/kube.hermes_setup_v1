@@ -143,7 +143,7 @@ class Capture(unittest.TestCase):
         config = SimpleNamespace(get_config_path=lambda: path,
                                  managed_scope=SimpleNamespace(load_managed_config=lambda *, strict: {}))
         def capture():
-            return probe.acquire(self.home, 'id', 'demo', [], gateway=True)
+            return probe.acquire(self.home, 'id', 'demo', [], gateway='1.0.8')
         with patch.object(probe, '_native_config', return_value=config, create=True), \
                 patch.object(config, '_load_config_impl', return_value=effective, create=True) as load, \
                 patch.object(probe.rt, 'disabled_names', side_effect=[{'x'}, set(), set()]) as policy:
@@ -182,7 +182,7 @@ class Capture(unittest.TestCase):
             digest = probe.rt.stock_digest(folder)
         manifest = self.put('skills/.bundled_manifest', f'x:{digest}'.encode())
         def capture():
-            return probe.acquire(self.home, 'id', 'demo', {}, gateway=True)['skills'][0]
+            return probe.acquire(self.home, 'id', 'demo', {}, gateway='1.0.8')['skills'][0]
         with patch.object(probe, 'IMAGE_SKILLS', image.parent.parent, create=True), \
                 patch.object(probe, '_effective', return_value=({'memory': {}}, set())):
             row = capture()
@@ -211,7 +211,7 @@ class Capture(unittest.TestCase):
             self.assertLess(len(' '.join(args)), 1024)
             _, argv, _ = json.loads(data[8:])
             self.assertEqual(argv[-1], '1.0.8')
-            doc = probe.acquire(self.home, 'id', 'demo', json.loads(argv[-2]), gateway=True)
+            doc = probe.acquire(self.home, 'id', 'demo', json.loads(argv[-2]), gateway=argv[-1])
             return ps.encode_snapshot(doc).decode()
         app = SimpleNamespace(kube=kube, InputError=ValueError, require=self.assertTrue)
         ns = ['uid', 'id', 'Active', receipt]
@@ -245,6 +245,22 @@ class Capture(unittest.TestCase):
         with patch.object(probe.rt, 'disabled_names', side_effect=AssertionError), probe.rt.directory(None, self.home) as root:
             self.assertIsNone(probe._policy(root))
 
+    def test_mixed_profiles_module_refused_before_native_imports(self):
+        import persona_writer as writer
+        path = 'hermes_cli/profiles_run_elsewhere.py'
+        for build, other in (('1.0.8', '1.1.1'), ('1.1.1', '1.0.8')):
+            observed = dict(writer._NATIVE_MODULES[build])
+            observed[path] = writer._NATIVE_MODULES[other][path]
+            flags = SimpleNamespace(isolated=True, no_site=True)
+            runtime = SimpleNamespace(flags=flags, dont_write_bytecode=True, path=[], version_info=sys.version_info)
+            with self.subTest(build=build), patch.object(probe, 'sys', runtime), \
+                    patch.object(Path, 'read_bytes', lambda p: observed[str(p.relative_to('/opt/hermes'))]), \
+                    patch.object(probe, 'hashlib', SimpleNamespace(sha256=lambda digest: SimpleNamespace(hexdigest=lambda: digest))), \
+                    patch('builtins.__import__', side_effect=AssertionError('premature import')):
+                self.assertIsNone(probe._native_config(self.home, build))
+                self.assertEqual(runtime.path, [])
+                self.assertEqual(probe._NATIVE_HASHES[build][path], writer._NATIVE_MODULES[build][path])
+
     @unittest.skipUnless(Path('/opt/hermes/install-stamp.json').exists(), 'requires trusted Hermes image')
     def test_native_gateway_in_isolated_home(self):
         import persona_capture as pc
@@ -254,12 +270,30 @@ class Capture(unittest.TestCase):
         env = dict(HOME=str(self.home), HERMES_HOME=str(self.home), TMPDIR=str(self.home),
                    HERMES_MANAGED_DIR=str(self.home / 'policy'), FIXTURE='privatevalue', PATH='/usr/bin:/bin')
         code = pc._program().replace("'/opt/data'", repr(str(self.home))).replace('rt.drop_privileges()', 'pass')
-        def capture(source=code):
-            return subprocess.run([sys.executable, '-I', '-S', '-B', '-', 'id', 'demo', '{}', '1.0.8'],
+        stamp = json.loads(Path('/opt/hermes/install-stamp.json').read_text())
+        build = stamp['displayVersion']
+        self.assertIn(build, ('1.0.8', '1.1.1'))
+        def capture(source=code, requested=build):
+            return subprocess.run([sys.executable, '-I', '-S', '-B', '-', 'id', 'demo', '{}', requested],
                                   input=source.encode(), env=env, cwd=self.home, capture_output=True, timeout=15)
         doc = ps.decode_snapshot(capture().stdout)
         self.assertEqual([doc['capabilities'][k] for k in ps.MEMORY_LIMITS], [1375, 2200])
         self.assertIs(doc['skills'][0]['enabled'], True)
+        other = '1.0.8' if build == '1.1.1' else '1.1.1'
+        def reported(version, dirty=False):
+            record = SimpleNamespace(display_version=version, dirty=dirty, commit=stamp['commit'])
+            return code.replace('version = get_version_info()', f'version = types.SimpleNamespace(**{vars(record)!r})')
+        for reason, source, requested in (
+                ('wrong request', code, other),
+                ('wrong version', reported(other), build),
+                ('dirty build', reported(build, dirty=True), build),
+                ('unknown cleanliness', reported(build, dirty=None), build),
+                ('wrong commit', code.replace(stamp['commit'], '0' * 40), build),
+                ('wrong hash', code.replace(probe._NATIVE_HASHES[build]['hermes_cli/config.py'], '0' * 64), build)):
+            with self.subTest(reason=reason):
+                untrusted = ps.decode_snapshot(capture(source, requested).stdout)
+                self.assertIsNone(untrusted['skills'][0]['enabled'])
+                self.assertTrue(set(ps.MEMORY_LIMITS).isdisjoint(untrusted['capabilities']))
         incoming = ps.new_snapshot('source', components=[ps.file_record(p, b'hello') for p in ps.COMPONENTS])
         choices = planning.proposals(incoming, doc, SimpleNamespace(states={}), clone=False)
         self.assertEqual([row.action for row in choices], ['Import', 'Import', 'Import'])
@@ -277,6 +311,23 @@ class Capture(unittest.TestCase):
         for event in ('socket.connect', 'subprocess.Popen', 'os.mkdir'):
             self.assertNotEqual(capture(code.replace('response = ps.encode_snapshot(doc)',
                                                      f'sys.audit({event!r}); response = ps.encode_snapshot(doc)')).returncode, 0)
+
+    def test_only_exact_native_image_pins_forward_a_build(self):
+        import persona_capture as pc
+        image = 'docker.io/nousresearch/hermes-agent:v1.1.1@sha256:' + 'b' * 64
+        app = SimpleNamespace(InputError=ValueError)
+        response = ps.encode_snapshot(ps.new_snapshot('demo')).decode()
+        with patch.object(pc.skill_live, 'identity', return_value='same'), \
+                patch.object(pc, 'gateway', return_value=response) as send:
+            for candidate, expected in (
+                    (image, '1.1.1'), (image.replace('1.1.1', '1.0.8'), '1.0.8'),
+                    (image.replace('1.1.1', '1.1.2'), 'unsupported'),
+                    (image.replace('docker.io', 'registry'), 'unsupported'),
+                    (image.replace(':v', ':'), 'unsupported'), (image[:-1], 'unsupported'),
+                    (image.split('@')[0], 'unsupported'), (image + '\n', 'unsupported')):
+                with self.subTest(candidate=candidate):
+                    pc.capture(app, ROOT, dict(namespace='demo', installation_id='id', image=candidate))
+                    self.assertEqual(send.call_args.args[-1], expected)
 
     def test_isolated_transport(self):
         import persona_capture as pc

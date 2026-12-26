@@ -306,24 +306,40 @@ def _read_only(event, args):
         raise PermissionError('Read-only probe')
 
 
-def _native_config(home):
+_NATIVE_HASHES = {
+    '1.0.8': {
+        'agent/skill_utils.py': '069e9b7031181ddd160b3beec70f032299b08173ef0a6bbf1c9ac94ede6b7320',
+        'hermes_cli/config.py': '66571b0ebbc77c5e4deaa81219f5cd03897b3a431f4d2aab136abd2f6036f6e2',
+        'hermes_cli/env_loader.py': '945811b95b923fca5a7710b3fac9250fdb5b5fea1c59e65ed63a9cce44857298',
+        'hermes_cli/profiles_run_elsewhere.py': 'bec7a11b648daa70ea2a58361586807ab554585627b1585060577869f1592244',
+        'hermes_cli/managed_scope.py': 'b4aa0e8d38f71cf6a02500f991d017e4b9a0afe3e95b64e834b96c6bcedceaee',
+        'hermes_cli/config_defaults.py': 'a7d9f26a56fc7ac770f0e8ae7ea0f7597907f8d2bd4df88f2492e24d7a92381f',
+    },
+    '1.1.1': {
+        'agent/skill_utils.py': 'eba1dc5ffce18af748f68a68bec2b7f04ba704af6e6312b59cbf98ec307bfb6b',
+        'hermes_cli/config.py': 'f078ef880c99db5cbce12baed191a7e683a16940000d92204fc510213a859088',
+        'hermes_cli/env_loader.py': '59904c516cea8d486d723c5633a73e36350463455d0da11fc8728e9b4abd43ea',
+        'hermes_cli/profiles_run_elsewhere.py': 'a8302e79b636adf8aacacc12cd4184babb5e1c90b1a08201d12e88ce603ba3fb',
+        'hermes_cli/managed_scope.py': 'b4aa0e8d38f71cf6a02500f991d017e4b9a0afe3e95b64e834b96c6bcedceaee',
+        'hermes_cli/config_defaults.py': '47a25727e7e6c47f6b6ac8fedd5e58890ad16bb09e481b756fd50773d0e62df5',
+    },
+}
+
+
+def _native_config(home, build):
     # Isolated image interpreter only; never add a profile or the working directory.
     if not (sys.flags.isolated and sys.flags.no_site and sys.dont_write_bytecode):
         return None
+    if build not in _NATIVE_HASHES or build not in rt.NATIVE_COMMITS:
+        return None
     base = Path('/opt/hermes')
-    for path, digest in (
-            ('agent/skill_utils.py', '069e9b7031181ddd160b3beec70f032299b08173ef0a6bbf1c9ac94ede6b7320'),
-            ('hermes_cli/config.py', '66571b0ebbc77c5e4deaa81219f5cd03897b3a431f4d2aab136abd2f6036f6e2'),
-            ('hermes_cli/env_loader.py', '945811b95b923fca5a7710b3fac9250fdb5b5fea1c59e65ed63a9cce44857298'),
-            ('hermes_cli/managed_scope.py', 'b4aa0e8d38f71cf6a02500f991d017e4b9a0afe3e95b64e834b96c6bcedceaee'),
-            ('hermes_cli/config_defaults.py', 'a7d9f26a56fc7ac770f0e8ae7ea0f7597907f8d2bd4df88f2492e24d7a92381f')):
+    for path, digest in _NATIVE_HASHES[build].items():
         if hashlib.sha256((base / path).read_bytes()).hexdigest() != digest:
             return None
     sys.path.extend([str(base), '/opt/hermes/.venv/lib/python%d.%d/site-packages' % sys.version_info[:2]])
     from hermes_cli.version_info import get_version_info
     version = get_version_info()
-    if (version.display_version != '1.0.8' or version.dirty or
-            version.commit != 'a6a705983d77be85fa50121eb5f7768f4f6c321d'):
+    if version.display_version != build or version.dirty is not False or version.commit != rt.NATIVE_COMMITS[build]:
         return None
     from hermes_cli.env_loader import _bootstrap_env
     from hermes_cli.profiles_run_elsewhere import run_elsewhere_for_home
@@ -352,7 +368,7 @@ def _validate_layer(layer):
             raise ValueError('Invalid disabled names')
 
 
-def _effective(root, home):
+def _effective(root, home, build):
     # Native readers can recover malformed files from backups or defaults. Require
     # a bounded unambiguous user mapping and strict reads of both layers first.
     try:
@@ -365,7 +381,7 @@ def _effective(root, home):
         if (_stat(root, 'active_profile') and rt.read(root, 'active_profile', 256).strip() not in (b'', b'default') or
                 _stat(root, '.managed') or not os.path.samestat(os.stat(home), os.fstat(root))):
             return {}, None
-        config = _native_config(Path(home))
+        config = _native_config(Path(home), build)
         path = Path(home) / 'config.yaml'
         if config is None or config.get_config_path() != path:
             return {}, None
@@ -399,7 +415,7 @@ def _effective(root, home):
                     settings['mcp_servers'][name]['tools'] = None
         disabled = _policy(root)
         # A failed raw read can appear as an empty native list. Require the
-        # global effective preference to agree, including v1.0.8's essential skill.
+        # global effective preference to agree, excluding the native essential skill.
         expected = {name.strip() for name in settings.get('skills', {}).get('disabled', [])}
         if disabled != expected - {'hermes-agent'}:
             disabled = None
@@ -421,8 +437,8 @@ def _pass(home, identity, namespace, catalog, disabled, stamp, gateway):
         components = reader.components(root)
         if gateway is None:  # Offline fixture; no native imports or defaults.
             settings = _settings(root)
-        elif gateway:
-            settings, disabled = _effective(root, home)
+        elif gateway in _NATIVE_HASHES:
+            settings, disabled = _effective(root, home, gateway)
         else:
             settings, disabled = {}, None
         caps = _capabilities(root, settings)
@@ -477,7 +493,7 @@ if __name__ == '__main__':
             os.environ['HERMES_HOME'] = home
             os.environ.pop('HERMES_PROFILE', None)
             identity, namespace, catalog, build = sys.argv[1:]
-            doc = acquire(home, identity, namespace, json.loads(catalog), gateway=build == '1.0.8')
+            doc = acquire(home, identity, namespace, json.loads(catalog), gateway=build)
             response = ps.encode_snapshot(doc)
     except Exception:
         sys.exit(1)

@@ -14,6 +14,19 @@ import skill_runtime
 import skill_screen
 
 
+class BuildPins(unittest.TestCase):
+    def test_exact_native_version_and_source(self):
+        from types import SimpleNamespace
+        for version, commit in [('1.0.8', 'a6a705983d77be85fa50121eb5f7768f4f6c321d'),
+                                ('1.1.1', '4f19896848cf7d09d934ec99c12f1c2e6c7de6ec')]:
+            build = SimpleNamespace(display_version=version, commit=commit, dirty=False)
+            self.assertTrue(skill_runtime.qualified_build(build))
+            for field, value in [('dirty', True), ('commit', '0' * 40), ('display_version', 'unknown'),
+                                 ('display_version', '1.0.8' if version == '1.1.1' else '1.1.1')]:
+                bad = SimpleNamespace(**{**vars(build), field: value})
+                self.assertFalse(skill_runtime.qualified_build(bad))
+
+
 class Locks(unittest.TestCase):
     def setUp(self):
         self.cli = test_skill_apply.Apply()
@@ -162,7 +175,8 @@ class Locks(unittest.TestCase):
     def test_native_individual_and_version_gate(self):
         before = self.usage.read_bytes()
         def unsupported(config, *args, **kwargs):
-            kwargs['data'] = kwargs['data'].replace('a67d75cf06cd12db', '0000000000000000')
+            for prefix in ('a67d75cf06cd12db', 'b38f7c3f07d2f6e2'):
+                kwargs['data'] = kwargs['data'].replace(prefix, '0000000000000000')
             return self.gateway(config, *args, **kwargs)
         with patch.object(app, 'kube', side_effect=unsupported):
             view = self.view()

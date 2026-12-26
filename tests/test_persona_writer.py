@@ -1,5 +1,6 @@
 """Offline transaction tests: synthetic homes only, no gateway or native profile."""
 import fcntl
+import hashlib
 import json
 import os
 import subprocess
@@ -31,6 +32,9 @@ class Transaction(unittest.TestCase):
         return dest
 
     def apply(self):
+        if self.request['skills'] or self.request['activation']:
+            with patch.object(writer, 'qualify_modules', return_value=writer._NATIVE_MODULES['1.1.1']):
+                return writer.apply(self.home, 'id', self.request)
         writer.apply(self.home, 'id', self.request)
 
     def component(self, path='SOUL.md', body=b'new\r\n'):
@@ -92,8 +96,10 @@ class Transaction(unittest.TestCase):
         self.assertFalse((self.home / 'SOUL.md').exists())
         self.assertFalse((self.home / writer.MARKER).exists())
 
-    def invoke(self, inject='', **env):
+    def invoke(self, inject='', module_root=None, **env):
         code = Path(writer.__file__).read_text().replace("'/opt/data'", repr(str(self.home)))
+        if module_root is not None:
+            code = code.replace("'/opt/hermes'", repr(str(module_root)))
         code = code.replace("if __name__ == '__main__':\n    try:", inject + "\nif __name__ == '__main__':\n    try:")
         code = code.replace("'/opt/webapp-policy'", repr(str(self.home / 'policy')))
         code = 'import os; os.geteuid = lambda: 10000\n' + code
@@ -102,6 +108,69 @@ class Transaction(unittest.TestCase):
         return subprocess.run([sys.executable, '-I', '-S', '-B', '-c', code, 'id'],
                               input=json.dumps(self.request), capture_output=True, text=True,
                               cwd=self.home, env={**settings, **env}, timeout=20)
+
+    def assert_native_refused(self, modules=None):
+        inject = """
+def guard(event, args):
+    if event == 'os.mkdir' or (event == 'open' and args[2] & (os.O_CREAT | os.O_WRONLY | os.O_RDWR)):
+        raise AssertionError('unexpected write')
+    if event == 'import' and args[0] in ('agent', 'hermes_cli'):
+        raise AssertionError('premature import')
+sys.addaudithook(guard)
+def skills(*args):
+    raise AssertionError('native qualification bypassed')
+"""
+        if modules is not None:
+            inject += f'_NATIVE_MODULES = {modules!r}\n'
+        result = self.invoke(inject, module_root=self.home / 'image')
+        self.assertEqual((result.returncode, result.stdout, result.stderr), (0, 'NOT_STARTED\n', ''))
+        self.assertFalse((self.home / 'SOUL.md').exists())
+        self.assertFalse((self.home / writer.MARKER).exists())
+
+    def test_imported_apply_refuses_unqualified_native_operations(self):
+        self.component()
+        self.skill()
+        for activation in (False, True):
+            if activation:
+                self.request['skills'] = []
+                self.request['activation'] = {'category/demo': False}
+                self.new['skills'][0]['enabled'] = False
+            with self.subTest(activation=activation), patch.object(writer, 'skills') as skills, \
+                    patch.object(writer, 'commit') as commit:
+                with self.assertRaises(writer.ValidationError):
+                    writer.apply(self.home, 'id', self.request)
+                skills.assert_not_called()
+                commit.assert_not_called()
+                self.assertFalse((self.home / 'SOUL.md').exists())
+                self.assertFalse((self.home / writer.MARKER).exists())
+                self.assertEqual((self.home / 'skills/category/demo/SKILL.md').read_bytes(), b'old')
+
+    def test_components_without_native_modules(self):
+        self.component()
+        result = self.invoke(module_root=self.home / 'image')
+        self.assertEqual((result.returncode, result.stdout, result.stderr), (0, 'OK\n', ''))
+        self.assertEqual((self.home / 'SOUL.md').read_bytes(), b'new\r\n')
+
+    def test_missing_native_modules_refused_before_writes(self):
+        self.component()
+        self.skill()
+        self.assert_native_refused()
+        self.request['skills'] = []
+        self.new['skills'][0]['enabled'] = False
+        self.request['activation'] = {'category/demo': False}
+        self.assert_native_refused()
+
+    def test_unknown_and_mixed_modules_refused_before_writes(self):
+        self.component()
+        self.skill()
+        paths = ('agent/skill_utils.py', 'hermes_cli/config.py')
+        modules = {version: {path: hashlib.sha256(body).hexdigest() for path in paths}
+                   for version, body in [('1.0.8', b'# old'), ('1.1.1', b'# new')]}
+        self.put('image/' + paths[0], b'# old')
+        for body in (b'# new', b'# unknown'):
+            with self.subTest(body=body):
+                self.put('image/' + paths[1], body)
+                self.assert_native_refused(modules)
 
     def test_isolated_program(self):
         self.component()
