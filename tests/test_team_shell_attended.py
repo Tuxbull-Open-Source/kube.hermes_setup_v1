@@ -1,0 +1,237 @@
+"""Attended input over a private, single-use OpenSSH connection."""
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
+import os
+from pathlib import Path
+import pty
+import select
+import socket
+import subprocess
+import sys
+import termios
+import threading
+import time
+import unittest
+
+if __package__:
+    from . import test_team_shell as base
+else:
+    import test_team_shell as base
+
+
+# Substitute only snapshot storage. Keep the actual curses manager and inspector.
+MANAGER = '''
+from pathlib import Path
+import sys
+sys.path.insert(0, {lib!r})
+import persona_manager as manager
+import persona_snapshot as ps
+
+docs = {{Path(n + '.json'): ps.new_snapshot(n) for n in ('alpha', 'beta')}}
+rows = [dict(path=p, identity=p, store='Setup', valid=True, namespace=d['namespace'],
+             exported_at=d['exported_at'], skills=0, size=len(ps.encode_snapshot(d)), note='')
+        for p, d in docs.items()]
+ps.list_snapshots = lambda root: rows
+ps.read_snapshot = lambda path, expected: docs[path]
+raise SystemExit(manager.manage(None, Path.cwd(), Path('absent')))
+'''
+
+
+def relay(channel, master, stop):
+    while not stop.is_set():
+        ready, _, _ = select.select([channel, master], [], [], .05)
+        if channel in ready:
+            data = channel.recv(4096)
+            if not data:
+                return
+            while data:
+                data = data[os.write(master, data):]
+        if master in ready:
+            data = os.read(master, 8192)
+            if data == b'F':  # Delay one echo beyond the normal typing interval.
+                time.sleep(.2)
+            channel.sendall(data)
+
+
+@contextmanager
+def shell(channel, size, home, env):
+    master, slave = pty.openpty()
+    try:
+        termios.tcsetwinsize(slave, size)
+        # Acquire a controlling terminal in the child, not in the test runner.
+        child = subprocess.Popen([sys.executable, '-IB', '-c',
+            'import fcntl, os, termios; fcntl.ioctl(0, termios.TIOCSCTTY, 0); '
+            'os.execl("/bin/bash", "bash", "--noprofile", "--norc", "-i")'],
+            stdin=slave, stdout=slave, stderr=slave, start_new_session=True,
+            cwd=home, env=env)
+    finally:
+        os.close(slave)
+    try:
+        stop = threading.Event()
+        channel.settimeout(3)
+        with ThreadPoolExecutor(1) as pool:
+            task = pool.submit(relay, channel, master, stop)
+            try:
+                yield
+            finally:
+                stop.set()
+                task.result(timeout=4)
+    finally:
+        os.close(master)  # SIGHUP the foreground job, including on assertion failure.
+        try:
+            child.wait(timeout=3)
+        except subprocess.TimeoutExpired:
+            child.kill()
+            child.wait()
+
+
+@unittest.skipUnless(sys.platform == 'linux' and hasattr(termios, 'tcsetwinsize')
+                     and base.shutil.which('tmux') and Path('/usr/bin/ssh').is_file(),
+                     'requires Linux, Python 3.11+, tmux and OpenSSH')
+class AttendedShell(unittest.TestCase):
+    # Reuse the disposable fixture, without collecting the entire suite twice.
+    setUp = base.TeamShell.setUp
+    invoke = base.TeamShell.invoke
+    call = base.TeamShell.call
+    mux = base.TeamShell.mux
+    start = base.TeamShell.start
+    screen = base.TeamShell.screen
+    claim = base.TeamShell.claim
+    packet = base.TeamShell.packet
+
+    def visible(self, text):
+        deadline = time.monotonic() + 4
+        while time.monotonic() < deadline:
+            screen = self.screen()
+            if text in screen:
+                return
+            time.sleep(.025)
+        self.fail(f'{text!r} missing from pane: {screen!r}')
+
+    def command(self, line, expected):
+        packet = dict(self.packet(self.claim('auto'), line), delay=30)
+        self.assertTrue(self.call('type', 'logs', data=packet)['pending'])
+        self.assertTrue(self.screen().endswith('lab$ ' + line))
+        time.sleep(2)
+        self.assertTrue(self.call('submit', 'logs', data=packet)['submitted'])
+        self.visible(expected)
+
+    def key(self, key, expected):
+        token = self.call('menu', 'logs', 'driver', key)['claim']
+        time.sleep(2)
+        self.call('press', 'logs', data={'claim': token})
+        self.visible(expected)
+
+    def test_interactive_ssh_persona_manager(self):
+        try:
+            import paramiko
+        except ImportError:
+            self.skipTest('optional loopback test requires paramiko')
+
+        host = paramiko.RSAKey.generate(2048)
+        client = paramiko.RSAKey.generate(2048)
+        client.write_private_key_file(str(self.home / 'client'))
+        requested = threading.Event()
+
+        class Lab(paramiko.ServerInterface):
+            size = None
+
+            def get_allowed_auths(self, username):
+                return 'publickey'
+
+            def check_auth_publickey(self, username, key):
+                if username == 'student' and key == client:
+                    return paramiko.AUTH_SUCCESSFUL
+                return paramiko.AUTH_FAILED
+
+            def check_channel_request(self, kind, chanid):
+                if kind == 'session' and chanid == 0:
+                    return paramiko.OPEN_SUCCEEDED
+                return paramiko.OPEN_FAILED_ADMINISTRATIVELY_PROHIBITED
+
+            def check_channel_pty_request(self, channel, term, width, height, *rest):
+                self.size = (height, width)
+                return True
+
+            def check_channel_shell_request(self, channel):
+                if not self.size or requested.is_set():
+                    return False
+                requested.set()
+                return True
+
+        lib = Path(__file__).resolve().parents[1] / 'lib'
+        (self.home / 'manager.py').write_text(MANAGER.format(lib=str(lib)))
+        (self.home / 'manager').symlink_to(sys.executable)
+
+        # Run after the fixture's kill-server cleanup but before removal of HOME.
+        def verify_shutdown():
+            for _ in range(80):
+                if server_pid is None or not server_pid.exists():
+                    return
+                time.sleep(.025)
+            self.fail('private tmux server survived cleanup')
+
+        server_pid = None
+        self.addCleanup(verify_shutdown)
+        self.start()
+        server_pid = Path('/proc') / self.mux('logs', 'display-message', '-p', '#{pid}')
+        self.assertTrue(server_pid.exists())
+        with socket.socket() as listener:
+            listener.bind(('127.0.0.1', 0))
+            listener.listen(1)
+            listener.settimeout(5)
+            port = listener.getsockname()[1]
+            (self.home / 'hosts').write_text(
+                f'[127.0.0.1]:{port} {host.get_name()} {host.get_base64()}\n')
+            (self.home / 'lab.conf').write_text(
+                f'Host lab\n HostName 127.0.0.1\n Port {port}\n User student\n'
+                ' BatchMode yes\n StrictHostKeyChecking yes\n UserKnownHostsFile hosts\n'
+                ' GlobalKnownHostsFile /dev/null\n IdentityAgent none\n IdentitiesOnly yes\n'
+                ' IdentityFile ./client\n PreferredAuthentications publickey\n'
+                ' ClearAllForwardings yes\n EscapeChar none\n')
+            # Only the simulated operator enters the login command.
+            login = '/usr/bin/ssh -F lab.conf -tt lab'
+            self.mux('logs', 'send-keys', '-t', '%0', login, 'Enter')
+            conn, _ = listener.accept()
+        with conn, paramiko.Transport(conn) as server:
+            self.call('claim', 'logs', 'driver', 'auto', deny=True)
+            lab = Lab()
+            server.add_server_key(host)
+            server.start_server(server=lab)
+            channel = server.accept(5)
+            self.assertTrue(requested.wait(5), self.screen())
+            with shell(channel, lab.size, self.home, self.env):
+                self.visible(login + '\nlab$')
+                self.call('claim', 'logs', 'driver', 'auto', deny=True)
+                status = self.call('status')
+                self.call('attend', 'logs', str(status['revision']), data={'prompt': 'lab$ '})
+                self.command('echo FIRST', '\nFIRST\nlab$')
+                self.command('echo SECOND', '\nSECOND\nlab$')
+                self.command('./manager -IB manager.py', 'Persona Manager | 2 snapshots | Offline')
+                self.visible('> Setup  alpha')
+                self.call('menu', 'logs', 'driver', 'C-c', deny=True)
+                self.key('Down', '> Setup  beta')
+                self.key('Up', '> Setup  alpha')
+                self.key('Space', 'Persona > Actions > Setup/alpha.json')
+                self.key('Escape', '> Setup  alpha')
+                self.key('Enter', 'Persona | Read-only export evidence | alpha')
+                self.key('Escape', '> Setup  alpha')
+                self.key('q', 'manager.py\nlab$')
+                # Stop invalidates the login boundary. A fresh chat handback
+                # alone cannot reactivate it, even with the same ssh PID.
+                self.claim('auto')
+                rev = str(self.call('stop', 'logs')['revision'])
+                recovery = self.call('recovery-id', 'logs', rev)
+                rev = str(self.call('recover', 'logs', rev, data=recovery)['revision'])
+                rev = str(self.call('resume', 'logs', rev)['revision'])
+                self.assertNotIn('attended', self.call('status')['sessions']['logs'])
+                self.call('claim', 'logs', 'driver', 'auto', deny=True)
+                self.call('attend', 'logs', rev, data={'prompt': 'lab$ '})
+                self.command('echo RESUMED', '\nRESUMED\nlab$')
+                rev = str(self.call('status')['revision'])
+                self.call('release', 'logs', rev)
+                self.assertEqual(self.call('status')['sessions']['logs']['guard'], 'stopped')
+
+
+if __name__ == '__main__':
+    unittest.main()

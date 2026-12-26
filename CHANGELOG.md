@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- [Team Shell 0.5.0](docs/MANUAL_TEAM_SHELL.md): replace agent-led SSH setup with a private operator login and compact handoff. Pin interactive OpenSSH, verify each automatic submission and allow selected read-only Persona Manager transitions. Close existing sessions before upgrading or rolling back the guard; a newer active inventory is not backward compatible.
+
 - [Team Shell 0.4.0](docs/MANUAL_TEAM_SHELL.md): choose Guided Debugging, Teaching, Observe or Manual Enter. Replace Pair with explicit control of submission, add feedback after each manual line and document visible one-shot SSH checks. No change to default starter profiles.
 
 - Team Shell skill 0.3.0: ask only for missing setup details, start at 30 ms per character, and distinguish retained sessions from verified closure. Refresh the A4 sheets and add two [guided diagnoses](docs/MANUAL_TEAM_SHELL.md).

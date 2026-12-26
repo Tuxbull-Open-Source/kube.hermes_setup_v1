@@ -1,6 +1,6 @@
 # Team Shell: who types and who presses Enter?
 
-**v0.4.0** · [A4 quick reference in English](TEAM_SHELL_EN.pdf) · [A4 auf Deutsch](TEAM_SHELL_DE.pdf)
+**v0.5.0** · [A4 quick reference in English](TEAM_SHELL_EN.pdf) · [A4 auf Deutsch](TEAM_SHELL_DE.pdf)
 
 Share one dedicated tmux pane with Hermes. Choose **Debug** for an investigation, **Teaching** to learn each step, **Observe** to keep the keyboard, or **Manual Enter** to review every line before you run it.
 
@@ -12,22 +12,34 @@ Install the complete [Team Shell package](../post-setup/skills/optional/tbo-tmux
 
 In a fresh chat, ask for **Team Shell** or use `/tbo-tmux-team-shell` where supported. Add a concrete request to skip questions you've already answered.
 
-1. **Check existing sessions first.** Hermes checks the inventory, including detached and retained sessions. Only unresolved entries need your input. Identify missing sessions, continue a named task, request retention or arrange logout. A missing register is not proof that nothing is running.
-2. **Choose a mode**, then **describe the goal**. Give a stopping point, such as “Find which filesystem holds `/var`; don't change anything.”
-3. **Choose Webapp or `user@host`.** Use Terminal beside chat in the Webapp (default), or identify the authorized account and host. External attachment to the agent pod is available on request.
-4. **Approve setup once.** Confirm the task, destination, mode, tracking and who will log out (normally you). After approval and reservation, follow the [session setup instructions](../post-setup/skills/optional/tbo-tmux-team-shell/references/session-setup.md) to join. Check the attached pane, account and prompt before allowing input. Only one writer may use the selected pane at a time.
-
-**First launch:** “Is there any unfinished Team Shell work?” may come before the mode question if the register is missing. Once the inventory is verified clear, that question disappears.
+1. **Mode.** Pick **Debug** (recommended), **Teaching**, **Observe** or **Manual Enter** from the compact interactive selector. Hermes checks existing records first, including detached and retained sessions. Only missing or unresolved entries interrupt setup. A missing register does not mean all sessions are closed.
+2. **Goal.** Describe the question and where to stop: “Find which filesystem holds `/var`; don't change anything.”
+3. **Meeting point.** Choose **Webapp** (Terminal beside chat) or `user@host`. External attachment to the agent pod is available on request. The meeting point is not proof of the destination or permission to connect.
+4. **Review one short summary.** Check mode, goal, meeting point and who will log out (normally you). Choose **Start** to approve setup, not changes. After reservation, follow the [session setup instructions](../post-setup/skills/optional/tbo-tmux-team-shell/references/session-setup.md) to join the dedicated pane. Only one person or agent may type at a time.
 
 **Observe exception:** for chat-only advice, skip reservation, connection and handoff. Share a sanitized excerpt or agree on an existing passive view. Hermes does not open a shell or probe a host. Active inventory checks wait until you leave Observe.
 
-**All diagnostics stay visible.** Hermes never runs hidden checks elsewhere to investigate your task. Setup does not authorize changes. Any write needs separate approval **before Hermes types it**, even if you will press Enter.
+### Connect privately, then hand over
+
+Before upgrading or rolling back, close dedicated sessions with the current guard and verify the inventory. Do not replace the helper under an active writer or delete the register. A previous version cannot read an active 0.5.0 SSH pin.
+
+You make the connection and handle host-key decisions, authentication and any account change yourself. During this private step Hermes neither reads the pane nor types, logs in, runs diagnostics or uses Ansible. Never share credentials, login transcripts or screenshots of authentication. Return to a clean screen without sensitive output. Use the chat menu:
+
+| Choice | What it means |
+| --- | --- |
+| **Logged in** | Your private login is complete. Confirm the remote identity before handing over. |
+| **Stay local** | Remain in the local Bash shell. Confirm its identity instead. |
+| **Cancel** | End setup without handing over. Account for any open session; cancellation is not logout. |
+
+Confirm the **authorized hostname or FQDN, OS and effective user** independently, not from a prompt guessed by Hermes. Confirm you are watching the intended pane at a **known, clean Bash prompt with an empty input line** and explicitly hand over the keyboard. For example: “I confirm `lab.example.org`, Debian, effective user `learner`. I'm watching the dedicated pane. Clean Bash, empty line. You have the keyboard for Teaching.”
 
 ### When can Hermes press Enter?
 
-In Debug and Teaching, automatic Enter requires a [verified local Bash prompt](../post-setup/skills/optional/tbo-tmux-team-shell/references/helper.md). For remote work, start [visible SSH checks](../post-setup/skills/optional/tbo-tmux-team-shell/references/session-setup.md#remote-execution) there, one noninteractive command per connection. The full command with safety options and prompt must fit on one line with room to spare. Widen the pane before typing if needed; don't drop safety options. Automatic Enter is **not** available inside an interactive SSH login. If the prompt cannot be verified, Hermes pauses. You can return to local Bash, choose Manual Enter explicitly where safe, or use Observe. Hermes never switches modes silently.
+In **Debug** and **Teaching**, the [guard](../post-setup/skills/optional/tbo-tmux-team-shell/references/helper.md) pins the attended pane, client and foreground process after handoff. Hermes runs authorized reads automatically in local Bash or through [your existing interactive SSH session](../post-setup/skills/optional/tbo-tmux-team-shell/references/session-setup.md#remote-execution) with a verified `/usr/bin/ssh` client. The local client cannot prove remote identity. The first visible reads cross-check hostname, OS and effective user against your confirmation before task diagnostics. A mismatch stops the session.
 
-Typing defaults to **30 ms per character**. After the last character, Hermes waits **at least 2 seconds** and rechecks the line and context before automatic Enter. Choose Manual Enter if you need a guaranteed review step.
+Typing defaults to **30 ms per character**. After typing, Hermes waits **at least 2 seconds**, then rechecks the exact line, prompt, attachment and pinned context before submitting in a separate step. A changed context, unexpected prompt, loss of attendance or failed check means **no more keys**, not a switch to Manual Enter. Resolve the discrepancy together and explicitly hand back control before resuming.
+
+All task commands and results stay in the agreed visible pane. No hidden diagnostics. Any write, including preparation, needs separate approval **before Hermes types it**, even if you will press Enter.
 
 The GIFs illustrate the chat and terminal side by side using local lab output. They are not recordings of a live operator or a production system. Each exercise below gives you a second case to try.
 
@@ -52,6 +64,17 @@ The GIFs illustrate the chat and terminal side by side using local lab output. T
 2. Before typing, Hermes explains `rpm -qa --last | head`: query all installed packages, sort by installation time with the newest first, then show the first ten lines.
 3. Watch the command run in the pane. Afterwards Hermes explains the package identifiers and timestamps in the actual output, or why the query failed.
 4. Ask in chat: “Does that prove the update caused the fault?” Hermes answers in chat: timing alone doesn't establish cause. Questions and answers never go into the shell. Every further command gets its own explanation before and after it runs.
+
+## Teaching lab: inspect a snapshot in Persona Manager
+
+**Goal:** “Show me how many skills the lab snapshot reports and whether it lists missing components. Don't open private content or change anything.” Use a trusted installer checkout and an existing, non-sensitive test snapshot. [Persona Manager](CMD_MAINTENANCE.md#persona-manager) handles unencrypted files. Even names and notes can be sensitive. If you cannot share the entire list and summary safely, don't start this exercise.
+
+1. After handoff and identity checks, Hermes explains and runs `./maintenance.sh persona manage` from the installer directory. Check for **Persona Manager** in the alternate screen, a valid lab row marked `>` and the `Enter Inspect` and `Space Actions` hints. If the list is empty, the selection is invalid or you see a text prompt instead, stop. Don't create a snapshot for the exercise.
+2. If necessary, Hermes moves **Up** or **Down** to the agreed snapshot. Check the store, namespace and filename. **Space** opens **Persona > Actions** for that row. Check the title and the highlighted **[V] Inspect**; the other entries vary. Never select by counting keystrokes.
+3. **Enter** on **Inspect** opens **Persona | Read-only export evidence**. Read `Skills` and `Components: … | Missing: …` together. These describe the export, not the current agent. A valid checksum doesn't prove trust. Don't open memory, files or other private views.
+4. **Escape** where the footer says `Esc back` returns from the inspection to the list. In Actions, **Enter** on a verified **Back** also returns to the list. Only at the **Persona Manager** root does Hermes send **q** to quit. Verify the original empty Bash prompt before any further shell input.
+
+Only Debug and Teaching may navigate this known alternate screen. Hermes checks the screen and selection, waits at least **2 seconds** and checks again before **each single key**, then verifies the result. Enter is only for Inspect (including a valid list row labeled `Enter Inspect`) or Back. No Tab, shortcut guesses, queued keys, export, import, copy or delete. A changed or unknown view, secret, confirmation or unexpected return to the shell means stop, not even a blind Escape. In Observe and Manual Enter, you handle all navigation.
 
 ## 3. Observe: run your own checks
 
@@ -97,7 +120,11 @@ The GIFs illustrate the chat and terminal side by side using local lab output. T
 | `#speed-hermes 100` · `#speed-hermes reset` | Set milliseconds per character (1–1000) or restore 30 ms. Speed does not change the Enter policy. |
 | `#explain-hermes` | Pause for an explanation. |
 | `#stop-hermes` | Stop further input on detection. Wait for acknowledgment. |
-| `#continue-hermes` | After Stop, explicitly hand back control in chat and request resume. Hermes rechecks the target, mode and prompt. Reconnecting alone does not resume input. |
+| `#continue-hermes` | After Stop, explicitly hand back control in chat and request resume. Stop invalidates the SSH handoff. Hermes pins the clean prompt again and verifies the target. Reconnecting alone does not resume input. |
+
+## Recover an interrupted handoff
+
+If setup or typing was interrupted, an outstanding keyboard claim is not permission to resume. Use `#status-hermes` and reconcile the named task, session, pane and last attempted input with Hermes. Confirm who has the keyboard, whether anything ran and whether a partial line or job remains. Never submit, replay or clear uncertain input blindly. Hermes guides you through resolving the claim; it is **never released automatically**. If ownership or execution is unclear, leave it pending. To resume, confirm the mode and identity again, re-establish attendance and explicitly hand back the clean prompt.
 
 ## Finish and verify logout
 
