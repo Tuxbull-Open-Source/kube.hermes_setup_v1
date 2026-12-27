@@ -333,6 +333,13 @@ metadata are preserved; publication remains separate from local development.
 Previously installed example files are not automatically deleted. Tests verify guidance-only
 packaging and preservation, not a live implementation of a derived role.
 
+## Publishing a standalone role
+
+Install the complete optional [Galaxy guide](../post-setup/skills/optional/tbo-ansible-galaxy-publishing/SKILL.md), including its
+[identity checks](../post-setup/skills/optional/tbo-ansible-galaxy-publishing/references/publisher-identity-and-import-exceptions.md). It is not a starter skill.
+Verify who can publish to the namespace and where the role comes from.
+An import can succeed even when consumers cannot install the intended version.
+
 ## Managed ownership and enforcement
 
 The installer writes `skills.write_approval` to its immutable managed policy, not

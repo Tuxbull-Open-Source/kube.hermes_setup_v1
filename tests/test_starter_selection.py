@@ -246,6 +246,7 @@ class Selection(unittest.TestCase):
         names = {path.name for path in catalog.iterdir()}
         self.assertIn('tbo-ansible-galaxy-publishing', names)
         guides = {
+            'tbo-ansible-galaxy-publishing': ('publisher-identity-and-import-exceptions',),
             'tbo-installer-testing': ('scenario-matrix', 'worked-example', 'recovery-example'),
             'tbo-tmux-team-shell': ('session-wizard', 'session-setup', 'controls', 'manual', 'examples', 'helper'),
             'tbo-git-publication-safety': ('publication-checks', 'reconciliation', 'practice-cases',
