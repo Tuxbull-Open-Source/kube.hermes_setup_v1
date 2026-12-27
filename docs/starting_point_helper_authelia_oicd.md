@@ -2,6 +2,8 @@
 
 **Goal:** only members of the directory group `lab-operators` may sign in to `https://assistant.example.org`, and they must complete MFA. Authelia checks membership **before** issuing an authorization code. Hermes does not need the user's group list. This controls admission to one shared Hermes instance; it does not give members separate workspaces or roles.
 
+**Keep session-token access off.** A bearer token bypasses Authelia, including the group check and MFA. On an existing gateway, verify the active providers with [doctor](CMD_DOCTOR.md#what-is-checked). If tokens are enabled, complete the [maintenance procedure](CMD_MAINTENANCE.md#private-session-tokens) to disable them; saving a setting alone does not revoke access.
+
 ## 1. Prepare the directory and HTTPS endpoints
 
 Use an existing FreeIPA or Active Directory (AD), a read-only LDAP lookup account, and a working SMTP notifier for enrollment and recovery. Provide trusted HTTPS for `https://login.example.org` (Authelia) and `https://assistant.example.org` (Hermes). Trust the directory CA and use LDAPS or StartTLS; do not disable certificate verification.
@@ -64,7 +66,9 @@ From the **Hermes installer** checkout, run `./configure.sh`, select external OI
 | Webapp public URL | `https://assistant.example.org` |
 | Expected callback | `https://assistant.example.org/auth/callback` |
 
-Acknowledge registration only after checking the exact callback in Authelia. Hermes does not register the client for you. Run `./install.sh` after approval, then `./doctor.sh`. The Webapp requests `openid profile email`. The linked Authelia installer also **permits** `groups` in its rendered client; permitting a scope is not requesting it. Do not add `groups` to Hermes for this login gate.
+Acknowledge registration only after checking the exact callback in Authelia. Hermes does not register the client for you. The Webapp requests `openid profile email`. Even if the client permits `groups`, do not add it to Hermes for this login gate.
+
+For a [fresh install](CMD_INSTALL.md#first-install), run `./install.sh` after approval, then `./doctor.sh`. For an existing gateway, check the [login-mode and image restrictions](CMD_INSTALL.md#safe-authentication-and-exposure-reconciliation) **before changing saved settings**. A maintenance plan cannot switch native login to OIDC.
 
 ## 4. Prove admission and MFA separately
 

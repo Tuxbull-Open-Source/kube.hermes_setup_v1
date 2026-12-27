@@ -1,6 +1,18 @@
 # MS4 starter skills: local acceptance
 
-Run `python3 -B -m unittest discover -s tests -p test_ms4_skill_acceptance.py -v` from the checkout. The four worksheets below are executable examples: the test supplies a new temporary directory (`scratch`) for each. The two Ansible tests exercise the installer directly. A skipped Ansible CLI test is **not** a successful ping.
+These worksheets are local regression fixtures for the [MS4 QA report](MS4_QA.md),
+not instructions for a live system. For current starter selection and skill
+delivery, see the [skills manual](../docs/MANUAL_SKILLS.md).
+
+From a trusted isolated checkout, run:
+
+```sh
+python3 -B -m unittest discover -s tests -p test_ms4_skill_acceptance.py -v
+```
+
+The test supplies a new temporary directory (`scratch`) for each of the four
+executable worksheets. Two Ansible tests exercise the installer directly.
+A skipped Ansible CLI test is **not** a successful ping.
 
 These are human-applied procedures, not enforcement code. The tests reproduce the evidence and decisions below, not an unattended agent's ability to select a skill, secure approval or follow it under pressure. No provider clients, credentials, controller or managed hosts are involved.
 

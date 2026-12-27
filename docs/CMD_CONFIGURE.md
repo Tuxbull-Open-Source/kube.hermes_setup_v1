@@ -22,45 +22,17 @@ qa_dir=$(mktemp -d)
 
 ## What the menu looks like
 
-Illustrative existing OIDC installation, with example values. The **Starter** section stays visible. Counts describe the initial selection, not live files or the separate Ansible add-on. On a short terminal the list scrolls.
+![Setup menu for an existing OIDC gateway. The Administrator starter is locked, session tokens are off and Review and save is selected.](images/configure-sh.png)
 
-```text
-Existing gateway | Setup menu
-* required | ready: editable | review: check | locked: fixed | ?: unknown
-1. Starter
-   [locked] Profile: Systems Administrator | 14 selected (+2/-0)
-2. Context
-   [locked] Execution: local
-   [locked] *Context: default
-3. Kubernetes
-   [locked] *Namespace: example-lab
-   [locked] *Storage: local-path
-   [locked] *Ingress: traefik
-4. Application
-   [review] *URL: https://agent.example.org
-   [locked] *Capacity: 10Gi
-   [review] Trusted proxies: loopback only
-5. Options
-   [review] Ansible: enabled
-   [review] SSH keys: enabled
-   [ready] Skill approval: True
-6. Authentication / SSO
-   [review] *Mode: oidc
-   [review] *Issuer: https://login.example.org
-   [review] *Client: example-agent
-   [review] Registration: acknowledged
-   [ready] Session token (LAN/VPN only): False
-7. Review and save
-8. Cancel
+*v0.7.2 setup view rendered with example data. For the current save and exit keys, follow the instructions below. The Starter count is the initial selection, not a live inventory. It excludes the separate Ansible add-on.*
 
-Up/Down or number; Enter selects; Esc returns from a submenu. At the top level, Q quits.
-```
+From the top-level menu, **Q** quits. For example, press **6**, move down to **Client**, then press **Enter** to edit just that field. Use arrows for fixed choices and the `>` row for text. Esc backs out of the current edit. Switching to native login replaces the OIDC fields with **Username**. Acknowledging a client registration does not register it or test the login.
 
-For example, press **6**, move down to **Client**, then press **Enter** to edit just that field. Use arrows for fixed choices and the `>` row for text. Esc backs out of the current edit. Switching to native login replaces the OIDC fields with **Username**. Acknowledging a client registration does not register it or test the login.
-
-On first setup, **Stock** adds no role files. **Architect** and **Administrator** suggest Ansible and SSH; either can be disabled. An explicit answer-file or environment setting takes precedence over that suggestion. See the [profile catalog](../examples/profiles/bootstrap-profiles.json) and [Ansible add-on](MANUAL_ANSIBLE.md).
+On first setup, **Stock** adds no role files. Choosing **Architect** or **Administrator** interactively suggests Ansible and SSH; either can be disabled. Explicit answer-file or environment values override those suggestions. Unattended setup does not apply the suggestions. See the [profile catalog](../examples/profiles/bootstrap-profiles.json) and [Ansible add-on](MANUAL_ANSIBLE.md).
 
 Choose **Review and save → Save configuration** and press **S** to validate and write the file. Enter alone does not save. The wizard prints the saved non-secret settings. Incomplete or inconsistent settings are not saved. Installation is a separate command.
+
+Before a new install, use `./maintenance.sh skill manage --initial` to customize the [first-install selection](MANUAL_SKILLS.md#first-install-selections), even with Stock. This saves a separate local selection, not a live skill change. Do not change the selection or sources while resuming an interrupted install.
 
 ## Colors and next steps
 
@@ -98,7 +70,7 @@ After saving, even if the file did not change, follow **Next steps** for the sel
 ./configure.sh --non-interactive --from answers.json  # Validate and save without prompting
 ```
 
-Use supported environment values over JSON answers, JSON over saved settings, and saved settings over defaults. Keep passwords and private keys out of the answers file. See [field names and precedence](#configure-inputs-and-desired-state) and the [installation quickstart](../README.md#2-install).
+Keep passwords and private keys out of the answers file. See [input fields](#input-fields) and the [installation quickstart](../README.md#2-install).
 
 ## Configure inputs and desired state
 
@@ -113,15 +85,7 @@ only the saved file; none of the configuration ENV below overrides it at executi
 
 ### Interactive suggestions and transport
 
-The walkthrough groups questions into Context, Kubernetes, Application, Options,
-Authentication / SSO, and Summary, with a blank line before each question block.
-Optional Ansible and agent SSH-key prompts use concise enabled/disabled labels;
-their defaults and security/preservation behavior remain as documented below.
-Install lists one resource per line in its create plan and separates confirmation,
-creation, readiness and the final result. This formatting does not change approvals
-or deployment behavior.
-
-The first question is `Where should kubectl run (local/user@host) ? [local]:`.
+In **Context**, choose where kubectl runs: `local` or `user@host`.
 Parentheses show accepted inputs; brackets show the effective suggestion. Enter retains
 an explicit saved/JSON/ENV remote target, otherwise selects local. Running configure on
 your Kubernetes administration host normally needs no additional SSH connection.
@@ -139,7 +103,7 @@ keys remain operator tasks. A failed connection does not relax these protections
 
 Discovery uses context names (`kubectl config get-contexts -o name`), StorageClass/IngressClass names and
 default annotations, and node Pod CIDRs. For guidance it checks the named namespace's name, ownership label
-and phase once per target per run. Only for a matching active namespace does it also check the named gateway
+and phase. The menu caches the result per target, but saving a starter change or enabled token setting can trigger another check. Only for a matching active namespace does it also check the named gateway
 Deployment's name, ownership label and requested image. This is not a readiness test. It does not display raw
 responses or request Secrets, ConfigMaps, kubeconfig contents or provider configuration.
 Context-name listing uses the chosen local/remote kubeconfig; cluster reads occur only
@@ -164,7 +128,7 @@ credential plugin); it does not inspect or display those credentials.
 
 Lookup hints remain visible even with suggestions. Run them on the chosen kubectl host
 and intended context (`kubectl --context CONTEXT ...` for cluster reads). Enter accepts
-the displayed suggestion, while final save still requires `yes`. Existing target-change
+the displayed suggestion; confirm the final save separately (`yes` in plain line mode). Existing target-change
 protection remains in place; choosing another transport does not migrate an installation.
 
 OIDC-only questions use **SSO provider URL** (issuer, optional provider path) and **SSO
@@ -199,8 +163,9 @@ This schema has no version field; unsupported inputs fail validation.
 | `storage_class` | `HERMES_SETUP_STORAGE_CLASS` | Required existing class |
 | `ingress_class` | `HERMES_SETUP_INGRESS_CLASS` | Required existing class |
 | `storage_size` | `HERMES_SETUP_STORAGE_SIZE` | `10Gi`, positive Mi/Gi |
+| `starter_role` | `HERMES_SETUP_STARTER_ROLE` | Fresh setup: `none` (Stock), `universal-system-architect` or `universal-system-administrator`. Use the full ID, not a menu alias. JSON and ENV cannot change a saved role. |
 | `ansible_bootstrap` | `HERMES_SETUP_ANSIBLE_BOOTSTRAP` | `disabled`; uses the single-home layout |
-| `ssh_keygen` | `HERMES_SETUP_SSH_KEYGEN` | `disabled`; optional create-only outgoing Ed25519 key, independent of Ansible; see [SSH.md](MANUAL_SSH.md) |
+| `ssh_keygen` | `HERMES_SETUP_SSH_KEYGEN` | `disabled`; optional create-only outgoing Ed25519 key, independent of Ansible; see [outgoing SSH](MANUAL_SSH.md) |
 | `skills_write_approval` | `HERMES_SETUP_SKILLS_WRITE_APPROVAL` | **true**, also for legacy absence; JSON boolean, interactive yes/no, ENV exactly true/false. See [runtime enforcement and limits](MANUAL_SKILLS.md). |
 | `trusted_proxies` | `HERMES_SETUP_TRUSTED_PROXIES` | Fresh interactive unique Pod-CIDR suggestion only (verify before accepting); absent in saved/unattended settings trusts only `127.0.0.1/32`. See [discovery and trust boundary](../README.md#trusted-proxy-network). |
 | `mode` | `HERMES_SETUP_MODE` | Required `username-password` or `oidc` |
@@ -242,13 +207,9 @@ HERMES_SETUP_ANSIBLE_BOOTSTRAP=enabled ./configure.sh --non-interactive
 ./configure.sh --config .state/second/instance.json --from examples/oidc.json
 ```
 
-A successful save is **desired state only**, not a deployment. Normal
-`install.sh` reviews authentication, public URL and proxy-trust changes on the
-verified v1.0.2 image digest; see [safe reconciliation](CMD_INSTALL.md#safe-authentication-and-exposure-reconciliation).
-Storage, image, target and class changes remain unsupported. Restore the previous
-desired values to resume verification; keep a protected copy before editing.
-[Ansible](MANUAL_ANSIBLE.md) and [SSH](MANUAL_SSH.md) feature changes remain separate approved
-plans; do not combine them with authentication/exposure edits. Old immutable
-policies are retained. No force flag or automatic password rotation is implied.
+Keep a protected copy before editing. Saving changes only desired state. Follow the
+[target-specific next steps](#colors-and-next-steps) and check the
+[image and login restrictions](CMD_INSTALL.md#safe-authentication-and-exposure-reconciliation)
+before applying changes. Restore the prior desired values if a change is unsupported.
 Unchanged saves retain file bytes and modification time. Changed files are published
 atomically at mode 0600 in a private 0700 directory; symlink paths are rejected.

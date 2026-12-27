@@ -6,13 +6,13 @@ A lightweight Kubernetes installer for the official Hermes Agent 1.x image and i
 
 ## Quick start
 
-For a **new installation**, check the [prerequisites](#prerequisites) first. Run the scripts as your normal user. The example requires the published `v0.8.0` tag. Until publication, use the quick start from the [latest published release](https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1/releases/latest).
+For a **new installation**, check the [prerequisites](#prerequisites) first. Run the scripts as your normal user. The guides on `main` can describe changes not yet published. This example pins [installer v0.8.0](https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1/releases/tag/v0.8.0), not the Hermes application image.
 
 ```sh
 git clone --branch v0.8.0 --depth 1 https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1.git
 cd kube.hermes_setup_v1
 ./configure.sh
-./maintenance.sh skill manage  # Optional: customize the starter before installing
+./maintenance.sh skill manage --initial  # Optional: edit the first-install selection offline
 ```
 
 Saving the configuration and initial skill selection does not deploy anything. Leave session tokens off for the first install, even if you reuse a saved configuration. Review the context and namespace before deploying:
@@ -22,11 +22,13 @@ Saving the configuration and initial skill selection does not deploy anything. L
 ./doctor.sh
 ```
 
-For an **existing installation**, use its original checkout and saved configuration. Start with `./maintenance.sh status`. To change skills without reinstalling, [plan and apply changes](#starter-skills).
+For an **existing installation**, keep its original checkout and saved configuration. Start with `./maintenance.sh status`. To change skills without reinstalling, [plan and apply changes](#starter-skills). To transfer knowledge and skills without copying the installation, use the [Persona Manager](#portable-personas).
 
 **Session tokens bypass password, SSO and MFA checks.** Keep them off on public endpoints. Use them only on a trusted LAN or behind a VPN. Restoring a compatible backup leaves session-token access off, even if it was enabled at capture. Verify primary login before issuing a fresh token. See [private session tokens](docs/CMD_MAINTENANCE.md#private-session-tokens).
 
 ![Hermes Webapp desktop with chat navigation on the left, an active conversation in the center, and a terminal running an Ansible localhost check on the right.](docs/images/hermes-webapp-desktop.png)
+
+*Hermes Webapp v1.0.2 example. The appearance and available tools depend on the deployed image and enabled options.*
 
 ## Features
 
@@ -48,17 +50,21 @@ For an **existing installation**, use its original checkout and saved configurat
 
 Choose a [starter profile](examples/profiles/bootstrap-profiles.json) in `./configure.sh`. Stock Hermes starts without specialist skills. Architect and Administrator include the shared skills below plus their own group. Both suggest Ansible and SSH; you can disable either independently.
 
-**Coming from v0.6.x?** Fresh specialist profiles now use Jourfix for skill and memory reviews and the native `pdf` skill for rendering reports. Existing profiles are not migrated. See [saved selections and size limits](docs/MANUAL_SKILLS.md#first-install-selections) before reusing a selection or choosing the full catalog.
+**Reusing a saved selection?** Check [retired skill names and delivery limits](docs/MANUAL_SKILLS.md#first-install-selections) first. Changing installer versions does not migrate installed skills.
 
 The [Architect](examples/profiles/universal-system-architect/SOUL.md) and [Administrator](examples/profiles/universal-system-administrator/SOUL.md) profiles ask Hermes to lead with results, compare versions in tables, and link fixes to upstream issues or pull requests. These defaults apply to new installations only; existing `SOUL.md` files stay untouched.
 
 | Goal | What to do |
 | --- | --- |
-| Customize a new installation | After configuration, run `./maintenance.sh skill manage`. For example, start with Administrator and add two [optional skills](#optional-skills). Save with **S**, then **Y**. `./install.sh` delivers the selection once. |
+| Customize a new installation | Before the first install, use `./maintenance.sh skill manage --initial`. Toggle [optional skills](#optional-skills) with **Space**. **S** then **Y** saves the local selection for one-time delivery by `./install.sh`. |
 | Compare a running gateway | Run `./maintenance.sh skill manage` for the [default-profile inventory](docs/CMD_MAINTENANCE.md#live-inventory). Use **F** to filter, **O** to sort, **Enter** for details and **Space** for available actions. **S** then **Y** saves a local plan without applying it. |
 | Apply a saved plan | Check your Velero backup, then run `./maintenance.sh skill apply`. Review the target and actions before confirming. Replacing or removing a directory can discard local edits. There is no automatic backup, rollback or restart. |
 
-[Tutorial: edit a skill and protect your changes](docs/MANUAL_SKILLS.md#tutorial-edit-a-skill-and-protect-your-changes) · [Skill Manager screenshot](docs/images/skill-manage.png) · [Status meanings and interrupted operations](docs/CMD_MAINTENANCE.md#tbo-skill-manager) · [Delivery and updates](docs/MANUAL_SKILLS.md#delivery-and-updates)
+![Skill Manager in live planning mode with one pending installation, usage dates and Curator lock status](docs/images/skill-manage.png)
+
+*v0.7.2 live planning view rendered with example data. In v0.8.0 the footer separates actions from status. The highlighted `tbo-installer-testing` skill is selected for installation, not yet installed. On narrow terminals each skill spans two rows.*
+
+[Tutorial: edit a skill and protect your changes](docs/MANUAL_SKILLS.md#tutorial-edit-a-skill-and-protect-your-changes) · [Status and interrupted operations](docs/CMD_MAINTENANCE.md#tbo-skill-manager) · [Delivery and updates](docs/MANUAL_SKILLS.md#delivery-and-updates)
 
 #### Both specialist starters
 
@@ -106,30 +112,25 @@ These skills are opt-in. Use the Skill Manager for the default profile or follow
 
 [Use a Claude subscription with Hermes](post-setup/CLAUDE_SUBSCRIPTION_PLAN.md) — Install the experimental Claude Code provider after deployment, sign in and verify access from a Webapp chat. The installer does not change your model.
 
+### Portable personas
+
+Run `./maintenance.sh persona manage` to export the default profile, inspect a snapshot or compare it with another snapshot or the running agent. For a transfer, open the manager in the **destination** checkout. Migration and Clone leave the destination's technical identity in place; Clone skips `memories/USER.md` by default.
+
+[Snapshot walkthrough](docs/MANUAL_PERSONA_MANAGER.md) · [Verification matrix](steering/PERSONA_QA.md)
+
+Snapshots are **unencrypted** and are not whole-installation backups. Review omitted files and blocked entries before scheduling downtime. See [Persona Manager: storage, import and recovery](docs/CMD_MAINTENANCE.md#persona-manager).
+
 ### Health checks, maintenance and recovery
 
-| Command | What it provides |
+| Goal | Start here |
 | --- | --- |
-| **`doctor.sh`** | Configuration-aware health checks for deployment, storage, routing, authentication and optional tooling, with OK/WARN/FAIL/SKIP results. |
-| **`maintenance.sh status`** | Readiness, running image, home PVC and managed running-versus-saved settings. |
-| **`maintenance.sh skill manage` / `skill apply`** | [Choose initial skills or plan and confirm live changes](#starter-skills). |
-| **`maintenance.sh persona manage`** | [Export, inspect, compare or transfer a persona](docs/CMD_MAINTENANCE.md#persona-manager). [Snapshot walkthrough](docs/MANUAL_PERSONA_MANAGER.md). Private plaintext snapshots are not Velero backups. |
-| **`maintenance.sh session-token show`** | [Display the active credential](docs/CMD_MAINTENANCE.md#display-the-existing-token) in a private terminal after confirmation. No restart or rotation. |
-| **`maintenance.sh session-token rotate` / `disable`** | Replace or revoke the shared token. Both restart the gateway. Rotation does not print the replacement. |
-| **`maintenance.sh restart`** | A confirmed gateway restart without applying pending configuration or upgrading the application. |
-| **`maintenance.sh plan`** | Review an application upgrade against the installer-tested baseline, `--latest-stable`, or an explicit `--version`; save a protected plan. |
-| **`maintenance.sh upgrade PLAN`** | Apply the reviewed plan with stale-state guards, rollout verification and authentication checks. |
-| **`maintenance.sh release check`** | Discover published installer releases, including release candidates, with changelogs and alignment hints. |
-| **`maintenance.sh release switch`** | Select a published installer tag or use `--release TAG`; switch only a clean checkout, without changing the running application. |
-| **`maintenance.sh backup create`** | Online best-effort or offline cold capture through existing Velero, with per-backup retention and optional operator notes. |
-| **`maintenance.sh backup list` / `delete`** | Aligned recovery-point listings and guarded deletion of explicitly selected backups. |
-| **`maintenance.sh restore`** | Clean replacement on fresh storage, with archive and captured-content verification rather than merging with existing data. |
-| **`maintenance.sh show-passwords` / `rotate-passwords`** | Explain hash-only native credentials or OIDC setup; rotate native passwords by private prompt, generation or environment input within supported runtime limits. |
+| Inspect the running installation | `./maintenance.sh status` for state; `./doctor.sh` for [health checks](docs/CMD_DOCTOR.md). |
+| Update installer scripts only | `./maintenance.sh release check`, then `./maintenance.sh release switch` in a clean checkout. This does not upgrade Hermes. |
+| Change the deployed Hermes image | Review [plan and upgrade](docs/CMD_MAINTENANCE.md#inspection-and-application-lifecycle) and verify recovery coverage first. |
+| Manage access | [Private session tokens](docs/CMD_MAINTENANCE.md#private-session-tokens) and [native credentials](docs/CMD_MAINTENANCE.md#credentials) have separate lifecycles. |
+| Protect or replace a deployment | [Velero backup and restore](docs/CMD_MAINTENANCE.md#velero-integration). |
 
-**Two distinct lifecycles:** `release check` and `release switch` manage this
-installer's source checkout. `plan` and `upgrade` manage the deployed Hermes image
-and reviewed settings. Neither release discovery nor source switching upgrades an
-application automatically.
+See the [command reference](docs/CMD_MAINTENANCE.md#commands) for all subcommands and their confirmation requirements.
 
 **Recovery:** Online backups are best effort, not application-consistent snapshots. Restore replaces data and requires confirmation. For native login, use a private terminal: restore generates a new password and signing key and shows the password once. OIDC stays provider-managed. See [login recovery](docs/CMD_MAINTENANCE.md#clean-restore). Before upgrading a customized installation, verify that you have a recoverable backup and review the [recovery limits](docs/CMD_MAINTENANCE.md#validation-and-remaining-acceptance).
 
@@ -159,31 +160,13 @@ For feature-specific instructions, see [Ansible](docs/MANUAL_ANSIBLE.md), [SSH](
 
 ## Usage
 
-Run the scripts from the repository directory.
+Run the scripts from the repository directory. The [quick start](#quick-start) gives the command sequence; these checks explain what to verify at each step.
 
 ### 1. Configure
 
-```bash
-./configure.sh
-```
+In the [setup menu](docs/CMD_CONFIGURE.md#what-the-menu-looks-like), verify the execution host, context, namespace, storage and authentication mode. Check [proxy trust](#trusted-proxy-network) before saving. Keep `.state/instance.json` private. Saving changes only the desired configuration, not the cluster.
 
-The [setup menu](docs/CMD_CONFIGURE.md#what-the-menu-looks-like) shows the starter and initial skill selection. For an existing gateway, the starter is locked. Use `./maintenance.sh skill manage` for live changes instead.
-
-Press Enter to keep a suggested value. Confirm explicitly to save. Choose `username-password` or `oidc` and bounded
-Ingress proxy IPs/CIDRs for Secure cookies. Settings are retained in
-`.state/instance.json` (private, Git-ignored); passwords are supplied separately by install.
-
-For automation use `./configure.sh --non-interactive --from FILE`. Both modes resolve
-supported ENV over partial JSON over saved settings over safe defaults; missing
-required target/auth facts fail without saving. **Noninteractive configuration is offline.**
-In the Context section, choose where kubectl runs: local or a remote SSH target.
-Enter uses local execution unless an explicit remote target is already configured.
-It then offers bounded read-only context/class/Pod-CIDR discovery and checks the named namespace
-and, if owned, gateway Deployment. [Field colors and next steps](docs/CMD_CONFIGURE.md#colors-and-next-steps)
-distinguish a missing namespace from a running installation or an inconclusive lookup. Suggestions never deploy anything.
-See [input fields and precedence](docs/CMD_CONFIGURE.md#configure-inputs-and-desired-state).
-Saving edits does not deploy them. Normal install reviews supported auth, public-URL,
-proxy and optional-feature changes; unsupported/destructive drift still stops.
+For unattended setup use `./configure.sh --non-interactive --from FILE`. This is offline; see [input precedence and required settings](docs/CMD_CONFIGURE.md#configure-inputs-and-desired-state).
 
 ### Trusted proxy network
 
@@ -220,26 +203,11 @@ HERMES_SETUP_TRUSTED_PROXIES="${VERIFIED_PROXY_CIDR:?Set VERIFIED_PROXY_CIDR fir
 
 ### 2. Install
 
-If you want to [customize the starter](#starter-skills), save your selection before this step.
-
-```bash
-./install.sh
-```
-
-Review and confirm the target. First native installation asks for a password privately. The installer creates a dedicated namespace, a single `home` PVC at `/opt/data` with an ordinary `/opt/data/workspace` directory, managed policy, Deployment, Service and Ingress; native mode also creates an immutable authentication Secret. The terminal working directory remains `/opt/data/workspace`; no symlink or `/workspace` mount is used. TLS remains operator-owned. Open the Webapp and sign in; provider setup belongs to its onboarding.
+Save any [starter selection](#starter-skills) before confirming the target in `./install.sh`. The first native installation prompts privately for a password. The installer creates one `home` PVC at `/opt/data`; `/opt/data/workspace` is a directory on that volume. For existing instances, check [supported changes and recovery limits](docs/CMD_INSTALL.md) before applying settings.
 
 ### 3. Check
 
-```bash
-./doctor.sh
-```
-
-Review the grouped OK/WARN/FAIL/SKIP results and summary counts. Failed or blocked
-mandatory checks return nonzero; independent checks continue. Diagnostics use saved
-settings and read-only bounded probes, including optional tooling as runtime UID
-10000. Pending model-provider onboarding is informational. Complete login and SSO
-checks in your browser. Effective agent PATH/aliases are explicitly unverified
-without running user startup scripts. See [Doctor checks and limits](docs/CMD_DOCTOR.md).
+Check `./doctor.sh` for failed or blocked mandatory probes. [Doctor](docs/CMD_DOCTOR.md) cannot confirm a full user session. Complete login, SSO and any model-provider onboarding in the browser.
 
 With token access off, repeating an unchanged installation verifies owned resources without restarting the gateway.
 With token access on, use `./maintenance.sh status` and `./doctor.sh`, not `./install.sh`.
@@ -257,7 +225,7 @@ The [Ansible add-on](docs/MANUAL_ANSIBLE.md) uses a separate environment on the 
 
 ## Verification
 
-See [installation checks](steering/MS4_QA.md), [maintenance and recovery tests](steering/MAINTENANCE_QA.md) and [starter delivery tests](steering/MS4_SKILL_ACCEPTANCE.md) for tested scenarios and limitations.
+See [Skill and Persona Manager verification](steering/MS7_QA.md#recorded-evidence), [maintenance and recovery tests](steering/MAINTENANCE_QA.md), [installation checks](steering/MS4_QA.md) and [starter delivery tests](steering/MS4_SKILL_ACCEPTANCE.md) for tested scenarios and limitations.
 
 ## License
 

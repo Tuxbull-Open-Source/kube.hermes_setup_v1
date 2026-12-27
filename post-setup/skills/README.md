@@ -1,11 +1,9 @@
-# Optional skill installation guides
+# Optional skills and installation guides
 
-This directory contains instructions for installing useful skills into Hermes Agent
-after the application has been deployed. The guides can be reviewed and then supplied
-to the intended Hermes agent as installation prompts.
-
-These are optional, manual post-setup steps. The installer does not execute these
-files or install their referenced skill collections automatically.
+The [local catalog](#local-catalog) contains complete skill packages. None is
+selected by default. You can select packages before first install or add them
+to a running gateway. The [external guide](#available-guides) is a separate
+manual procedure. The installer does not run it or fetch that collection.
 
 ## Local catalog
 
@@ -19,9 +17,16 @@ files or install their referenced skill collections automatically.
 
 ## Install a catalog skill
 
-These skills are not selected by default. The [TBO Skill Manager](../../docs/CMD_MAINTENANCE.md#tbo-skill-manager)
-can add a catalog skill at first install or by confirmed apply to a running default profile.
-To add one manually:
+Use the [TBO Skill Manager](../../docs/CMD_MAINTENANCE.md#tbo-skill-manager):
+
+- **Before first install:** After configuration, run `./maintenance.sh skill manage --initial`
+  and save your selection. `./install.sh` delivers the selected packages.
+- **Running gateway:** Run `./maintenance.sh skill manage` to review and save a
+  plan for the default profile. Saving does not install anything. Check backup
+  coverage and review the target and actions before confirming `./maintenance.sh skill apply`.
+  Apply can replace entire skill directories, including local edits.
+
+For a manual installation instead:
 
 1. Review the chosen directory at a trusted commit. From the repository root run
    `python3 -I -B tests/check_skill_contributions.py post-setup/skills/optional`
@@ -43,16 +48,19 @@ To add one manually:
 
 | Guide | Purpose |
 | --- | --- |
-| [Matt Pocock skills](matt-pocock-setup.md) | Install the skills from `mattpocock/skills` using the skills CLI, with real-file copies and collision handling that preserves existing skills. |
+| [Matt Pocock skills](matt-pocock-setup.md) | Copy skills from `mattpocock/skills` using the skills CLI. The example requests every skill and assumes `/opt/data/skills`. |
 
 ## Before using a guide
 
-- Review the referenced repository and instructions before allowing installation.
+- Review the source and CLI version before allowing installation. The example
+  uses `skills@latest`, not a pinned version.
 - Verify the destination agent's actual `HERMES_HOME`, active profile and skill store.
   Paths stated in a guide are environment assumptions, not universal defaults.
 - Check the required tools and network access in that agent's environment.
-- Preserve existing skills and category contents. Do not overwrite conflicting files
-  or introduce symlinks when the guide requires real-file copies.
+- Do not run the prompt unchanged if a name matches an existing category.
+  Step 3(c) would add `SKILL.md` to the category itself, turning it into a
+  package. Skip and report the conflict instead. Preserve existing files and
+  use real copies, not symlinks.
 - After installation, verify the installed skills and review any skipped items.
 
 External skill collections may change independently of this

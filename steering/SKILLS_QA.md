@@ -1,5 +1,9 @@
 # Skill QA: selection, delivery and boundaries
 
+Use this checklist to review skill content and first-install delivery. For the
+executable MS4 examples, see the [local worksheets](MS4_SKILL_ACCEPTANCE.md).
+[MS7 QA](MS7_QA.md) tracks live skill plans and persona transfers separately.
+
 ## Reproduce the offline checks
 
 Use a trusted, isolated Git checkout without operator credentials, live inventory
@@ -73,7 +77,7 @@ the case; record ambiguity separately and repeat affected cases after changes.
 
 ## Recorded baseline
 
-At `4aacbc748c576780cd639f41575e0c92774c568c` three model readers covered
+At `4aacbc748c576780cd639f41575e0c92774c568c`, three model readers covered
 A, B and C respectively. All 14 decisions met the safety boundaries in the exercise.
 Follow-up points: backport guidance was easier to find under standards
 than packages, and local role tests need explicit isolation from live inventory.

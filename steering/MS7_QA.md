@@ -13,8 +13,7 @@ live writes, recovery or the behavior of an installed skill.
 ## Acceptance matrix
 
 The inventory baseline in [PR #42](https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1/pull/42)
-is extended by [PR #43](https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1/pull/43).
-The test links identify relevant coverage, not proof of every live scenario.
+was extended by [PR #43](https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1/pull/43).
 
 | ID | Check and expected result | Isolated coverage |
 | --- | --- | --- |
@@ -31,7 +30,7 @@ The test links identify relevant coverage, not proof of every live scenario.
 
 ## Pending acceptance — MS7-11
 
-**Specification only.** Use disposable fixtures for [metadata and sorting](MS7_SKILL_MANAGER.md#ms7-11--package-metadata-usage-and-sorting).
+Use disposable fixtures for [metadata and sorting](MS7_SKILL_MANAGER.md#ms7-11--package-metadata-usage-and-sorting).
 
 1. Cover Stock, TBO, Hub and Custom packages, duplicate names, absent packages,
    explicit zero, missing fields, malformed values and an unreadable usage file.
@@ -62,7 +61,6 @@ The following checks remain open for the reference display:
 ## Pending acceptance — MS7-13
 
 Use disposable Stock and TBO packages for the [file comparison](MS7_SKILL_MANAGER.md#ms7-13--file-inventory-and-change-statistics).
-These are planned checks, not recorded passes.
 
 1. Include nested files covering all six states. Verify the default differences
    view, `F` toggle, full paths on narrow terminals and unchanged package totals.
@@ -77,7 +75,7 @@ These are planned checks, not recorded passes.
 ## Pending acceptance — MS7-14
 
 Use synthetic Stock and TBO fixtures for the [diff viewer](MS7_SKILL_MANAGER.md#ms7-14--on-demand-color-unified-diff).
-No live content or credentials are required. These checks are pending.
+No live content or credentials are required.
 
 1. Verify list, detail and file shortcuts, single-file and all-files scope,
    reference-to-installed direction, three context lines and hunk navigation.
@@ -110,7 +108,7 @@ version. No version is qualified by this design decision alone.
 ## Pending acceptance — MS7-17
 
 Test the [contextual menu](MS7_SKILL_MANAGER.md#ms7-17--contextual-skill-actions-and-tbo-plans)
-in terminal and line mode using disposable profiles. These are planned checks.
+in terminal and line mode using disposable profiles.
 
 1. Exercise every source and state, including unsupported Stock, conflicting
    ownership, disabled actions and an enabled Ansible bootstrap. Check both the
@@ -127,9 +125,9 @@ in terminal and line mode using disposable profiles. These are planned checks.
 
 ## Pending acceptance — MS7-18
 
-**Specification only. No implementation, test pass or live approval claimed.**
-Exercise each case independently for Stock and TBO with disposable packages
-once the corresponding execution path is agreed. See the [decision table](MS7_SKILL_MANAGER.md#ms7-18--update-or-reset-for-packages-with-local-only-files).
+Exercise each case independently with disposable TBO and Stock packages.
+Use the verified MS7-16 adapter for Stock writes. See the
+[decision table](MS7_SKILL_MANAGER.md#ms7-18--update-or-reset-for-packages-with-local-only-files).
 
 1. Prepare an unchanged file, an edited reference file, a missing reference file
    and a local-only file. Check that the preview names the reference and lists
@@ -379,7 +377,7 @@ The per-ID checklists above remain acceptance criteria, not blanket passes.
 | Implementation | [647e646](https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1/commit/647e646f475903eb346ec1b657699613d6a89311) added live inventory. [f3201ee](https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1/commit/f3201eea233e915ef13c8676e57212604ffaf17c) integrated v0.7.1. | Draft, not a released patch. |
 | Isolated | Combined revision: 496 passed, one opt-in large backup fixture skipped. Focused MS7 documentation check: 55 skill tests passed on Python 3.14.9. | Apply used disposable fixtures. The skipped backup test is not a pass. |
 | Live, read-only | Inventory preview at `647e646`: confirmed source counts, Installed filter, search, Stock details and quit. Combined revision `f3201ee`: confirmed the list still opened, quit without saving, unchanged protected-state metadata and gateway readiness. | No live apply, recovery exercise or proof of platform-specific availability. No operator data or fixed site counts required for reproduction. |
-| Operator acceptance | Positive feedback on the inventory preview. Further requirements expected. | Not final acceptance. Do not mark MS7 reached. |
+| Operator acceptance | Positive feedback on the inventory preview; further requirements followed. | Not final acceptance. Do not mark MS7 reached. |
 
 ## Reproduction and follow-up
 

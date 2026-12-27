@@ -1,10 +1,12 @@
 # Native outgoing SSH identity and agent HOME
 
-SSH key generation is disabled by default, independent of Ansible. Select `enabled`
-through `configure.sh`, or use `HERMES_SETUP_SSH_KEYGEN=enabled ./configure.sh --non-interactive`.
-Normal `install.sh` reviews supported feature/policy changes and asks for confirmation;
-`--confirm CONTEXT/NAMESPACE` is the unattended approval. One gateway restart applies
-an approved policy revision; unchanged releases remain read-only. No reset is implied.
+Outgoing SSH key generation is independent of Ansible and defaults to disabled.
+Interactive specialist starters suggest enabling it. Choose **Options → SSH keys**
+in `./configure.sh` or use `HERMES_SETUP_SSH_KEYGEN=enabled ./configure.sh --non-interactive`
+with an existing configuration. Saving does not generate a key. Follow the
+[target-specific next steps](CMD_CONFIGURE.md#colors-and-next-steps). On an existing
+gateway, review the plan and expected restart before applying a change. Disabling
+generation does not revoke remote access or delete keys.
 
 ## One persistent identity, two home conventions
 
@@ -35,7 +37,8 @@ The compatibility link is installer-specific, not an upstream-required layout.
 Named profiles and custom terminal HOME modes are not provisioned automatically;
 the outgoing identity remains shared by the OS user. Hermes' remote SSH terminal
 backend (`TERMINAL_SSH_*`) is separate. The operator's installer transport key is
-also separate and is never copied, replaced or inspected.
+also separate. The installer checks its metadata and OpenSSH uses it for transport;
+it is never copied into the gateway.
 
 ## Future key comments
 
@@ -45,9 +48,7 @@ namespace `test` produces `hermes-test`. Bootstrap requires an explicit
 infers it from environment variables. Canonical filenames remain `id_ed25519`
 and `id_ed25519.pub`. Existing keys and comments, including `hermes-instance`,
 are preserved unchanged even if bootstrap receives a different namespace.
-This source correction does not change or rotate a live key. A future normal
-install can review the exact recognized predecessor policy using the existing
-ownership, digest and approval checks; it does not rewrite existing comments.
+An approved bootstrap policy update does not rotate a live key or rewrite its comment.
 
 ## Create-only and fail-closed behavior
 
@@ -98,8 +99,9 @@ python3 -B -m unittest discover -s tests -p 'test_*.py'
 python3 -B tests/native_environment_smoke.py
 ```
 
-The second command requires the previously extracted v1.0.2 rootfs and proot under
-`.qa/`. It installs the actual pinned addon into a disposable home, verifies pyvim
+The second command requires UID/GID 10000, package download access, the extracted
+v1.0.2 rootfs at `.qa/image` and `.qa/proot-static`. Run it only in an approved
+test environment. It installs the pinned addon into a disposable home, verifies pyvim
 help, repeat metadata and public fingerprint, and calls the image's **actual
 `tools.terminal_tool.terminal_tool`** as UID 10000. It is not a synthetic subprocess
 environment test or an authenticated user session. A Python audit hook blocks
@@ -108,7 +110,9 @@ no target authentication is attempted. Disposable homes are removed afterward.
 
 ## Validation boundary
 
-See [maintenance validation](CMD_MAINTENANCE.md#validation-and-remaining-acceptance)
+On the installed gateway, `./doctor.sh` checks enabled SSH metadata and the home
+link, not whether the keys match or a remote server accepts them. See
+[maintenance validation](CMD_MAINTENANCE.md#validation-and-remaining-acceptance)
 for current single-PVC recovery evidence, including preserved identities.
 End-user authenticated sessions and remote SSH access remain separate operator acceptance.
 Earlier deployments: see [guide](../archive/bevore_v0.3.0_deployment.md).

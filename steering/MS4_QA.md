@@ -2,15 +2,15 @@
 
 ## Release decision and scope
 
-The operator confirmed a complete v0.4.0-rc.2 installation, currently running and
-being used successfully, approved the RC3 feature overview, and explicitly authorized
+At the time of review, the operator confirmed a complete v0.4.0-rc.2 installation
+in successful use, approved the RC3 feature overview, and explicitly authorized
 v0.4.0 as **MS4 reached**. This records end-to-end installation and running-application
 acceptance, not just wizard usability. The selected starter was not specified.
 
-v0.4.0 promotes the RC3 runtime code, image selections and dependency pins unchanged.
-The promotion updates release documentation only. Existing RC tags are retained.
-The installer remains a lab-use proof of concept; stable publication is not production
-certification and does not turn unperformed scenarios into passed tests.
+v0.4.0 promoted the RC3 runtime code, image selections and dependency pins unchanged.
+Only release documentation changed; existing RC tags were retained. This was a
+lab-use proof of concept, not production certification. For today's starter
+options and delivery rules, see the [skills manual](../docs/MANUAL_SKILLS.md).
 
 ## Evidence matrix
 
@@ -32,7 +32,7 @@ the optional PDF toolchain was unavailable for `test_starter_pdf`. Ruff for Pyth
 3.10, shell syntax and whitespace checks passed. Runtime code, image selections
 and dependency pins are identical to RC3; only release Markdown changed.
 Earlier checkpoints of 344 and 365 tests are historical intermediate results, not
-additional current release test totals.
+additional v0.4.0 test totals.
 
 ```bash
 python3 -m unittest discover -s tests -q
@@ -42,8 +42,8 @@ git diff --check
 ```
 
 Earlier PDF acceptance exercised a three-page text-first report and visual layout;
-the current optional-toolchain skip does not constitute a new PDF execution.
-The promotion does not install or update dependencies merely to remove that skip.
+the v0.4.0 skip was not a new PDF execution. No dependencies were installed
+or updated to remove that skip.
 
 ## Remaining qualification follow-ups
 
@@ -66,5 +66,5 @@ gateway Deployment UID/generation/readiness, home PVC UID/phase and gateway imag
 remained unchanged. That fixture performed no fresh namespace install, user-data
 volume write, application login, destructive restore or cloud provisioning.
 
-The RC3/stable publication work does not modify the operator's running installation
+The RC3/stable publication work did not modify the operator's running installation
 or test checkout. Installer source switching is separate from application deployment.

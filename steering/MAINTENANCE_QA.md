@@ -1,7 +1,8 @@
 # Maintenance QA report
 
-Status: **completed for the v0.3.5 release matrix below**.
-Source: v0.3.5 maintenance repairs and output improvements.
+**Historical evidence: v0.3.5 maintenance repairs and output improvements.**
+The matrix covers that release only. For supported commands and runtime limits,
+use the [maintenance manual](../docs/CMD_MAINTENANCE.md).
 Final validation: **327 isolated tests passed**, Ruff (Python 3.10 target), shell
 syntax and whitespace checks passed. Live tests used a separate QA source snapshot;
 the operator's release checkout and saved configuration were verified unchanged.
@@ -101,10 +102,10 @@ the operator's release checkout and saved configuration were verified unchanged.
 
 - Online capture remains best-effort, not a transactional database snapshot, even after
   a successful restore. Omitted runtime endpoints are not reconstructed from old data.
-- Native password rotation remains restricted to its tested v1.0.2 runtime. Native
+- Native password rotation was restricted to the tested v1.0.2 runtime. Native
   login after upgrade to v1.0.3 was verified; rotation on v1.0.3 was not enabled/tested.
-- Default plan still means the explicit v1.0.2 installer baseline; it is not silently
-  changed to the installed version or latest release.
+- The v0.3.5 default plan used the explicit v1.0.2 installer baseline, not the
+  installed version or latest release.
 - Full payload verification occurs on fresh storage after destructive replacement;
   pre-delete metadata checks are not independent full-payload verification.
 - Browser SSO/MFA and user-specific application data acceptance remain operator checks.
@@ -113,6 +114,8 @@ the operator's release checkout and saved configuration were verified unchanged.
   fault simulations from the real capacity fault and observed live rollout/restore failures.
 
 ## Reproduction
+
+Commands recorded for the v0.3.5 checkout:
 
 ```bash
 python3 -m unittest discover -s tests -q

@@ -19,7 +19,7 @@ Use a trusted copy of the checker. From the repository root:
 ```sh
 # Starters and the separate Ansible option
 python3 -I -B tests/check_skill_contributions.py
-# Manually installed skills
+# Optional skills
 python3 -I -B tests/check_skill_contributions.py post-setup/skills/optional
 ```
 
@@ -28,6 +28,7 @@ The default scope is the working tree under `examples/skills`, including untrack
 A finding exits nonzero and reports a relative file, line and category, not the matching line. Review locally; even filenames can be sensitive. Fix the source and rerun. If real credentials were exposed, stop publication and follow the owner's revocation and incident procedure. Removing a line from the latest commit does not remove it from history.
 
 - Use `tbo-` directory names matching the single `name:` in `SKILL.md` and a one-line description of 1–60 characters. Keep supporting text UTF-8 and at most 1 MiB per file. Do not include symlinks, hidden files or generated caches.
+- Check both catalogs together. The [Skill Manager](../lib/skill_catalog.py) rejects duplicate names across them. File and directory names must start with an ASCII letter, digit or underscore and contain only those characters, dots or hyphens. Passing the separate scans does not prove a package fits the [first-install bundle](MANUAL_SKILLS.md#first-install-selections).
 - Keep Markdown links within the skill. Use simple relative paths without parent traversal. The check covers common inline links and reference definitions, not arbitrary Markdown, HTML, external targets or fragment validity.
 - Replace real examples with `example.org`, `192.0.2.1`, `2001:db8::1` and placeholders such as `<user>`. The check flags common credential formats, private addresses, selected internal suffixes and machine-specific paths. Documented Ansible installer paths are reviewed separately from personal home directories.
 
@@ -38,7 +39,7 @@ A finding exits nonzero and reports a relative file, line and category, not the 
 3. Check source ownership, license compatibility and required notices. Review executable content separately; a text scan does not authorize running it. Do not install dependencies, contact providers or change access during seeding.
 4. Link the skill and explain its benefit in the correct catalog:
    - [Starters](../README.md#starter-skills): check profile selection, complete packaging and preservation of edits and deletions. The Ansible option has its own allowlist and creates missing files; test predecessor compatibility when its content changes.
-   - [Optional skills](../README.md#optional-skills-manual-installation): update the [manual catalog](../post-setup/skills/README.md), verify supporting files and confirm exclusion from automatic delivery.
+   - [Optional skills](../README.md#optional-skills): update the [optional catalog](../post-setup/skills/README.md). Check that the package is absent from starter defaults but available for explicit selection in the [Skill Manager](CMD_MAINTENANCE.md#tbo-skill-manager). Verify all supporting files.
    - Update the [manual](MANUAL_SKILLS.md) for behavior changes and record user-visible changes under [Unreleased](../CHANGELOG.md#unreleased).
 5. After reviewing the test code, run `python3 -B -m unittest discover -s tests` in an isolated checkout. Check `git diff --cached --check`, review the staged diff and compare the entire proposed branch to its intended base. The checker reads files on disk, not the Git index or prior commits. Resolve differences before publishing. Report skips and limitations in the PR.
 

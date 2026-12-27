@@ -1,12 +1,14 @@
 # Deployments before v0.3.0
 
+> **Historical migration guide for the retired two-PVC layout.** For a new
+> installation, follow the [current quick start](../README.md#quick-start).
+> Webapp exports, installer persona snapshots and Velero recovery points are
+> different formats. Never use one as a substitute for another.
+
 ## Why this is a breaking change
 
-~~The early v0.1.x and v0.2.0 installer releases used separate home and workspace
-PVCs.~~ That obsolete layout added storage-management and recovery complexity without a
-necessary benefit for this installer's full-backup/full-restore workflow.
-
-v0.3.0 uses one home PVC mounted at `/opt/data`. The workspace is an ordinary
+The v0.1.x and v0.2.0 installers used separate home and workspace PVCs.
+Since v0.3.0, one home PVC is mounted at `/opt/data`. The workspace is an ordinary
 `/opt/data/workspace` directory on the same volume. The earlier releases and tags
 are withdrawn; their applicable changes remain documented in the changelog.
 
@@ -28,7 +30,7 @@ installer.**
    a secure location outside the old deployment. Check the export type and its
    documented scope; profile exports, configuration exports and full-agent backups
    are different formats and are not interchangeable.
-3. Create a fresh deployment with v0.3.0 in a new dedicated namespace, using new
+3. Use the [current stable installer](https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1/releases/latest) in a new dedicated namespace, using new
    installer configuration and a distinct temporary hostname. Run `configure.sh`,
    `install.sh`, then `doctor.sh`. Do not reuse the old installer state or attach
    the old claims. Configure DNS, TLS and authentication for the new address;
@@ -59,8 +61,8 @@ credentials to a public issue or repository.
 ## Export scope and verification limits
 
 Hermes documents profile export/import separately from whole-agent backup/import.
-Profile exports strip credentials; whole-agent backup archives can contain keys
-and logins. Protect either format and inspect the documented inclusion/exclusion
+Whole-agent backup archives can contain keys and logins. Do not assume a
+profile export removes every secret. Protect either format and inspect the inclusion/exclusion
 rules before treating it as a complete recovery point.
 
 The Webapp transfer described above is the operator-managed replacement workflow;

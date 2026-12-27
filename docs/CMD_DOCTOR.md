@@ -11,7 +11,9 @@ configure-input ENV overrides do not change its target. It never saves configura
 NO_COLOR=1 ./doctor.sh                  # Read-only checks against the saved target
 ```
 
-Start with **Target** to confirm the context and namespace. If a mandatory check fails, read its explanation first; a dependent `SKIP` is not a second failure. A successful run is not proof of a working browser login.
+Before printing **Target**, doctor lists the namespace's PVCs on the saved transport. If that request fails or it finds more than one claim, it stops without a report. Check context, access and the [storage layout](../archive/bevore_v0.3.0_deployment.md); do not delete claims to pass the check.
+
+In **Target**, confirm the context and namespace. If a mandatory check fails, read its explanation first; a dependent `SKIP` is not a second failure.
 
 ## Report and exit status
 
@@ -29,7 +31,7 @@ colours are used only on a terminal and can be disabled with `NO_COLOR`.
 
 There is no repair option. Do not reinstall over unexplained ownership or drift
 errors. Inspect the named object on the **saved context and execution host** first.
-Only normal `install.sh`, after separate review/approval, can apply supported edits.
+For supported changes, follow the [saved target's next steps](CMD_CONFIGURE.md#colors-and-next-steps). A pending configuration change is not a repair instruction.
 
 ### Ansible bootstrap after switching installer releases
 
@@ -48,7 +50,8 @@ bootstrap does not attest to operator-edited files on the home volume.
 | Saved fields | Check or explicit limit |
 | --- | --- |
 | `context`, `namespace`, `installation_id` | Explicit API target, active namespace, ownership and saved configuration fingerprint. |
-| `ssh_target`, `ssh_identity` | When present, private-file metadata and a separate bounded batch SSH connection probe before Kubernetes access; local execution needs neither. OpenSSH handles authentication; doctor never opens the key. |
+| `ssh_target`, `ssh_identity` | When present, private-file metadata and a separate bounded batch SSH connection probe in the Target section; local execution needs neither. OpenSSH handles authentication; doctor never opens the key. |
+| `starter_role` | First-install input, excluded from the runtime fingerprint. Doctor does not compare the initial selection with live skills or verify persona content. |
 | `image` | Gateway and init image reference equals the saved digest pin; absent legacy selection retains the documented reference pin. |
 | `image_amd64_digest`, `image_arm64_digest` | Validated saved resolution metadata, not a new registry lookup or running-platform attestation. |
 | `storage_class`, `storage_size` | The single home PVC is owned/Bound and has the selected class, requested capacity and access mode; Deployment volumes/mounts match. `/opt/data/workspace` is an ordinary directory on the home PVC. |
@@ -65,7 +68,7 @@ bootstrap does not attest to operator-edited files on the home volume.
 Deployment verification includes current observed generation, ready/updated/total
 replicas, projected managed fields, and source-matched immutable policy/addon
 ConfigMaps. A missing, foreign, unready or mismatched workload blocks runtime exec
-probes. Public HTTPS diagnostics remain independent of API access.
+probes. Once the initial PVC check passes, public HTTPS diagnostics can run even if later API checks fail.
 
 **HTTP 401 is success** for the anonymous `/api/auth/me` rejection check. Internal
 loopback status and public status must advertise the selected login provider (`basic` or `self-hosted`)
@@ -90,9 +93,10 @@ directory supplies HOME, working directory, cache/temp paths and an explicit min
 `ansible.cfg`; it is cleaned up afterward. These disposable writes are intentional;
 no persistent user configuration or data is changed. Normal addon Python startup
 is used, so this is not a sandbox against modified package code or site hooks.
-User shell profiles are not sourced. No package install,
-playbook, remote SSH connection, key generation, restart, filesystem write test,
-provider credential read or paid inference is performed.
+The runtime probes do not source user shell profiles. They run `ssh -V`, not an
+outgoing agent login. The installer still uses SSH when configured for remote kubectl.
+No package install, playbook, key generation, restart, filesystem write test,
+model-provider credential read or paid inference is performed.
 
 API operations use the existing 20-second request/40-second subprocess bounds;
 SSH preflight is limited to 15 seconds. HTTPS requests have an 8-second socket
@@ -100,7 +104,7 @@ timeout and bounded bodies; runtime version commands have 8-second subprocess
 bounds and internal HTTP has 3-second socket timeouts. Network/DNS behavior can
 still affect elapsed wall time. There is no retry/reconciliation loop.
 
-Shell checks inspect `/opt/data/home/.profile`, `.bash_profile`, `.bashrc` and the
+With Ansible enabled, shell checks inspect `/opt/data/home/.profile`, `.bash_profile`, `.bashrc` and the
 OS-home `.profile` destination **without opening or sourcing them**. Customized
 regular files and preserved OS-home destinations are not required to equal seed
 bytes. Expected aliases are shown for manual comparison:

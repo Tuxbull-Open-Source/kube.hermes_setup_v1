@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Refresh the Skill Manager and setup illustrations and consolidate the installation, maintenance and verification guides. Documentation only.
+
 - [Jourfix](examples/skills/tbo-jourfix/SKILL.md): separate chat decisions from native approvals and check deferred or uncertain outcomes.
 
 - [Persona Manager](docs/CMD_MAINTENANCE.md#persona-manager): browse snapshots in the Skill Manager layout, sort with **O** and keep the selected file across navigation and resizing. Import review shows version and activation differences, flags missing components and requires a private diff before replacing a skill. Snapshots remain unencrypted.
