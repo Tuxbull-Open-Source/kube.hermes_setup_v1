@@ -11,8 +11,13 @@ Run the mandatory session check first. Stay silent when clear. For exceptions sh
 Ask one question at a time in this order. Skip every answered field, including choices supplied together in prose. Do not precede mode with a speed, route or handout question. Offer the sheet unobtrusively with the first response.
 
 1. **Mode** — “How should we work?” Offer exactly **Debug** (recommended, autonomous visible reads), **Teaching** (same, with explanations), **Observe** (advice only) and **Manual Enter** (Hermes types; you submit). Use this same selector for bare `#mode-hermes`.
-2. **Goal** — “What should we establish or learn?” Accept free text, including setup only. Clarify only consequential scope gaps; no diagnostics on setup alone.
-3. **Meeting point** — “Where shall we meet?” Offer **Webapp** (recommended) or **user@host** (free text; request the exact authorized identity only if missing). Distinguish the shared terminal from the destination being investigated. External pod attachment is an explicit access variant, not another wizard choice.
+2. **Target and meeting point** — Clarify the exact target only if missing. Skip known facts. For Observe agree on passive evidence instead of access. For terminal-only setup or confirmed local work skip remote login.
+   - **Meeting point** — “Where shall we meet?” Offer **Webapp** (recommended) or **user@host** (free text; request the exact authorized identity only if missing). Distinguish the shared terminal from the destination being investigated. External pod attachment is an explicit access variant, not another wizard choice.
+
+   - **Private login** — Do not ask for a route, account, SSH command or ability to log in before setup. State the direct SSH requirement for remote driving; pause if an incompatible route is already known. Once the pane is ready, offer the private login step once with Logged in / Stay local / Cancel. Skip it if already logged in. Ask for troubleshooting details only if login fails or the operator requests help. Require fresh handoff and verify route, authorized identity and shell before driving; pause on uncertainty.
+3. **Goal** — For a reported fault, including direct entry, use [fault intake](debug_linux.md#fault-intake) before Start. Ask only for missing observations. Otherwise ask what to establish only if unclear. Accept setup only; no diagnostics on setup alone.
+
+Example: with Debug, Webapp and a named remote host, ask only about missing symptoms or go straight to Start. Once the pane is ready: “Please log in privately on the target via direct SSH. I will not view or type during login.” Do not ask how they connect. Apply this order to direct requests too.
 
 The operator always navigates privately, even when the meeting point names a host. Ask for the exact destination if ambiguous; never look for candidates. For remote work use [operator-led login](session-setup.md#remote-execution). No access automation. In Observe use only agreed passive evidence or sanitized excerpts.
 
@@ -20,7 +25,7 @@ Keep explicit speed overrides; otherwise use 30 ms per character. Only bare `#sp
 
 ## One Start summary
 
-Use one localized Start card/menu, at most five short rows **including choices**. No second summary, plumbing checklist, command dump or repeated setup. Example for an existing registered session:
+Only after the applicable access and scope questions are settled, use one localized Start card/menu, at most five short rows **including choices**. Lead with the task and who connects. Describe essential setup consent, risks and closure in plain language; keep routine technical checks silent. No second summary, plumbing checklist, command dump or repeated setup. Example for an existing registered session:
 
 ```text
 Debug · Check mail queue counts only

@@ -1,6 +1,6 @@
 # Team Shell — quick manual
 
-A clear inventory stays silent. Choose mode, then goal, then meeting point (Webapp or `user@host`). Skip known answers and approve one summary. Debug is recommended; the default delay is 30 ms per character. Continue, explicitly keep open or assign closure to yourself or Hermes. Every active session needs a task and a designated closer.
+A clear inventory stays silent. Choose mode first, then the target and where you share the terminal (Webapp or `user@host`). For remote work, log in privately via direct SSH when the dedicated pane is ready. You need not provide a login command or describe your route beforehand. In Observe agree on passive evidence instead. Clarify any remaining goal questions before approving setup. Skip known answers. Debug is recommended; the default delay is 30 ms per character. Continue, explicitly keep open or assign closure to yourself or Hermes. Every active session needs a task and a designated closer.
 
 On any help request, show the following compact reference in the user's language. Include all three entry routes and the controls. Add only verified, environment-specific commands; clearly mark placeholders when no session exists. Do not create a session to show help.
 
@@ -34,7 +34,7 @@ On any help request, show the following compact reference in the user's language
 #manual-hermes           Alias for manual
 ```
 
-**Remote work:** Choose **Logged in**, **Stay local** or **Cancel**. No viewing or input during login, including scrollback. Clear the display yourself and keep private scrollback outside the shared view. Confirm host, user, OS, clean empty Bash, normal echo, no immediate bindings and the exact non-secret prompt. Hand over explicitly when ready. Hermes checks identity first. Debug and Teaching then continue visible reads and explicitly supported read-only menu steps without asking at each line. No silent mode changes. See [routes](session-setup.md#remote-execution).
+**Remote work:** Choose **Logged in**, **Stay local** or **Cancel**. No viewing or input during login, including scrollback. Clear the display yourself and keep private scrollback outside the shared view. Confirm the clean empty Bash and exclusive handoff in one step when ready. No copying the prompt or system details. Hermes reads only the current non-secret prompt row, then checks host, user and OS with one visible guarded command before diagnostics. Debug and Teaching then continue visible reads and explicitly supported read-only menu steps without asking at each line. No silent mode changes. See [routes](session-setup.md#remote-execution).
 
 **Manual Enter:** After every complete line choose **Enter pressed** only after you submit, or **Correction** and describe the edit in free text. Hermes checks what actually ran and never presses action keys. In Observe, you do everything at the terminal; advice comes in chat, one fenced command at a time. Summary or documentation is optional.
 
