@@ -92,7 +92,7 @@ The [Architect](examples/profiles/universal-system-architect/SOUL.md) and [Admin
 
 These skills are opt-in. Use the Skill Manager for the default profile or follow the [manual instructions](post-setup/skills/README.md#install-a-catalog-skill) for a named profile.
 
-- [`tbo-ansible-galaxy-publishing`](post-setup/skills/optional/tbo-ansible-galaxy-publishing/SKILL.md) — Verify the release source, track the Galaxy import and test the version users actually download.
+- [`tbo-ansible-galaxy-publishing`](post-setup/skills/optional/tbo-ansible-galaxy-publishing/SKILL.md) — Verify publisher authority, Galaxy namespace mappings and the role version users actually download.
 - [`tbo-installer-testing`](post-setup/skills/optional/tbo-installer-testing/SKILL.md) — Test fresh installs, upgrades and recovery. Check what users receive and what must stay unchanged.
 - [`tbo-tmux-team-shell`](post-setup/skills/optional/tbo-tmux-team-shell/SKILL.md) — Log in privately, then share a terminal. Let Hermes investigate or teach over interactive SSH, get advice while you work, or review each command before you run it. [Four modes and printable guides](docs/MANUAL_TEAM_SHELL.md).
 - [`tbo-git-publication-safety`](post-setup/skills/optional/tbo-git-publication-safety/SKILL.md) — Verify what leaves Git, confirm pushes, PRs and merges, and check release assets.
