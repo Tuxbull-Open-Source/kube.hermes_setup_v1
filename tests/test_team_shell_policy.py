@@ -1,0 +1,499 @@
+"""Mode, content, output and recovery rules of the Team Shell guard."""
+import concurrent.futures
+import contextlib
+import json
+import os
+import runpy
+import shutil
+import sys
+import threading
+import time
+import unittest
+from pathlib import Path
+from unittest import mock
+
+if __package__:
+    from . import test_team_shell as base
+else:
+    import test_team_shell as base
+
+READS = r'''
+hostname && id -un && uname -s
+systemctl --failed --no-legend --plain --no-pager | awk 'NR<=8 {print $1,$3,$4} END {print "total",NR}'
+systemctl show nginx.service -p ActiveState,SubState,Result,NRestarts,ExecMainStartTimestamp
+systemctl is-system-running
+systemctl list-jobs --no-legend --no-pager | head -8
+journalctl -u nginx --since '24 hours ago' -p warning -n 100 -o short-iso --no-pager | awk '/^[0-9]/{print $1}' | tail -6
+journalctl --list-boots --no-pager | tail -3
+df -hP / /var
+date -Is
+free -h
+swapon --show=SIZE,USED
+dmesg --level=err,warn | tail -200 | grep -Eio 'out of memory|oom-kill|I/O error' | sort | uniq -c
+cat /proc/pressure/{cpu,memory,io}
+ip -br link | head -8
+ss -Hlnt 'sport = :443'
+timedatectl show -p NTPSynchronized
+stat -c '%y %a %U:%G' /etc/hosts
+rpm -qa --last | head
+dpkg-query -W bash
+tail -500 /var/log/dpkg.log | awk '$3=="upgrade" {print $1,$2,$4}' | tail -6
+aa-status --enabled; echo $?
+ps -eo pid,comm,%cpu,%mem --sort=-%cpu | head -6
+findmnt -rn -O ro -o TARGET,FSTYPE | head -8
+iostat -xz 1 3
+firewall-cmd --state
+find /var/log -maxdepth 1 -name '*.log' 2>/dev/null | wc -l
+kubectl -n web get pods
+postqueue -p | tail -1
+sed -n 1,20p /etc/hosts
+/usr/bin/uptime
+lvs --noheadings
+apt list --installed
+'''.strip().splitlines()
+
+REVIEW = r'''
+rm -rf /srv/example
+systemctl restart nginx
+systemctl -q restart nginx
+systemctl -p ActiveState restart nginx
+systemctl --type service restart
+systemctl -H other status nginx
+sudo id
+bash -c id
+echo x > /tmp/f
+echo x >>/tmp/f
+cat < /etc/hosts
+echo $(id)
+echo "$(id)"
+echo `id`
+echo $HOME
+uptime & id
+find /tmp -delete
+find /tmp -exec rm {} +
+find /tmp -{delete,name}
+sort -o /etc/hosts /etc/hosts
+sort -ro /etc/hosts /etc/hosts
+sort --outp=/etc/hosts /etc/hosts
+uniq a b
+awk 'BEGIN {system("id")}'
+awk '{print > "/tmp/f"}'
+awk '{print | "sh"}'
+awk '{print "}" > "/tmp/f"}'
+awk '{print ";" >> "/tmp/f"}'
+apt list -o Dir::Log=/tmp/x
+apt-cache -c=/tmp/x show bash
+lvs --config 'log{file="/tmp/x"}'
+pvs --conf x
+rpm -qa --pipe sh
+rpm -q --eval x
+sysctl --system
+dpkg -l x -r y
+/bin/../tmp/cat x
+{touch,x}
+cat a |& sh
+docker exec x sh
+kubectl --server=https://x get pods
+awk -f prog.awk
+sed -i s/a/b/ f
+sed -n 'w /tmp/f' f
+journalctl --rotate
+journalctl --vacuum-time=1d
+journalctl --rot
+dmesg -c
+dmesg -Tc
+date -s 2020-01-01
+date 010101012020
+hostname other
+hostnamectl hostname other
+timedatectl set-ntp true
+swapon -a
+swapon --show -a
+ip link set eth0 down
+ip l s eth0 down
+ip addr flush dev eth0
+ip -b /tmp/f
+ss -K dst 192.0.2.1
+rpm -e bash
+rpm -i x.rpm
+rpm --import key
+kubectl delete pod x
+kubectl -n web delete pod x
+kubectl get secret x
+kubectl get --raw /x
+postqueue -f
+postconf a=b
+postconf -e a=b
+sysctl -w vm.swappiness=1
+sysctl vm.swappiness=1
+crontab -r
+firewall-cmd --reload
+printf -v 'a[$(id)]' x
+X=1 id
+/tmp/id
+xargs rm
+curl https://example.org
+ssh lab id
+{ id; }
+(id)
+id # note
+echo 'open
+id |
+| id
+'''.strip().splitlines()
+
+
+class Pure(unittest.TestCase):
+    def setUp(self):
+        self.mod = runpy.run_path(str(base.SCRIPT))
+
+    def test_documented_diagnostics_are_known_reads(self):
+        for line in READS:
+            with self.subTest(line=line):
+                self.assertTrue(self.mod['known_read'](line))
+
+    def test_everything_else_needs_review(self):
+        for line in REVIEW:
+            with self.subTest(line=line):
+                self.assertFalse(self.mod['known_read'](line))
+
+    def test_text_that_bash_or_ssh_would_rewrite_is_refused(self):
+        check = self.mod['check_text']
+        for line in ('echo !!', 'echo "hi!$"', 'ls !ls', '^a^b', "awk '!seen[$0]++' f", 'x !-1',
+                     'echo #stop-hermes'):
+            with self.subTest(line=line), self.assertRaises(self.mod['Refused']):
+                check(line, False)
+        with self.assertRaises(self.mod['Refused']):
+            check('~.', True)
+        for line in ('[ a != b ]', 'echo hi !', 'ls ~', 'kubectl -n my-hermes get pods'):
+            check(line, True)
+        check('~/bin/tool', False)
+
+    def test_only_a_bash_user_prompt_can_be_pinned(self):
+        server = self.mod['Server'](type('Root', (), {'root': Path('/x')})(), 'logs')
+        server.cmd = 'ssh'
+        server.client = mock.Mock(return_value='42:77:%0:ssh:18:92')
+        server.cursor = (5, 6, 90, 24, 4)
+        server.line = mock.Mock()
+        for prompt, code in (('mysql> ', 'unsafe_prompt'), ('>>> ', 'unsafe_prompt'),
+                             ('root@h:~# ', 'root_prompt'), ('Password$ ', 'unsafe_prompt')):
+            with self.assertRaises(self.mod['Refused']) as caught:
+                server.attend({}, prompt)
+            self.assertEqual(caught.exception.code, code)
+        row = {}
+        server.attend(row, 'me@h:~$ ')
+        self.assertEqual(row['seen'], [10, 90, 24])
+
+
+@unittest.skipUnless(sys.platform == 'linux' and shutil.which('tmux'), 'requires Linux and tmux')
+class Policy(unittest.TestCase):
+    setUp = base.TeamShell.setUp
+    invoke = base.TeamShell.invoke
+    call = base.TeamShell.call
+    mux = base.TeamShell.mux
+    screen = base.TeamShell.screen
+    claim = base.TeamShell.claim
+    packet = base.TeamShell.packet
+
+    def start(self, name='logs', mode='debug'):
+        base.TeamShell.start(self, name, mode)
+
+        def drain(display=self.display):
+            # Consume the client display like a real terminal.
+            with contextlib.suppress(OSError):
+                while os.read(display, 65536):
+                    pass
+
+        threading.Thread(target=drain, daemon=True).start()
+
+    def keys(self, *keys, until='lab$'):
+        self.mux('logs', 'send-keys', '-t', '%0', *keys)
+        time.sleep(.1)
+        for _ in range(80):
+            if self.screen().endswith(until):
+                return
+            time.sleep(.025)
+        self.fail(self.screen())
+
+    def turn(self, text, mode='auto', **extra):
+        return dict(prompt='lab$ ', text=text, delay=1, **extra)
+
+    def run_line(self, text, **extra):
+        data = self.turn(text, **extra)
+        data['claim'] = self.call('type', 'logs', 'driver', 'auto', data=data)['claim']
+        time.sleep(2)
+        self.call('submit', 'logs', data=data)
+        time.sleep(.2)
+        return data
+
+    def guard(self, name='logs'):
+        return self.call('status')['sessions'][name]
+
+    # Modes ------------------------------------------------------------
+    def test_mode_limits_the_claim(self):
+        self.start()
+        for mode, allowed in (('observe', ()), ('manual', ('manual',)),
+                              ('debug', ('auto',)), ('teaching', ('auto',))):
+            self.call('mode', 'logs', mode)
+            self.assertEqual(self.guard()['mode'], mode)
+            for value in ('manual', 'auto'):
+                if value in allowed:
+                    self.call('claim', 'logs', 'driver', value)
+                    rev = str(self.call('stop', 'logs')['revision'])
+                    rev = str(self.call('recover', 'logs', rev)['revision'])
+                    self.call('resume', 'logs', rev)
+                else:
+                    self.call('claim', 'logs', 'driver', value, deny='mode_mismatch')
+        self.call('mode', 'logs', 'pair', deny='bad_request')
+
+    def test_mode_is_required_and_fixed_during_a_claim(self):
+        self.call('reserve', 'logs', 'audit', 'operator')
+        self.call('cancel', 'logs', str(self.call('status')['revision']))
+        self.start(mode=None)
+        self.call('claim', 'logs', 'driver', 'auto', deny='mode_mismatch')
+        self.call('mode', 'logs', 'manual')
+        self.call('claim', 'logs', 'driver', 'manual')
+        self.call('mode', 'logs', 'debug', deny='claim_active')
+
+    def test_refused_turn_reports_that_nothing_was_typed(self):
+        self.start()
+        self.call('mode', 'logs', 'manual')
+        self.assertIs(self.call('type', 'logs', 'driver', 'auto', data=self.turn('id'),
+                                deny='mode_mismatch').get('typed'), False)
+
+    # Content ----------------------------------------------------------
+    def test_automatic_enter_needs_approval_outside_known_reads(self):
+        self.start()
+        refused = self.call('type', 'logs', 'driver', 'auto', data=self.turn('touch made'), deny='needs_approval')
+        self.assertIs(refused['typed'], False)
+        self.assertEqual(self.screen(), 'lab$')
+        self.assertEqual(self.guard()['guard'], 'idle')
+        self.call('type', 'logs', 'driver', 'auto', data=self.turn('touch made', approved='yes'),
+                  deny='bad_request')
+        self.run_line('touch made', approved=True)
+        self.assertTrue((self.home / 'made').exists())
+
+    def test_approval_cannot_be_added_after_typing(self):
+        self.start()
+        data = self.turn('uptime')
+        data['claim'] = self.call('type', 'logs', 'driver', 'auto', data=data)['claim']
+        time.sleep(2)
+        self.call('submit', 'logs', data=dict(data, approved=True), deny='context_changed')
+
+    def test_manual_line_reports_review_class(self):
+        self.start()
+        self.call('mode', 'logs', 'manual')
+        self.assertTrue(self.call('type', 'logs', 'driver', 'manual', data=self.turn('id'))['knownRead'])
+        self.keys('C-c')
+        result = self.call('type', 'logs', 'driver', 'manual', data=self.turn('touch x'))
+        self.assertFalse(result['knownRead'] or result['submitted'])
+
+    def test_history_expansion_never_reaches_the_shell(self):
+        self.start()
+        self.keys('echo FIRST', 'Enter')
+        self.call('type', 'logs', 'driver', 'auto', data=self.turn('echo !!', approved=True), deny='bad_text')
+        self.assertEqual(self.screen().splitlines()[-1], 'lab$')
+
+    # Claim and type in one call ---------------------------------------
+    def test_refusal_before_first_key_returns_the_claim(self):
+        self.start()
+        self.mux('logs', 'send-keys', '-t', '%0', 'mine')
+        time.sleep(.1)
+        self.assertIs(self.call('type', 'logs', 'driver', 'auto', data=self.turn('id'),
+                                deny='line_mismatch')['typed'], False)
+        self.assertEqual((self.guard()['guard'], self.guard()['hasClaim']), ('idle', False))
+        self.assertEqual(self.screen(), 'lab$ mine')
+
+    def test_interruption_after_first_key_keeps_the_claim(self):
+        self.start()
+        data = dict(self.turn('uptime'), delay=400)
+        with concurrent.futures.ThreadPoolExecutor(1) as pool:
+            job = pool.submit(self.invoke, 'type', 'logs', 'driver', 'auto', data=data)
+            for _ in range(80):
+                if self.screen() == 'lab$ u':
+                    break
+                time.sleep(.025)
+            self.mux('logs', 'send-keys', '-t', '%0', 'X')
+            result = json.loads(job.result().stdout)
+        self.assertEqual((result['code'], result['typed']), ('line_mismatch', True))
+        self.assertEqual((self.guard()['guard'], self.guard()['hasClaim']), ('typing', True))
+
+    def test_parallel_status_does_not_interrupt_typing(self):
+        self.start()
+        data = dict(self.turn('uptime -s'), delay=60)
+        with concurrent.futures.ThreadPoolExecutor(1) as pool:
+            job = pool.submit(self.invoke, 'type', 'logs', 'driver', 'auto', data=data)
+            while not job.done():
+                self.call('status')
+        self.assertEqual(job.result().returncode, 0, job.result().stdout)
+
+    # Output -----------------------------------------------------------
+    def test_prompt_returns_only_a_clean_cursor_row(self):
+        self.start()
+        self.keys('echo PRIVATE', 'Enter')
+        self.assertEqual(self.call('prompt', 'logs'), {'prompt': 'lab$ '})
+        self.mux('logs', 'send-keys', '-t', '%0', 'pending')
+        time.sleep(.1)
+        self.assertNotIn('pending', str(self.call('prompt', 'logs', deny='unsafe_prompt')))
+
+    def test_read_starts_at_the_last_command(self):
+        self.start()
+        self.keys('echo PRIVATE', 'Enter')
+        self.call('read', 'logs', '20', deny='nothing_shared')
+        self.run_line('echo ONE')
+        self.assertEqual(self.call('read', 'logs', '20')['lines'], ['lab$ echo ONE', 'ONE', 'lab$'])
+        self.run_line('echo TWO')
+        result = self.call('read', 'logs', '20')
+        self.assertEqual(result['lines'], ['lab$ echo TWO', 'TWO', 'lab$'])
+        self.assertTrue(result['atPrompt'] and result['untrusted'])
+        short = self.call('read', 'logs', '1')
+        self.assertEqual((short['lines'], short['truncated']), (['lab$'], True))
+        for bad in ('0', '201', 'x', '-1'):
+            self.call('read', 'logs', bad, deny='bad_request')
+        self.call('stop', 'logs')
+        self.call('read', 'logs', '20', deny='stopped')
+
+    def test_read_masks_obvious_secrets(self):
+        self.start()
+        self.run_line("echo 'db_password=CANARY1 user=bob'")
+        result = self.call('read', 'logs', '20')
+        self.assertNotIn('CANARY1', str(result))
+        self.assertIn('user=bob', str(result))
+        self.assertGreater(result['masked'], 0)
+
+    # Boundaries -------------------------------------------------------
+    def test_long_output_does_not_end_the_session(self):
+        self.start()
+        self.run_line('seq 1 600')
+        self.assertEqual(len(self.call('read', 'logs', '200')['lines']), 200)
+        self.run_line('echo NEXT')
+        self.assertEqual(self.call('read', 'logs', '9')['lines'][1], 'NEXT')
+
+    def test_full_history_buffer_blocks(self):
+        self.start()
+        self.keys('seq 1 2500', 'Enter')
+        self.call('claim', 'logs', 'driver', 'auto', deny='history_limit')
+
+    def test_shell_marker_stops_until_explicit_resume(self):
+        self.start()
+        self.run_line('echo ONE')
+        self.keys('#stop-hermes', 'Enter')
+        for _ in range(2):
+            self.keys('true', 'Enter')
+            self.call('claim', 'logs', 'driver', 'auto', deny='marker_present')
+        rev = str(self.call('stop', 'logs')['revision'])
+        self.call('resume', 'logs', rev)
+        self.run_line('echo BACK')
+
+    def test_similar_names_are_not_markers(self):
+        self.start()
+        self.keys('echo my-hermes', 'Enter')
+        self.run_line('echo NEXT')
+
+    def test_clear_and_resize_do_not_block_a_local_shell(self):
+        self.start()
+        self.run_line('seq 1 60')
+        self.keys('clear', 'Enter')
+        self.run_line('echo CLEARED')
+        self.mux('logs', 'resize-window', '-x', '100', '-y', '20')
+        self.run_line('echo RESIZED')
+
+    # Inventory --------------------------------------------------------
+    def test_dead_unbound_server_can_be_cancelled(self):
+        self.start()
+        self.call('reserve', 'two', 'audit', 'operator')
+        self.mux('two', 'new-session', '-d', '-s', 'two', '/bin/bash', '--noprofile', '--norc', '-i')
+        self.addCleanup(self.mux, 'two', 'kill-server', check=False)
+        rev = str(self.call('status')['revision'])
+        self.call('cancel', 'two', rev, deny='server_alive')
+        self.mux('two', 'send-keys', '-t', '%0', 'exit', 'Enter')
+        time.sleep(.6)
+        self.assertTrue((self.root / 'two.sock').exists())
+        self.call('cancel', 'two', rev)
+        self.assertFalse((self.root / 'two.sock').exists())
+        self.claim('auto')
+
+    def test_closed_removes_its_socket_and_frees_the_name(self):
+        self.start()
+        self.keys('true', 'Enter')
+        self.mux('logs', 'send-keys', '-t', '%0', 'exit', 'Enter')
+        time.sleep(.6)
+        self.call('closed', 'logs')
+        self.assertFalse((self.root / 'logs.sock').exists())
+        self.call('reserve', 'logs', 'audit', 'operator')
+
+    def test_reserve_replaces_only_a_dead_socket(self):
+        self.mux('logs', 'new-session', '-d', '-s', 'logs')
+        self.addCleanup(self.mux, 'logs', 'kill-server', check=False)
+        self.call('reserve', 'logs', 'audit', 'operator', deny='server_alive')
+        self.mux('logs', 'kill-server')
+        time.sleep(.2)
+        self.call('reserve', 'logs', 'audit', 'operator')
+        (self.root / 'other.sock').write_text('note')
+        self.call('reserve', 'other', 'audit', 'operator', deny=True)
+        self.assertTrue((self.root / 'other.sock').exists())
+
+    def test_replaced_pod(self):
+        self.start()
+        self.claim('auto')
+        path = self.root / 'inventory.json'
+        db = json.loads(path.read_text())
+        db['host'] = 'gateway-old-pod'
+        db['sessions']['logs']['identity'][1] += 1  # inode seen by the old mount
+        path.write_text(json.dumps(db))
+        status = self.call('status')
+        self.assertTrue(status['hostChanged'])
+        for args in (('stop', 'logs'), ('claim', 'logs', 'd', 'auto'), ('reserve', 'x', 'y', 'agent')):
+            self.call(*args, deny='host_changed')
+        self.call('rehost', str(status['revision'] + 1), deny='stale_revision')
+        rev = str(self.call('rehost', str(status['revision']))['revision'])
+        self.call('rehost', rev, deny='bad_request')
+        item = self.guard()
+        self.assertEqual((item['guard'], item['state'], item['hasClaim'], item['moved']),
+                         ('stopped', 'unknown', False, True))
+        self.call('resume', 'logs', rev, deny=True)
+        self.call('closed', 'logs', deny='server_alive')  # the pid is still running here
+        self.mux('logs', 'kill-server')
+        time.sleep(.3)
+        self.call('closed', 'logs')
+        self.assertEqual(self.call('status')['sessions'], {})
+
+    def test_stop_all(self):
+        self.start()
+        token = self.claim('auto')
+        self.call('reserve', 'two', 'audit', 'operator')
+        self.call('stop-all')
+        rows = self.call('status')['sessions']
+        self.assertEqual({r['guard'] for r in rows.values()}, {'stopped'})
+        self.call('type', 'logs', data=self.packet(token, 'uptime'), deny='stopped')
+
+    def test_recovery_needs_stop_and_current_revision(self):
+        self.start()
+        self.claim('auto')
+        rev = str(self.call('status')['revision'])
+        self.call('recover', 'logs', rev, deny='not_stopped')
+        now = str(self.call('stop', 'logs')['revision'])
+        self.call('recover', 'logs', rev, deny='stale_revision')
+        now = str(self.call('recover', 'logs', now)['revision'])
+        self.assertEqual(self.guard()['guard'], 'stopped')
+        self.call('claim', 'logs', 'driver', 'auto', deny='stopped')
+        self.call('resume', 'logs', now)
+
+    def test_speed_is_close_to_the_requested_delay(self):
+        self.start()
+        data = dict(self.turn('echo ' + 'x' * 55), delay=60)
+        begin = time.monotonic()
+        self.call('type', 'logs', 'driver', 'auto', data=data)
+        self.assertLess((time.monotonic() - begin) / 60, .08)
+
+    def test_errors_never_carry_terminal_content(self):
+        self.start()
+        self.mux('logs', 'send-keys', '-t', '%0', 'CANARY728')
+        time.sleep(.1)
+        result = self.call('type', 'logs', 'driver', 'auto', data=self.turn('id'), deny=True)
+        self.assertEqual(set(result), {'error', 'code', 'typed'})
+        self.assertNotIn('CANARY728', str(result))
+
+
+if __name__ == '__main__':
+    unittest.main()

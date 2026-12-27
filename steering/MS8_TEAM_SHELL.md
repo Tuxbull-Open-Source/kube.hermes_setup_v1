@@ -12,6 +12,8 @@
 
 4. Skill 0.3.0: simplify setup and reconcile retained sessions. Keep the helper and register schema unchanged. Document the two lab diagnoses and refresh the printable excerpts.
 
+5. Skill 0.6.0: move mode, content, output and recovery rules into the guard and shorten the instructions. Deferred: an audit log, separation under another OS account, a separate file for menu recognition and removal of the retired Pair records.
+
 ## Operator contract and acceptance IDs
 
 | ID | Required behavior | Failure boundary |
@@ -31,6 +33,9 @@
 | TS13 | After handoff run visible reads to the agreed objective or a decision. Teach in chat alongside each demonstration. After private operator login, pin the OpenSSH client and verify the agreed shell. | No silent manual downgrade, hidden diagnostics, agent login, credential discovery or unapproved writes. |
 | TS14 | Only Debug and Teaching may navigate screens explicitly recognized by the guard. Guard each read-only transition against the exact screen, pane, client and foreground process. Verify the effect separately. | Unknown screens, stale selections, arbitrary keys and mutation shortcuts are not supported. |
 | TS15 | Keep routine setup concise. Show a login completion menu; never read private login history. Guide the operator through interrupted-claim recovery without repeating setup. | No automatic unlock, replay, identity inference from a prompt or implicit handoff. |
+| TS16 | Record the mode in the register. Submit recognized reads; require approval of the exact line for anything else. Refuse text that would run differently than displayed. | Recognition is a guard rail, not a sandbox. No class approval, no mode change during a turn. |
+| TS17 | Return output only from the last guarded command onwards, masked and marked untrusted. Report fixed reason codes without terminal content. | Nothing before the handoff. Masking does not permit displaying secrets. |
+| TS18 | Recover from dead reservations and a replaced pod with explicit approval. | No adoption while the old host may run. Entries stay stopped until verified closed. |
 
 ## Trust model and limits
 

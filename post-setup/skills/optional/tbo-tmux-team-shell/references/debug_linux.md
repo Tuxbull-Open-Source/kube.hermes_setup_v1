@@ -22,19 +22,27 @@ Skipping the timing choice does not authorize an overview. Continue only previou
 
 ## Execution
 
-Use [the guarded command cycle](controls.md#drive-one-command) and applicable Linux triage procedure. Hermes explains purpose, runs each short visible read, verifies results, then states what changed in the diagnosis. Never delegate commands to the operator. Check prompt width before claiming; split independent checks before typing. No automatic installs, escalation, restarts, config tests with side effects, new connections or hidden tools. Use verified literal unit, mount, port and package values in place of placeholders. Filter at source, bound time and rows; no raw journal, process arguments, environments or secret files. Report missing tools, permissions and evidence gaps. A pipeline's last exit status alone is not proof of success.
+Use the [guarded command cycle](controls.md#drive-one-command). Hermes runs every check and says what each result changes in the diagnosis. Check the prompt width first and split independent checks. Use verified literal unit, mount, port and package values. Filter at the source and bound time and rows; no raw journal, process arguments, environments or secret files. No installs, escalation, restarts, config tests with side effects or new connections. Report missing tools, permissions and evidence gaps. A pipeline's last exit status alone is not proof of success.
 
 ## Level 1 — short overview
 
-Choose one useful signal per category, not every command. See [bounded examples](controls.md#debug-baseline) for failed units, errors and kernel categories. Prefer existing telemetry. Check availability first; use systemd commands only on systemd hosts.
+Choose one useful signal per category, not every command. Prefer existing telemetry and use systemd commands only on systemd hosts. Bounded forms:
+
+```sh
+systemctl --failed --no-legend --plain --no-pager | awk 'NR<=8 {print $1,$3,$4} END {print "total",NR}'
+systemctl show UNIT -p ActiveState,SubState,Result,NRestarts,ExecMainStartTimestamp
+journalctl -u UNIT --since '24 hours ago' -p warning -n 100 -o short-iso --no-pager | awk '/^[0-9]/{print $1}' | tail -6
+dmesg --level=err,warn | tail -200 | grep -Eio 'out of memory|oom-kill|I/O error|read-only file system|segfault' | sort | uniq -c
+```
+
 
 | Question | Read-only examples | Interpretation |
 |---|---|---|
 | When and under what load? | `date -Is`, `uptime`, `nproc`, `timedatectl show -p NTPSynchronized` | Compare load with CPUs, account for blocked tasks and timezone. |
 | Any failed or waiting units? | `systemctl is-system-running`, filtered `systemctl --failed`, `systemctl list-jobs --no-legend --no-pager \| head -8` | Distinguish unrelated failures from dependencies. |
-| What preceded the symptom? | `journalctl --list-boots --no-pager \| tail -3`; use the scoped journal example with `-p err` and an explicit incident window, otherwise last 24 h. | Show timestamps, counts and allowlisted categories, never raw messages. Note retention, boot and sample limits. |
+| What preceded the symptom? | `journalctl --list-boots --no-pager \| tail -3`; use the scoped journal form with `-p err` and an explicit incident window, otherwise last 24 h. | Show timestamps, counts and allowlisted categories, never raw messages. Note retention, boot and sample limits. |
 | Space, inodes and memory? | `df -hPl / /var`, `df -iPl / /var`, `free -h`, `swapon --show=SIZE,USED` | Include verified local data mounts. Check available memory, not just free. |
-| Kernel or resource stalls? | Filtered `dmesg` as in controls; `cat /proc/pressure/{cpu,memory,io}` where supported. | Identify OOM, I/O errors or pressure; no matches are not proof of health. |
+| Kernel or resource stalls? | Filtered `dmesg` as above; `cat /proc/pressure/{cpu,memory,io}` where supported. | Identify OOM, I/O errors or pressure; no matches are not proof of health. |
 | Network ready? | `ip -br link \| head -8`, `ss -s` | Link and socket state alone do not prove reachability. |
 
 Summarize material results: component, evidence, impact, unknowns. Never attribute a cause solely because a warning coincides with the incident.

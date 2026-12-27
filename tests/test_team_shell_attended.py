@@ -119,12 +119,16 @@ class AttendedShell(unittest.TestCase):
         self.fail(f'{text!r} missing from pane: {screen!r}')
 
     def command(self, line, expected):
-        packet = dict(self.packet(self.claim('auto'), line), delay=30)
+        packet = dict(self.packet(self.claim('auto'), line), delay=30, approved=True)
         self.assertTrue(self.call('type', 'logs', data=packet)['pending'])
         self.assertTrue(self.screen().endswith('lab$ ' + line))
         time.sleep(2)
         self.assertTrue(self.call('submit', 'logs', data=packet)['submitted'])
         self.visible(expected)
+        if expected.endswith('lab$'):  # The filtered view never includes the private login.
+            result = self.call('read', 'logs', '50')
+            self.assertEqual((result['lines'][0], result['atPrompt']), ('lab$ ' + line, True))
+            self.assertNotIn('ssh -F', str(result))
 
     def key(self, key, expected):
         token = self.call('menu', 'logs', 'driver', key)['claim']
@@ -219,7 +223,10 @@ class AttendedShell(unittest.TestCase):
                 self.visible(login + '\nlab$')
                 self.call('claim', 'logs', 'driver', 'auto', deny=True)
                 status = self.call('status')
+                self.assertEqual(self.call('prompt', 'logs'), {'prompt': 'lab$ '})
                 self.call('attend', 'logs', str(status['revision']), data={'prompt': 'lab$ '})
+                self.call('type', 'logs', 'driver', 'auto', deny='bad_text',
+                          data=dict(prompt='lab$ ', text='~.', delay=30, approved=True))
                 self.command('echo FIRST', '\nFIRST\nlab$')
                 self.command('echo SECOND', '\nSECOND\nlab$')
                 self.command('./manager -IB manager.py', 'Enter Inspect')
@@ -249,8 +256,7 @@ class AttendedShell(unittest.TestCase):
                 # alone cannot reactivate it, even with the same ssh PID.
                 self.claim('auto')
                 rev = str(self.call('stop', 'logs')['revision'])
-                recovery = self.call('recovery-id', 'logs', rev)
-                rev = str(self.call('recover', 'logs', rev, data=recovery)['revision'])
+                rev = str(self.call('recover', 'logs', rev)['revision'])
                 rev = str(self.call('resume', 'logs', rev)['revision'])
                 self.assertNotIn('attended', self.call('status')['sessions']['logs'])
                 self.call('claim', 'logs', 'driver', 'auto', deny=True)

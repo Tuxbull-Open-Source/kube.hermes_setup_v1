@@ -1,10 +1,10 @@
 # Team Shell: who types and who presses Enter?
 
-**v0.5.0** · [A4 quick reference in English](TEAM_SHELL_EN.pdf) · [A4 auf Deutsch](TEAM_SHELL_DE.pdf)
+**v0.6.0** · [A4 quick reference in English](TEAM_SHELL_EN.pdf) · [A4 auf Deutsch](TEAM_SHELL_DE.pdf)
 
 Share one dedicated tmux pane with Hermes. Choose **Debug** for an investigation, **Teaching** to learn each step, **Observe** to keep the keyboard, or **Manual Enter** to review every line before you run it.
 
-**Need to take over?** Send `#stop-hermes` in chat and wait for acknowledgment before typing. Hermes checks for Stop between actions, not in real time. Stop leaves partial input in place and does not interrupt a running command.
+**Need to take over?** Send `#stop-hermes` in chat and wait for acknowledgment before typing. Hermes checks for Stop between actions, not in real time. Stop leaves partial input in place and does not interrupt a running command. **Emergency brake:** click into the terminal, then press `Ctrl+B`, then `D` to detach. Without focus the app may handle `Ctrl+B` itself. The guard sends nothing without your attached terminal.
 
 ## Start a session
 
@@ -21,7 +21,9 @@ In a fresh chat, ask for **Team Shell** or use `/tbo-tmux-team-shell` where supp
 
 ### Connect privately, then hand over
 
-Before upgrading or rolling back, close dedicated sessions with the current guard and verify the inventory. Do not replace the helper under an active writer or delete the register. A previous version cannot read an active 0.5.0 SSH pin.
+Before upgrading or rolling back, close dedicated sessions with the current guard and verify the inventory. Do not replace the helper under an active writer or delete the register. Version 0.6.0 reads an existing 0.5.0 register. Version 0.5.0 cannot read entries that 0.6.0 has used.
+
+Remote driving needs a direct SSH connection to an ordinary Bash account whose prompt ends in `$`. Root prompts are refused.
 
 You make the connection and handle host-key decisions, authentication and any account change yourself. During this private step Hermes neither reads the pane nor types, logs in, runs diagnostics or uses Ansible. Never share credentials, login transcripts or screenshots of authentication. Return to a clean screen without sensitive output. Use the chat menu:
 
@@ -39,7 +41,7 @@ In **Debug** and **Teaching**, the [guard](../post-setup/skills/optional/tbo-tmu
 
 Typing defaults to **30 ms per character**. After typing, Hermes waits **at least 2 seconds**, then rechecks the exact line, prompt, attachment and pinned context before submitting in a separate step. A changed context, unexpected prompt, loss of attendance or failed check means **no more keys**, not a switch to Manual Enter. Resolve the discrepancy together and explicitly hand back control before resuming.
 
-All task commands and results stay in the agreed visible pane. No hidden diagnostics. Any write, including preparation, needs separate approval **before Hermes types it**, even if you will press Enter.
+All task commands and results stay in the agreed visible pane. No hidden diagnostics. Any write, including preparation, needs separate approval **before Hermes types it**, even if you will press Enter. In Debug and Teaching the guard submits only diagnostics it recognizes. For anything else, such as `sudo` or an unfamiliar tool, Hermes shows you the exact line and asks first. Recognition catches slips; it is not a sandbox.
 
 The GIFs illustrate the chat and terminal side by side using local lab output. They are not recordings of a live operator or a production system. Each mode includes a practice exercise.
 
@@ -108,12 +110,18 @@ The GIFs illustrate the chat and terminal side by side using local lab output. T
 | `#setup-hermes` · `#mode-hermes` | Open setup or just the mode selector. `#mode-hermes reset` selects Debug. |
 | `#speed-hermes 100` · `#speed-hermes reset` | Set milliseconds per character (1–1000) or restore 30 ms. Speed does not change the Enter policy. |
 | `#explain-hermes` | Pause for an explanation. |
-| `#stop-hermes` | Stop further input on detection. Wait for acknowledgment. |
+| `#stop-hermes` · `#stop-hermes all` | Stop further input in this session or in every tracked session. Wait for acknowledgment. |
 | `#continue-hermes` | After Stop, explicitly hand back control in chat and request resume. Stop invalidates the SSH handoff. Hermes pins the clean prompt again and verifies the target. Reconnecting alone does not resume input. |
+
+Send controls in chat. Any marker typed in the shared shell blocks further input until you explicitly hand back.
 
 ## Recover an interrupted handoff
 
 If setup or typing was interrupted, an outstanding keyboard claim is not permission to resume. Use `#status-hermes` and reconcile the named task, session, pane and last attempted input with Hermes. Confirm who has the keyboard, whether anything ran and whether a partial line or job remains. Never submit, replay or clear uncertain input blindly. Hermes guides you through resolving the claim; it is **never released automatically**. If ownership or execution is unclear, leave it pending. To resume, confirm the mode and identity again, re-establish attendance and explicitly hand back the clean prompt.
+
+### After a gateway restart
+
+A replaced pod ends its local terminals but leaves the session records. Hermes reports the changed host and refuses input. Once the old pod is confirmed gone and you approve, Hermes takes over the register and clears each ended session. Check remote logins separately.
 
 ## Finish and verify logout
 
