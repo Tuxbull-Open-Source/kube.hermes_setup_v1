@@ -7,17 +7,16 @@
   saving writes only the first-install selection. `manage --initial` selects this offline mode explicitly.
   See [first-install selections](MANUAL_SKILLS.md#first-install-selections) if an older selection blocks the menu or the bundle is too large.
 - Running gateway: `./maintenance.sh skill manage` compares the default profile with this checkout.
-  Search with `/`, inspect details with Enter and press Space to see eligible actions.
-  In the list, U stages eligible TBO updates across all filters. In the interactive UI,
-  press `?` after U for a snapshot of staged and skipped packages with reasons.
-  In the actions menu, U instead selects Update for one eligible package.
-  S then Y saves a local plan;
-  R then S and Y clears it. Q leaves the saved plan alone.
-- Both views show the full skill name, including `tbo-`. On narrow terminals the source,
-  state and action appear below the name. Search accepts full names or substrings.
-- `./maintenance.sh skill apply` shows target and actions. Check Velero coverage before confirming once
-  (default No). This replaces or removes whole directories including local changes. No separate backup,
-  restart or automatic rollback. An enabled Ansible bootstrap may recreate a removed add-on skill.
+  Press **Space** for actions. In the list, **U** stages eligible TBO updates across all filters; **?** shows skipped packages and reasons. In the action menu, **U** selects Update for one eligible package.
+  **S** previews the local plan; **Y** saves it. **R**, **S**, **Y** clears it when
+  staging is resolved. **Q** leaves the saved plan alone.
+- In either list, move with **Up/Down** or **J/K**, search with **/** (full name or
+  substring) and inspect with **Enter**. **B** returns from details. The list shows
+  package names including `tbo-`; on narrow terminals details appear below the name.
+- `./maintenance.sh skill apply` shows the target and actions. Check Velero coverage
+  before confirming file changes (default No). Whole directories can be replaced
+  or removed. No automatic backup, restart or rollback. While the Ansible bootstrap
+  is enabled, the manager does not offer Remove for `tbo-ansible`.
   Check discovery in a new session after file verification.
 
 ### Live inventory
@@ -39,14 +38,15 @@ It shows package directory names, not aliases or a guarantee of discoverability.
   Disabled, Conflict, Locked and Unlocked. Modified includes Diverged. Search
   with **/**, including by category or source. **O** changes the sort order.
   Missing activity data is not proof of zero use. **Enter** shows details.
-  **D** opens file comparisons for eligible Stock and TBO packages. Review
-  diffs in a private terminal; **W** toggles wrapping in the diff viewer.
+  **D** from the list or **F** from details opens eligible Stock and TBO file
+  comparisons. Review diffs in a private terminal; **W** toggles wrapping,
+  **N/P** moves between hunks. A partial diff may omit changes.
 - **!** means disabled by name or package path according to the native gateway
   configuration reader. This is not a test of another platform or session.
   If the reader is unavailable, the status is Unknown. Nothing is toggled.
 - **TBO** identifies checkout catalog entries, not proof of installation origin.
   Check the delivery baseline in Details. A conflicting registry claim or a
-  duplicate category name blocks actions. **U** only selects eligible TBO updates.
+  duplicate package name across categories can block actions.
 - **Stock** uses the Hermes bundled manifest. Compare the local package with its
   recorded baseline and the same path in the running image. Original means all
   agree, Modified only the local copy differs, Update only the image differs,
@@ -55,7 +55,8 @@ It shows package directory names, not aliases or a guarantee of discoverability.
 - **Hub** groups registered providers such as GitHub, Official, Skills.sh, URL
   and ClawHub. Unknown provider labels display as Hub. **Custom** means no
   recognized source. The inventory does not display registry URLs or file bodies.
-  Hub and Custom packages are not editable through the catalog writer.
+  The catalog writer cannot change Hub or Custom files. Eligible packages can
+  still be included in [Curator lock plans](#stock-and-curator-locks).
 
 The inventory is bounded. An unreadable or malformed registry, unsafe category
 or excessive inventory can prevent inspection. Resolve the cause rather than
@@ -64,6 +65,7 @@ deleting provenance files. An unavailable stock comparison reports Unknown.
 ### Planning TBO changes
 
 Press **Space** and choose Install, Update, Reset or Remove when offered.
+File changes require an unlocked target; an unknown lock state is not enough.
 Update and Reset both replace changed reference files and restore missing ones.
 Update preserves files absent from the current reference, even if an earlier
 release supplied them. Reset deletes them. Neither merges edits inside files.
@@ -71,7 +73,8 @@ Bulk **U** excludes packages with these additions. Review the file list and
 counts before saving. Recreate obsolete plans rather than editing their JSON.
 
 Original means a match to a verified delivery; Matches means catalog equality without that evidence.
-A verified live apply saves hashes for the applied files and verified starter baselines locally.
+A verified TBO apply saves checkout hashes and verified starter baselines locally.
+Local-only files kept by Update remain local changes.
 Without that history, a changed starter bundle may no longer be reproducible. In that case equality
 is not proof of origin, and U skips unverified files. U adds all eligible updates even when filtered;
 it does not clear other selections. Update means different, not necessarily newer. Modified, Diverged, Unknown and Incomplete need individual
@@ -83,7 +86,7 @@ open `skill manage` and compare the affected skills with the attempted plan. Nev
 means nothing changed. An unresolved `.skill-stage-*` entry in the home volume blocks writes; it may
 contain displaced files. Preserve it and investigate the operation before any manual recovery.
 Once the old operation has stopped, staging is resolved and results are understood, use R, S, Y to
-clear the attempted plan locally. With the same target, the manager rechecks the affected files
+clear the attempted plan locally. For TBO file plans on the same target, the manager rechecks the affected files
 and records matching expected hashes as comparison baselines. This confirms content, not which
 operation wrote it. Clearing neither retries nor undoes writes. Plan remaining work afresh.
 
@@ -91,19 +94,22 @@ operation wrote it. Clearing neither retries nor undoes writes. Plan remaining w
 
 Stock uses the **running image**, not the latest online release. Update and
 Reset require the verified native Hermes 1.0.8 or 1.1.1 adapter. Select one Stock
-package per plan. No Stock installation, removal or bulk update is offered.
+package per plan. As with [TBO changes](#planning-tbo-changes), Update keeps
+local-only files and Reset deletes them. No Stock installation, removal or bulk update is offered.
 The build, module fingerprints and lock state must be verified. An unknown
 lock is not an unlocked skill. After changing images, create a fresh plan.
 An unsupported image is not a reason to bypass the checks or downgrade.
 
-Use **Space** for a single Curator lock change. From the list, **L** plans
-Lock all and **A** plans Unlock all. Review the scope and exclusions, not
-just the visible filter. Save locks separately from file changes. Bulk unlock
-requires `UNLOCK ALL` during `skill apply`. A lock is not a filesystem ACL,
+Use **Space** for individual Curator changes of the same kind. With no pending
+actions, **L** from the list plans Lock all and **A** plans Unlock all. Review
+the scope and exclusions, not just the visible filter. Save locks separately
+from file changes. Unlock all and plans to unlock multiple selected packages
+require `UNLOCK ALL` during `skill apply`. A lock is not a filesystem ACL,
 does not disable a skill, and cannot freeze native synchronization at startup.
 
 ## Persona Manager
 
+See the [snapshot walkthrough](MANUAL_PERSONA_MANAGER.md) for a visual example.
 The layout follows Skill Manager. The left footer shows actions and the right
 shows status. **Configured** means the settings file exists, not that the
 agent responded. **O** in the overview sorts by Newest, Namespace, Store, Size
@@ -123,10 +129,11 @@ in Setup and Global can refer to different snapshots. If a selected file
 changes, refresh and inspect it again instead of retrying blindly.
 
 Use `./maintenance.sh persona manage` for the Setup and Global stores on the
-machine running the installer. **E** exports, **Enter** inspects and **Space**
-opens actions. The default store is `personas/` in this checkout; `--global`
+machine running the installer. **E** exports and **Q** quits the overview.
+The default export store is `personas/` in this checkout; `--global`
 selects `~/.local/share/hermes-personas/`. A custom `--output` outside those
-stores is accessible by explicit path, not through the combined list.
+stores is accessible by explicit path, not through the combined list. Choose
+either `--global` or `--output FILE`, not both. Keep `--note` non-secret.
 
 ```bash
 ./maintenance.sh persona export --note "Before migration"
@@ -138,7 +145,8 @@ stores is accessible by explicit path, not through the combined list.
 ./maintenance.sh persona import FILE
 ```
 
-Export reads the running default profile without stopping it. It collects
+Export reads the running default profile without stopping it. This is not a
+point-in-time backup. A snapshot can be saved even if export reports errors. It collects
 available `SOUL.md`, `memories/USER.md`, `memories/MEMORY.md`, portable skill
 files and capability metadata. Inspect omissions before use. The snapshot is
 **unencrypted**: even plain text can contain secrets or instructions. Keep it
@@ -165,7 +173,8 @@ matches and only the destination has extra files, changing activation preserves
 those files and the existing activity counters. Missing source components
 leave destination files intact.
 
-1. Run import from the **destination** checkout. Choose Migration or Clone.
+1. Run import from the **destination** checkout. Type **M** for Migration or
+   **C** for Clone; Enter cancels. Use item numbers to choose and **D** for a private diff.
    Clone skips the source `memories/USER.md` by default. Review whole-file
    replacements and skill activation changes. Destination-only skills stay.
    Installed or replaced skills start with zero activity counters.
@@ -215,7 +224,7 @@ leave it off. Neither the installer nor a VPN prevents logging. Restrict Secret,
 2. Verify a restorable backup, run `./doctor.sh` and `./maintenance.sh status`, and note the **running**
    image version. Upgrade unsupported images separately with tokens off. Check your client accepts a
    deployment session token. Use a private, unrecorded terminal and plan for a gateway restart.
-3. In the existing checkout run the commands below. Replace `v1.0.6` with the running version and `PLAN`
+3. In the existing checkout run the commands below. Replace `VERSION` with the running version and `PLAN`
    with the protected plan path printed by `plan`. Check the image digest is unchanged and review every
    other change before confirming. In `./configure.sh`, choose **Authentication / SSO → Session token (LAN/VPN only)**
    and answer `yes`. Alternatively seed `HERMES_SETUP_SESSION_TOKEN_AUTH=true ./configure.sh` or provide
@@ -224,7 +233,7 @@ leave it off. Neither the installer nor a VPN prevents logging. Restrict Secret,
 
 ```sh
 ./configure.sh
-./maintenance.sh plan --version v1.0.6
+./maintenance.sh plan --version VERSION
 ./maintenance.sh upgrade PLAN
 ./doctor.sh
 ```
@@ -278,10 +287,9 @@ restore. External snapshots and user files may still contain credentials; protec
 
 ## Maintenance overview
 
-v0.3.5 ships a bounded single-PVC maintenance workflow, not blanket acceptance of
-all MS3 scenarios. The v0.3.5 repairs have passed live cold/online clean restore
-and a v1.0.2-to-v1.0.3 upgrade. See [QA report](../steering/MAINTENANCE_QA.md) for the exact
-source/test scope and remaining limits before changing an installation.
+`release` manages the installer checkout. `plan` and `upgrade` manage the gateway
+image and settings. Neither replaces a [verified recovery point](#velero-integration).
+Review [validation limits](#validation-and-remaining-acceptance) before changing an installation.
 
 ## Example: list recovery points (read-only)
 
@@ -308,22 +316,24 @@ The newest recovery point is first. `NOTE` is empty if no note was supplied; `--
 One home PVC mounts at `/opt/data`; `/opt/data/workspace` is an ordinary directory.
 Earlier deployments: see [guide](../archive/bevore_v0.3.0_deployment.md).
 
-Fresh single-PVC setup and full cold archive restore passed destructive live tests.
-Archiving all source data before FSB avoids Kopia cache-marker omission without
-changing source markers. Only the documented full-archive recovery format is supported.
+Only the [single-home full archive](#full-cold-capture) is supported for restore.
 
 ## Commands
 
-Run as the operator with existing Kubernetes permissions, without sudo:
+Run as the operator with existing Kubernetes permissions, without sudo. These are
+alternatives, **not a script**. Substitute the selected Hermes `VERSION`, saved
+`PLAN` path or exact `BACKUP` name. See also [skills](#tbo-skill-manager),
+[personas](#persona-manager) and [session tokens](#private-session-tokens).
 
 ```bash
 ./maintenance.sh --help
 ./maintenance.sh release check
+./maintenance.sh release switch
 ./maintenance.sh status
 ./maintenance.sh restart
 ./maintenance.sh plan
 ./maintenance.sh plan --latest-stable
-./maintenance.sh plan --version v1.0.3
+./maintenance.sh plan --version VERSION
 ./maintenance.sh upgrade PLAN
 ./maintenance.sh backup create --online   # Non-interrupting best-effort capture; consistency warning
 ./maintenance.sh backup create --offline
@@ -344,31 +354,40 @@ the target. Commands do not perform sudo escalation or configure shared infrastr
 
 - `release check` queries the public GitHub release list for this installer repository,
   not container images. It shows the latest stable and the highest published RC newer than stable. It does not fetch or modify the checkout.
-- `bash maintenance.sh release switch` lists published stable and RC tags. In a terminal, choose a number or exact tag; Enter cancels. Without a terminal it only lists. `bash maintenance.sh release switch --release v0.4.0-rc.1` selects that exact tag, including an older RC. The command refuses tracked changes and untracked files, never stashes or forces, and switches the installer to detached HEAD. It does not deploy or upgrade Hermes. After selecting an older release, only commands shipped with that release are available.
+- `release switch` lists published stable and RC tags. Choose a number or exact tag;
+  Enter cancels. With nonterminal input it only lists unless you supply `--release TAG`,
+  which selects that published tag directly, even an older RC. The command refuses
+  tracked changes and untracked files, never stashes or forces, and switches the
+  installer to detached HEAD. It does not deploy Hermes. Only commands shipped
+  with the selected release remain available.
 - Existing scripts can still use `check-release` and `switch-release` as compatibility aliases.
 - `status` reports saved selections and observed Deployment, image and PVC state.
-  Registration acknowledgment and platform-resolution metadata are not running
-  settings and must not be reported as pending runtime changes. Use doctor for detail.
+  It excludes starter choice, OIDC registration acknowledgment and platform digests
+  from pending runtime settings. Use `./doctor.sh` for detail.
 - `restart` requires interactive target confirmation and restarts only the owned
   gateway; it does not apply pending configuration or upgrade images.
-- `plan` selects the installer-tested baseline; `--latest-stable` and `--version`
-  select stable 1.x application releases. These flags are mutually exclusive.
-  Downgrades are rejected. No-op plans do not create an artifact.
+- Bare `plan` selects the pinned Hermes **v1.0.2** baseline, not the running image.
+  Downgrades are rejected. Choose either `--latest-stable` or `--version VERSION`
+  for a stable 1.x release. For settings alone, use the observed running version
+  and check that the digest is unchanged. No-op plans do not create an artifact.
 - Plans are new mode-0600 JSON files alongside the saved configuration, or at
   `--output PATH`. They contain non-secret reviewed settings, resource revision
   bindings, renderer checks and an integrity checksum. A checksum is not a signature;
   protect plans against unauthorized edits. Nonbaseline image compatibility requires
   review and is not established by registry availability.
-- `upgrade PLAN` revalidates the planned target and relevant live revisions, confirms
-  changes and the full-backup prerequisite, applies planned owned changes and verifies
-  rollout/authentication before persisting settings. Cluster changes and local state
+- Before `upgrade PLAN`, verify a complete backup of home and owned resources yourself.
+  Image rollback cannot reverse data migrations. The command revalidates the planned
+  target and live revisions, asks for `context/namespace`, applies owned changes and verifies
+  rollout and HTTPS before persisting settings. Complete browser login separately.
+  Cluster changes and local state
   persistence are not atomic. A failure can require manual reconciliation; no automatic
   rollback or data restore is promised. Retained policies and credentials are not deleted.
 
 ## Velero integration
 
 The implementation currently supports Velero **1.19.x**, a ready node-agent, one
-Available default BackupStorageLocation, and one `local-path` home PVC. It does not
+Available default BackupStorageLocation, and one `local-path` home PVC with
+`Delete` reclaim policy for clean restore. It does not
 install/reconfigure Velero or change shared repository policies. Only the documented
 single-home full-archive recovery format is supported.
 
@@ -395,16 +414,14 @@ inside that archive cannot cause Kopia to omit their directory contents.
 
 ### Non-interrupting capture
 
-**Behavior since v0.3.4:** `backup create --online` makes one bounded
-best-effort archive through a separate read-only-source helper. No extra opt-in flag
-is required. It never pauses, stops or restarts the application. A blank-line-separated
-warning precedes the explicit namespace confirmation.
+`backup create --online` makes one bounded best-effort archive through a separate
+helper with read-only access to home. It never pauses, stops or restarts the application.
 
 Sockets/devices and disappearing or replaced entries can be omitted. Concurrently
 changing regular files are copied as observed; no database or point-in-time consistency
 is promised. Hardlinks become independent captured files in online mode and are
 reported as changes. Offline capture preserves hardlinks and strict file/source
-checks; v0.3.5 cold-capture repairs exclude only stale Unix sockets with recorded
+checks; cold capture excludes stale Unix sockets with recorded
 provenance. Device/unknown types remain errors.
 
 Online backups are always marked `dirty/unverified`, even with zero detected issues.
@@ -420,19 +437,12 @@ consistency before destructive confirmation, and still verifies archive integrit
 safe extraction and the captured tree. Read/storage/transport errors, insufficient
 capacity and invalid archives remain failures. Keep a verified cold recovery point.
 
-The repaired implementation passes real filesystem tests and live online capture/
-clean restore (63,808 captured entries verified). Earlier versions were refused
-when Velero added an archival controller Pod that was absent from recorded inventory.
-The current repair records/validates these identities and restores only approved
-data resources; older archives without sufficient identity evidence remain refused.
-
 Online initial selection excludes controller Pods, but Velero additional-item actions
-can archive them. The repaired inventory accounts for these archival-only Pods. An
+can archive them. Restore rejects archives without sufficient identity evidence. An
 immutable per-operation resource-filter ConfigMap selects exact data resources during
 restore, excluding archival workloads while retaining the gated neutral helper.
 These operation records remain as evidence; global Velero policy is not changed.
-The helper is removed
-on failures/interrupts; an interrupted capture is unverified. API unavailability or
+The installer attempts helper cleanup even on failure. An interrupted capture is unverified. API unavailability or
 process death can leave helper cleanup to the operator.
 
 ### Listing and deletion
@@ -451,7 +461,9 @@ metrics remain unknown. Completed does not by itself mean restore-tested.
 ./maintenance.sh backup delete --force backup-one backup-two backup-three
 ```
 
-Add `--note "skill testing"` or `--note pre-upgrade` to a new backup to show its purpose in the `NOTE` column of `backup list`. Without `--note`, an interactive terminal asks once for a note; press Enter for an empty cell. Noninteractive runs do not prompt and leave it blank. Notes are visible backup metadata; never put secrets in them.
+Use `--note pre-upgrade` for a visible note (1–80 printable characters, one line;
+never include secrets). Without `--note`, terminal input still prompts even with
+`--confirm-namespace`; press Enter to skip. Nonterminal input leaves the note blank.
 
 For online or offline capture, add `--ttl 365d` to retain **this new backup** for 365 days. Positive whole days or hours are accepted. Omit the option for the existing 30-day default. Expiration makes the recovery point eligible for Velero garbage collection; it does not change older backups, schedules, or cluster defaults.
 
@@ -498,7 +510,9 @@ confirming destructive replacement. Use the same command and the existing target
   is required; do not roll back to archived login Secrets. Protect backups as sensitive data:
   the home archive and historical resources may contain keys or other application credentials.
 
-`restore BACKUP --accept-data-loss` validates resource metadata, identity, inventory,
+`restore BACKUP --accept-data-loss` still requires typing `context/namespace` to
+confirm irreversible replacement, including the saved installer configuration.
+It validates resource metadata, identity, inventory,
 snapshot association and supported format before deletion. Resource archive download
 uses certificate-validated HTTPS matching the selected BSL endpoint. It rejects
 unknown/unowned objects and active overlapping operations, including wildcard-scoped
@@ -512,9 +526,11 @@ This preserves tagged caches and the addon environment instead of rebuilding the
 Expected missing archived-PV warnings are accepted only after checking exact warning
 contents against the intentionally omitted source PV; unknown warnings still fail.
 
-Payload pack/extract operations have a bounded 600-second subprocess timeout. Failed
-restores retain a recovery lock and leave writers stopped; no automatic rollback,
-backup substitution or retry is performed. Metadata/provenance checks before deletion
+Payload subprocess timeouts are 600 seconds for inventory or packing and 3,600
+seconds for restore. On failure during recovery, inspect the lock, gateway replicas,
+exact Restore and PodVolumeRestores. An emergency stop can fail. Do not retry,
+resume writers or remove staging while volume operations may be active. There is
+no automatic rollback, backup substitution or retry. Metadata/provenance checks before deletion
 are **not independent pre-delete payload verification**: full blob/tree checks occur
 after destructive replacement and before application startup. Preserve another recovery
 point until operator acceptance.
@@ -531,32 +547,19 @@ Native password rotation is restricted to the tested v1.0.2 image digest. Defaul
 double entry; `--generate` reveals once after success; `--from-env` consumes
 `HERMES_SETUP_NEW_PASSWORD` without printing/inheriting it into cluster subprocesses.
 Modes are mutually exclusive. Immutable old revisions and signing material are retained;
-failures require guarded recovery, not automatic rollback.
+no automatic rollback runs. The generic rotation failure warning can also
+appear when the image check rejected the request before any write. Check
+the deployed image, rollout and mounted policy and Secret references before
+deciding whether recovery is necessary. Do not retry blindly.
 
-All three modes passed real native login checks on v1.0.2. A session created before
-rotation was rejected with HTTP 401 afterward in that test; this is not a universal
-session-revocation guarantee for other images/providers. The fresh single-PVC instance
-resolved v1.0.3 and runs OIDC; native rotation is not claimed verified on that version.
+Rotation interrupts tasks. Use a private terminal and type `yes` to confirm
+even with `--from-env`. Supply 12–1,024 bytes of printable password text.
+Do not assume it revokes all existing sessions.
 
 ## Validation and remaining acceptance
 
-An earlier live cold capture contained **61,725 entries**. A complete destructive CLI
-restore subsequently returned **exit 0** without manual intervention. Its archive/tree
-hashes matched before startup. Post-start checks verified cached fixture bytes, hidden
-files, hardlinks, symlinks, user xattrs and addon binaries. Doctor returned **29 OK,
-0 WARN, 0 FAIL, 3 SKIP**; exactly one PVC is Bound and no recovery lock/helper remains.
-That earlier checkpoint used synthetic non-secret recovery fixtures; it is historical
-evidence, separate from the current QA report.
-
-Live testing also covered release/status/OIDC guidance, restart, backup listing/deletion
-and no-op plans.
-
-The real plan/upgrade path also applied and reversed a skill-approval change on the
-same v1.0.3 digest; final doctor confirmed approval true. This does not prove a
-cross-version upgrade.
-The subsequent v0.3.5 QA run additionally verified cold restore (63,802 entries),
-online restore (63,808 entries), automatic recovery after a real injected cold-capture
-failure, Ansible policy changes in both directions, all native rotation modes on
-v1.0.2, and a real upgrade to v1.0.3 followed by native login. Original OIDC operation
-was restored afterward. Browser/MFA, user-data acceptance and the documented
-best-effort/pre-delete-verification limits remain explicit in the QA report.
+The [maintenance QA report](../steering/MAINTENANCE_QA.md) records historical
+single-PVC restore, upgrade and credential tests, not acceptance of every installer
+or image version. After recovery, check `status`, run `./doctor.sh` on a running
+gateway, verify browser login (including MFA where applicable) and test application
+data. Check for remaining helpers and recovery locks before resuming normal work.

@@ -1,9 +1,13 @@
-# kube.hermes_setup_v1 — MS7 release candidate (v0.7.2)
+# kube.hermes_setup_v1 — Project milestones
 
-**Released baseline:** [v0.7.1](https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1/releases/tag/v0.7.1).
-**Current work:** [MS7 requirements](MS7_SKILL_MANAGER.md) and [acceptance record](MS7_QA.md).
-The MS1–MS4 sections below describe earlier milestones, not the current release
-inventory. See the [changelog](../CHANGELOG.md) for intervening releases.
+<a id="kubehermes_setup_v1--ms7-release-candidate-v072"></a>
+
+**Published releases:** [latest stable installer](https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1/releases/latest).
+See [Milestone 7](#milestone-7--skill-manager) for scope and outstanding qualification.
+For installation and operation, start with the [README](../README.md) and
+[command manuals](../README.md#scripts). The MS1–MS4 sections preserve historical
+contracts and evidence, not current defaults or deployment status. The
+[changelog](../CHANGELOG.md) covers intervening releases.
 
 ## Goal and document ownership
 
@@ -17,19 +21,15 @@ Greenfield implementation. [kube.hermes_setup](https://github.com/Tuxbull-Open-S
 
 ## Prerequisites
 
-- Kubernetes; k3s is the tested reference platform.
-- kubectl and sufficient permissions in the operator's user context.
-- Existing Ingress controller, valid certificate and DNS.
-- Operator-managed Velero backup.
-- Automatic storage provisioning through a StorageClass.
-- For SSO: an existing OIDC provider and registered application client.
-
-Scripts run without sudo. Missing local programs produce suitable installation commands for the operator; no automatic package installation. The installer does not provision Kubernetes, Ingress controllers, certificates, Velero or identity providers.
+Use the [installation prerequisites](../README.md#prerequisites) for the current
+platform, tools, storage, access and network requirements. The installer does
+not provision Kubernetes, Ingress controllers, certificates, Velero or identity
+providers.
 
 ## Breaking change and release scope
 
-The replacement release withdraws all v0.1.x releases/tags and v0.2.0. It supports
-only one home PVC at `/opt/data`, with `/opt/data/workspace` as an ordinary directory.
+v0.3.0 replaced the withdrawn v0.1.x releases and v0.2.0. The supported layout
+uses one home PVC at `/opt/data`, with `/opt/data/workspace` as an ordinary directory.
 Legacy dual-PVC management is refused without modifying existing installations.
 Set up a new deployment and transfer supported application data through Hermes
 Webapp export/import; see [deployments before v0.3.0](../archive/bevore_v0.3.0_deployment.md).
@@ -136,7 +136,10 @@ Release: **v0.1.0 — MS1 reached** ([Changelog](../CHANGELOG.md)).
 
 Actual Ingress-controller rescheduling remains an optional operational resilience check, not an MS1 installer blocker. Rebuilding the Hermes namespace does not itself test a Traefik restart.
 
-**MS1 implementation and application checks are accepted as recorded above. Backup/recovery verification is assigned to MS3 and does not block MS1.** The current test deployment uses SSO with Ansible and SSH enabled. Source-only improvements must not be described as already deployed. Detailed test evidence is retained in protected, Git-ignored `.state/`; this overview does not contain credentials or private keys.
+**MS1 was accepted within the scope above.** Backup/recovery verification moved
+to MS3. The MS1 test deployment used SSO with Ansible and SSH enabled; source-only
+improvements were not evidence of deployment. Detailed test evidence was kept
+in protected, Git-ignored `.state/`, not in this overview.
 
 ## Milestone 2 — Configuration usability and diagnostics
 
@@ -149,7 +152,9 @@ Release: **v0.2.0 — MS2 reached** ([Changelog](../CHANGELOG.md)).
 - [x] Configuration-aware doctor with individual results, conditional optional-feature checks, bounded runtime probes and meaningful summary/exit status implemented and operator-accepted.
 - [x] Full local suite: 142 tests. Live doctor on the designated k3s checkout: 30 OK, 0 WARN, 0 FAIL, 3 SKIP; exit 0.
 
-MS2 is complete within the agreed boundaries. Effective agent PATH/alias verification remains a documented diagnostic limitation, not an unfinished feature. Maintenance contracts below are MS3 plans, not shipped commands; profiles and general seeding belong to MS4. This installer release does not upgrade the running Hermes application or alter persistent state.
+At MS2, effective agent PATH/alias verification remained a diagnostic limitation.
+v0.2.0 did not upgrade the running application or alter persistent state.
+Maintenance shipped in MS3 and starter seeding in MS4.
 
 ### Configuration walkthrough improvements
 
@@ -217,7 +222,7 @@ infrastructure administration or automatic application upgrade is included.
 ### Verified checkpoints
 
 - Fresh configure/install on one Bound home PVC; workspace is an ordinary directory.
-  The live instance runs digest-pinned Hermes v1.0.3 with OIDC, Ansible, SSH and skill approval.
+  The test instance ran digest-pinned Hermes v1.0.3 with OIDC, Ansible, SSH and skill approval.
 - Full cold archive capture and destructive CLI clean restore verified **61,725 entries**
   against archive/tree hashes before startup. Cache-marker fixture bytes, hidden files,
   hardlinks, symlinks, user xattrs and addon binaries were restored, not reconstructed.
@@ -229,16 +234,15 @@ infrastructure administration or automatic application upgrade is included.
   helper cleanup and the absence of a new recovery point were verified.
 - Release/status/OIDC guidance, restart, backup listing/deletion and no-op plans were
   exercised. Native password rotation in all three modes was tested only on v1.0.2;
-  a pre-rotation session returned HTTP 401 afterward. The v1.0.3 instance uses OIDC.
+  a pre-rotation session returned HTTP 401 afterward. The v1.0.3 instance used OIDC.
 - The single-PVC-only release checkpoint passed 273 isolated tests, Ruff, shell
   syntax and whitespace checks. Earlier development checkpoints included removed
   compatibility code and are not the release test count.
-- v0.3.1 cleanup: 267 isolated tests pass, plus Ruff,
-  shell syntax and whitespace checks. Management rejects more than one namespace
-  PVC before writes; configuration uses the strict current schema without storage
-  compatibility fields. The optional real-image smoke was not rerun.
-- Operator acceptance of v0.3.1 is pending the planned test; cleanup implementation
-  is complete, but the live verification limits below remain unchanged.
+- v0.3.1 cleanup: 267 isolated tests passed, plus Ruff, shell syntax and whitespace
+  checks. Management rejected more than one namespace PVC before writes;
+  configuration used a strict schema without storage compatibility fields.
+  The optional real-image smoke was not rerun. Operator acceptance was still
+  pending at this checkpoint; the later MS3 decision is recorded below.
 
 ### v0.3.2 help improvement
 
@@ -322,12 +326,12 @@ infrastructure administration or automatic application upgrade is included.
 - Native rotation on v1.0.3 is not verified; the command retains its tested-image restriction.
 - Restore's pre-delete metadata/provenance checks are not independent pre-delete payload
   verification. Full payload/tree verification occurs on fresh storage before startup.
-- No blanket final MS3 acceptance is claimed. These limits remain explicit in the
-  release scope, rather than being marked tested or silently converted to guarantees.
 
-**MS3 accepted within the v0.3.5 PoC scope.** The operator confirmed backup and restore on the test installation and successful member sign-in after MFA. Native password rotation remains restricted to the tested v1.0.2 runtime; v1.0.3 rotation is not a closeout requirement. The verification limits above still apply. The v0.3.6 release records this acceptance without changing runtime behavior.
-
-MS4 is delivered in v0.4.0; its scope, acceptance and qualification limits are recorded below.
+**MS3 acceptance was limited to the v0.3.5 PoC scope.** The operator confirmed
+backup and restore on the test installation and successful member sign-in after
+MFA. Native rotation was restricted to the tested v1.0.2 runtime; v1.0.3 rotation
+was not a closeout requirement. v0.3.6 recorded this decision without runtime
+changes.
 
 ## Optional manual post-setup guides
 
@@ -390,12 +394,14 @@ authorization does not convert them into performed tests.
 
 ### Agreed behavior
 
-Starter selection and first-install delivery ship in v0.4.0. See the [MS4 QA report](MS4_QA.md) for operator acceptance, local evidence and the remaining end-to-end qualification limits.
+The following records the v0.4.0 seeding contract. See [MS4 QA](MS4_QA.md) for
+the scope of acceptance and [delivery and updates](../docs/MANUAL_SKILLS.md#delivery-and-updates)
+for current behavior.
 
 - **Choose once.** Interactive setup keeps overview, field editing and review in one terminal session, shows current values and marks required fields, refuses invalid or incomplete saves, and prints the final non-secret configuration readback. On a new installation, `configure.sh` offers **None — stock Hermes** (default, no role content), **Systems Architect** (`universal-system-architect`), and **Systems Administrator** (`universal-system-administrator`). Personal Assistant is not offered. The fresh interactive wizard preselects Ansible and SSH for Architect and Administrator unless specified by answers or environment. Operators may override each prompt. Stock and unattended defaults remain disabled; existing installations are unchanged.
 - **Seed the role, not the user.** Before first startup, `install.sh` seeds the selected role's `SOUL.md`, selected skills, and optional workspace guidance such as `AGENTS.md`. Do not create, populate, replace, or clear `memories/USER.md` or `memories/MEMORY.md` as part of a starter. Leave runtime-created and operator-owned memory alone.
 - **Validate before installing.** On a fresh install, resolve only the selected starter: each referenced skill must exist and each destination skill name must have exactly one source. Roles may reuse shared skills. Reject duplicate selections and shared/local collisions even if the files are identical; report the role, skill and conflicting sources. No override switch or content comparison. Use the same validation in configuration and before the installer's first cluster or PVC write. Do not audit an existing installation against the starter.
-- **Hand ownership to the operator.** Only an interrupted first installation may resume its pending seed. A rerun, upgrade, or restore must neither overwrite edits nor recreate deleted starter files. An existing installation without a seed receipt is not a new installation. On update, report that profile and skill alignment is outside the installer's scope and must be initiated from an agent session.
+- **Hand ownership to the operator.** Only an interrupted first installation may resume its pending seed. A rerun, upgrade, or restore must neither overwrite edits nor recreate deleted starter files. An existing installation without a seed receipt is not a new installation. MS4 left later alignment to the agent session; [MS7](#milestone-7--skill-manager) added separate, explicit management actions, not automatic reseeding.
 
 Acceptance example: install a starter, edit its `SOUL.md`, delete one seeded skill, and add an operator preference. A rerun or upgrade must preserve the edit, deletion, and preference. Restoring that customized backup must not trigger reseeding. MS1's separate Ansible bootstrap does not constitute general starter seeding.
 
@@ -410,6 +416,9 @@ Seed one shared standing expectation in `workspace/AGENTS.md`: **Before closing 
 Both specialized starters select the same canonical `tbo-workspace-manager` skill. It owns topic placement, ordinary artifact cleanup and handoff: retain deliverables and evidence, preserve unknown or user-owned files, and obtain approval before archival. Domain-specific checks stay with the owner: `tbo-workspace-git` for repositories and worktrees, `tbo-ansible` for inventory and project fixtures when enabled, and `tbo-hetzner-ansible-lab` for cloud teardown. No separate cleanup skill, scheduled cleanup, or age-based deletion.
 
 ### TBO skill catalog for MS4
+
+This table records MS4 delivery decisions and the noted follow-up changes. For
+current selections, see the [starter catalog](../README.md#starter-skills).
 
 Use `tbo-` (Tuxbull Open Source; “to be honest”) in the directory and frontmatter name for every project-authored skill, so users see `/tbo-…`. Do not rename upstream bundled skills or mutate existing installations.
 
@@ -442,65 +451,17 @@ Before approval, name the exact targets, proposed manual action or automation jo
 
 ## Milestone 7 — Skill Manager
 
-Inventory the default profile, distinguish source from comparison state, and
-keep the catalog writer limited to eligible TBO catalog entries. First-install
-selection, live planning and confirmed apply remain separate operations.
-MS7-11 specifies read-only package and usage metadata with sorting. MS7-12 uses
-existing fingerprints and current reference files without a historical archive.
-MS7-13 defines file comparisons, UTC modification times and change statistics.
-MS7-14 specifies an on-demand, read-only color diff with switchable wrapping.
-MS7-15 was withdrawn. MS7-16 specifies a version-checked native Hermes adapter
-for individual Stock updates and resets. Unverified adapters remain read-only.
-MS7-17 specifies a contextual action menu, a shared plan preview and separate
-apply confirmation. Under MS7-18, files dropped upstream count as local-only:
-Update preserves them, Reset deletes them and bulk update skips the package.
-These are agreed requirements, not a declaration of implementation or acceptance.
+[PR #43](https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1/pull/43)
+shipped in v0.7.2. [Skill Manager](../docs/CMD_MAINTENANCE.md#tbo-skill-manager)
+separates first-install selection from default-profile inventory, local plans
+and confirmed live changes. [Persona Manager](../docs/CMD_MAINTENANCE.md#persona-manager)
+transfers selected persona content without replacing the technical installation.
 
-MS7-19 adds a [persona portability goal](MS7_SKILL_MANAGER.md#ms7-19--portable-persona-snapshot):
-transfer learned knowledge, personality and skills to another installation
-without copying the source environment. One snapshot supports Migration and
-Clone, with component selection at import and the destination's technical
-identity preserved. Both modes reset all activity counters of imported skills
-to zero, leaving skipped skills untouched. MS7-20 specifies a single versioned UTF-8 JSON document
-containing eligible text files from all installed default-profile skills,
-including unmodified Stock packages. Deliberately omitted binary resources
-trigger warnings without blocking import; read failures remain incomplete
-captures. MS7-21 specifies interactive offline,
-read-only inspection and integrity checks. MS7-22 compares a snapshot with a
-live agent or another snapshot offline, excluding usage statistics from all
-comparisons. MS7-23 specifies selective import with independent whole-file
-Keep or Replace decisions for memory and user profile, a preview and separate
-confirmation. MS7-24 records source capabilities and offers an optional
-`PERSONA_HANDOVER.md` at import instead of an automatic dependency checker.
-MS7-25 specifies private `0600` plaintext exports with a confidentiality
-warning, no secret scanner and no automatic redaction of eligible content.
-MS7-26 keeps export and planning online, with offline import writes and
-verification followed by gateway and consumer health checks. Velero backup
-advice includes a non-blocking warning above 24 hours. An ordinary import
-requires a validated setup-local export of the destination persona, offers an
-optional isolated restore test and still requires explicit confirmation. MS7-27 gates
-compatibility on schema support and retains destination skill ownership and
-update references. Portable import has separate permissions: eligible TBO
-packages absent from the target catalog and unregistered Hub packages may be
-imported as Custom with explicit consent, without expanding Skill Manager writes.
-Historical Hub origin stays in the snapshot and optional handover; Skill Manager
-shows only current destination ownership.
-Persona imports target the source activation preference for selected skills
-even when files match, subject to enforced destination policy. Skill Manager
-activation remains read-only.
-MS7-28 defaults exports to the active installer's `personas/`
-and offers `--global` for per-user storage. MS7-29 combines only these two
-locations in `persona manage`, following Skill Manager navigation without a
-separate listing command. See the [Persona Manager guide](../docs/CMD_MAINTENANCE.md#persona-manager).
-MS7-30 specifies native Hermes locks for individual or all currently installed
-skills, with explicit unlock and installer-side enforcement. New skills remain
-possible; no instance-wide freeze or filesystem sandbox is implied.
-
-The [implementation](https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1/pull/43)
-has isolated tests and a Kubernetes preview on Hermes v1.0.8. The preview
-covered selected live writes, not a destructive restore. Final operator acceptance
-is pending. Track agreed changes in [MS7 requirements](MS7_SKILL_MANAGER.md)
-and record verification separately in [MS7 QA](MS7_QA.md).
+The [numbered requirements](MS7_SKILL_MANAGER.md) define scope, including the
+withdrawn MS7-15. [MS7 QA](MS7_QA.md#recorded-evidence) distinguishes isolated
+tests from selected Kubernetes checks on Hermes v1.0.8. The preview stopped
+before destructive restore and did not exercise the later import safeguards.
+Publication does not establish full live coverage or final operator acceptance.
 
 ## MS8-01 — Shared manager UI components
 

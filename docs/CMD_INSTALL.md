@@ -16,7 +16,11 @@ After the base is healthy, [enable private access separately](CMD_MAINTENANCE.md
 ./doctor.sh             # Check the result; does not make repairs
 ```
 
-If you configured a nondefault file, supply the same `--config PATH` to all three commands. Check the context and namespace before confirming. For native login, enter the new password at the hidden prompt or supply it through a private pipe with `--password-stdin`, never in an argument. For OIDC, register the client with the provider first. `--confirm CONTEXT/NAMESPACE` can replace interactive target confirmation; it does not skip validation.
+If you configured a nondefault file, supply the same `--config PATH` to all three commands. Check the context and namespace before confirming. For OIDC, register the client with the provider first.
+
+For native login, enter the new password at the hidden prompt (one printable line, 12–1024 UTF-8 bytes). For a private pipe or file, use `--password-stdin` **with** `--confirm CONTEXT/NAMESPACE`: nonterminal input cannot answer the target prompt. Never put the password in an argument. Confirmation does not skip validation.
+
+**Do not apply the rendered List directly.** It shows steady-state resources, not the credential or first-install workflow. For a nonempty [starter selection](MANUAL_SKILLS.md#first-install-selections), install verifies the bundle and copies it with a temporary Pod before gateway startup. This also applies to Stock with added skills. Resume an interrupted copy with the original configuration, selection and sources, not a replacement claim.
 
 ## Subsequent runs
 
@@ -24,7 +28,9 @@ The instructions below apply with session tokens **off**. With tokens enabled, u
 and `./doctor.sh` for inspection, and the [maintenance workflow](CMD_MAINTENANCE.md#private-session-tokens)
 for reviewed changes. `install.sh` refuses an enabled token setting; this is not evidence that a Secret is missing.
 
-Rerun `./install.sh` against the same saved configuration. An unchanged, healthy installation needs no writes or restart. For supported changes, review the displayed plan before applying it. Keep authentication/exposure edits separate from optional-feature changes. An interrupted fresh install can resume missing owned resources; missing credentials or storage for an existing deployment require recovery, not deletion and recreation. To change the running image, use the [maintenance plan and upgrade workflow](CMD_MAINTENANCE.md), not a fresh install.
+For an existing gateway, start with `./maintenance.sh status`. If nothing is pending, verify with `./doctor.sh` and stop. A rerun of `./install.sh` against matching resources needs no writes or restart, but a newer bootstrap policy can prompt for a rollout even without local edits. Missing credentials or storage for an existing deployment require recovery, not deletion and recreation.
+
+For supported settings changes, follow the [same-version plan instructions](CMD_CONFIGURE.md#colors-and-next-steps). For an image change, use the [maintenance workflow](CMD_MAINTENANCE.md). Maintenance plans do not support login-mode or username transitions; see [safe reconciliation](#safe-authentication-and-exposure-reconciliation).
 
 ## Authentication and exposure
 
@@ -51,14 +57,9 @@ and [the exact v1.0.2 native provider](https://github.com/NousResearch/hermes-ag
 If display-name/email claims are needed, ensure the provider puts them in the ID
 token; merely granting scopes does not guarantee their presence there.
 
-Doctor now checks the native OIDC login-start redirect as well as status/anonymous
-identity: HTTPS authorization URL, exact client/callback, code response, scopes,
-nonempty state and S256 challenge. It never follows the redirect or prints/stores
-its state/cookie/challenge. A ready Pod alone does not prove discovery works.
-This check still cannot prove client registration, permitted users, MFA or callback
-acceptance. The isolated HTTPS issuer passed the actual image's signed exchange;
-live operator-IdP/browser acceptance remains required. Public discovery metadata
-is safe to inspect but cannot prove a client permits this application's callback.
+The [doctor checks](CMD_DOCTOR.md#what-is-checked) stop at the login redirect.
+Test admission, MFA and callback completion separately in a browser. For an
+example, see [group-restricted Authelia login](starting_point_helper_authelia_oicd.md).
 
 The route uses the chosen IngressClass and hostname. Certificate issuance,
 TLS termination, DNS, access restrictions and backups are operator responsibilities.
@@ -68,19 +69,23 @@ requires reviewed reconfiguration; do not broaden trust to `*` or a `/0` network
 
 ## Safe authentication and exposure reconciliation
 
-Use the same `configure.sh` → `install.sh` → `doctor.sh` workflow, without a
-reconfiguration flag. Supported changes are native ↔ OIDC, username, issuer/client,
-public HTTPS origin and bounded trusted proxies. Reconciliation is deliberately
-limited to the exact tested v1.0.2 digest. Other images, storage changes, classes,
-target changes and combined addon/auth changes fail closed. Resolve an outstanding
-addon policy/venv mismatch separately; auth changes do not authorize rebuilding it.
+**Only on the exact tested Hermes v1.0.2 digest, with session tokens off**, use
+`configure.sh` → `install.sh` → `doctor.sh` for native ↔ OIDC or username changes.
+On other images, stop: neither this workflow nor a maintenance upgrade can switch
+the login mode or username. Do not downgrade to bypass the restriction.
+
+This installer path also supports issuer/client, public HTTPS origin, bounded
+trusted proxies and `skills_write_approval`. Keep Ansible and SSH switch changes
+separate. Storage, class and target changes require a separate migration.
+The plan may include a reviewed add-on or PATH policy refresh; preflight must
+pass before rollout. Resolve a mismatched environment separately, not by rebuilding it.
 
 Install reconstructs a non-secret baseline from the owned immutable policy, checks
 its namespace fingerprint and complete expected runtime projection, prints the
 changed fields, then requires target confirmation. Declining creates nothing.
 New policies are content-addressed immutable ConfigMaps; old policies remain.
-Deployment patches change only auth environment, readiness and policy reference;
-Ingress replaces its host rather than adding an alias. Namespace UID, the home PVC,
+The Deployment switches to the reviewed policy and runtime settings. For a URL
+change, Ingress replaces its host rather than adding an alias. Namespace UID, the home PVC,
 Service, existing authentication Secrets and home/provider files are not replaced.
 UID/resourceVersion checks bracket review/preflight and guard every mutable patch.
 The original signing Secret is reused through Secret references, never downloaded.
@@ -136,9 +141,9 @@ it does not predict the retained password reference or fetch active revisions.
 
 An exact ingress Pod `/32` is bounded but ephemeral. Select either stable, bounded
 proxy peers or an explicitly reviewed source CIDR; never widen trust implicitly.
-The fresh test installation uses the operator-approved single-node `10.42.0.0/24`,
-which also trusts other Pods in that range. This avoids dependence on one Traefik
-Pod IP but is not isolation from other workloads. A tested CNI-enforced policy
+Trusting a node's Pod CIDR avoids dependence on one controller Pod IP but also
+trusts other Pods in that range. Verify the [actual proxy peers](../README.md#trusted-proxy-network).
+A tested CNI-enforced policy
 selecting both the controller namespace and Pod labels can add isolation; it is
 not a prerequisite when the operator deliberately accepts shared-network trust.
 Controller rescheduling and node-origin/host-network behavior have not been
@@ -157,11 +162,11 @@ Never delete an active namespace or claim without explicit approval for loss of 
 The official entrypoint remains intact; immutable installer policy is mounted
 separately. User/provider configuration remains writable in the home and is never
 replaced on repeat install. No host paths, provider setup, cluster controllers,
-certificates or backup jobs are provisioned. A fresh specialized starter seeds its selected files once; the saved Ansible switch separately controls the Ansible workspace. Rerunning the installer does not reset operator edits to starter defaults.
+certificates or backup jobs are provisioned. Reruns preserve edits and deletions in the one-time starter. The separate [Ansible bootstrap](MANUAL_ANSIBLE.md) can recreate missing files it owns.
 
 ### Image selection and upgrade boundary
 
-Configure never resolves images (noninteractive configuration remains fully offline). For a first install into an absent namespace, install
+Configure never resolves images. For an absent namespace **without a saved image pin**, install
 queries the official Docker Hub registry with an anonymous public pull token,
 follows bounded same-registry tag pagination, selects the highest numeric
 `v1.MINOR.PATCH`, and excludes canary/RC/desktop/mutable aliases and other majors.

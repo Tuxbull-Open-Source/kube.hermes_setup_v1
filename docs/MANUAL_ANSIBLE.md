@@ -7,12 +7,9 @@ It does not activate or modify Hermes' Python environment.
 
 ## Enable
 
-For a new installation, select `enabled` at the configure prompt, or put
-`"ansible_bootstrap": "enabled"` in non-secret preseed answers. The workspace shares the home PVC.
-
-**Existing installation:** use the following only if the matching addon venv
-already exists and works. This procedure cannot install a missing environment
-or repair an incomplete one. Fresh installs create the addon during init.
+For a **new installation**, enable Ansible in Options, put `"ansible_bootstrap": "enabled"`
+in non-secret answers or use the following commands. Interactive specialist starters
+suggest enabling it. Fresh installs create the environment during init.
 
 ```sh
 HERMES_SETUP_ANSIBLE_BOOTSTRAP=enabled ./configure.sh
@@ -23,18 +20,14 @@ HERMES_SETUP_ANSIBLE_BOOTSTRAP=enabled ./configure.sh
 Review all suggested values and confirm saving; Enter retains each suggestion. For
 automation use `HERMES_SETUP_ANSIBLE_BOOTSTRAP=enabled ./configure.sh --non-interactive`
 (or a partial `--from` JSON file). With no other overrides, only the saved Ansible
-choice changes. Configuration ENV is not applied by install or doctor. Install checks the base
-release and existing addon **before restarting** the gateway. A mismatch stops
-reconciliation without repair.
+choice changes. Configuration ENV is not applied by install or doctor.
 
-Reconciliation creates a content-addressed, immutable `gateway-ansible-*` ConfigMap
-and patches only the init command/capabilities/mounts and gateway command/mounts.
-A UID/resourceVersion guard prevents concurrent Deployment replacement. The base
-`gateway-policy`, authentication, Namespace identity, profiles and the home PVC are retained.
-No immutable ConfigMap is deleted/recreated. Other configuration changes remain rejected.
-Normal install displays the scoped diff and asks for target confirmation before
-changes; `--confirm CONTEXT/NAMESPACE` supplies unattended approval.
-Unchanged repeat install verifies without writes or a restart.
+**Existing gateway:** enable this only if the matching add-on venv already exists
+and works. Follow the [same-version maintenance workflow](CMD_CONFIGURE.md#colors-and-next-steps),
+not the fresh-install sequence above. Preflight checks the existing environment
+before restarting the gateway. It cannot install a missing venv or repair an
+incomplete one. A mismatch stops the change. Review the immutable `gateway-ansible-*`
+ConfigMap and Deployment changes; old policies and the home PVC are retained.
 
 ## Runtime contract
 
@@ -71,27 +64,20 @@ Unchanged repeat install verifies without writes or a restart.
   No ansible-lint, additional Galaxy installation or remote Ansible target is configured.
   [SSH key generation](MANUAL_SSH.md) is a separate opt-in, not implied by Ansible. The `ansible` distribution includes its bundled collections.
 
-Template provenance: the original `examples/bootstrap-shared/workspace/ansible/` files were copied
-from `kube.hermes_setup` commit `019b9147e97c12631c25990930dc822abe2b56c7`.
-The upstream MIT notice is preserved in [Third-party notices](THIRD_PARTY_NOTICES.md).
-Absolute workspace paths and requirements examples were adapted, forced `ssh -F`
-removed, and the new template pins the interpreter to the addon Python. The
-reference install/configure scripts were not copied or executed. The README and
-`tbo-ansible` skill are new, scoped guidance, not the reference's broader personal
-workspace policy. The reference uses an Ansible project directory; it does not
-define a separate `ansible-home` package or a skill named `tbo-ansible`.
+The [workspace templates](../examples/workspace/ansible/) adapt paths and requirements,
+remove forced `ssh -F` and pin the interpreter to the add-on Python. See
+[third-party notices](THIRD_PARTY_NOTICES.md) for the original source and MIT license.
 Skill discovery follows [Hermes skills documentation](https://hermes-agent.nousresearch.com/docs/user-guide/features/skills/).
 
 ## Controller Python requirements
 
-`lib/requirements.in` declares the two unchanged core pins, the controller
+[`lib/requirements.in`](../lib/requirements.in) declares the two core pins, the controller
 libraries and **pyvim==3.0.3** (the Python terminal editor, not pyvmomi or OS vim).
-`lib/requirements.txt` is the exact resolved **42-package**
+[`lib/requirements.txt`](../lib/requirements.txt) is the exact resolved **42-package**
 closure, mounted read-only as `/opt/ansible-bootstrap/requirements.txt` in the
 content-addressed policy. Fresh bootstrap actually executes `uv pip install --python
 /opt/data/addon-venv/bin/python -r /opt/ansible-bootstrap/requirements.txt`; this is
-not a documentation-only list. Python **3.13.18**, Ansible **15.1.0**, core **2.22.1**
-and runtime uv **0.13.14** remain unchanged. The writable project
+not a documentation-only list. The writable project
 `/opt/data/workspace/ansible/requirements.txt` is a create-only seed for separately
 approved additions; bootstrap never overwrites it or installs arbitrary user entries.
 
@@ -103,30 +89,11 @@ executed; aarch64 remains subject to its own wheel/runtime acceptance. Sources:
 [PyPI](https://pypi.org/), [uv dependency installation](https://docs.astral.sh/uv/pip/packages/),
 [uv compatibility/normalization](https://docs.astral.sh/uv/pip/compatibility/).
 
-| Requested distribution | Exact version | Import |
-| --- | --- | --- |
-| `requests` | `2.34.2` | `requests` |
-| `urllib3` | `2.8.0` | `urllib3` |
-| `paramiko` | `5.1.0` | `paramiko` |
-| `netaddr` | `1.3.0` | `netaddr` |
-| `jmespath` | `1.1.0` | `jmespath` |
-| `xmltodict` | `1.1.1` | `xmltodict` |
-| `lxml` | `6.2.1` | `lxml` |
-| `python-dateutil` | `4.0.0` | `dateutil` |
-| `pytz` | `2026.6` | `pytz` |
-| `dnspython` | `2.9.2` | `dns` |
-| `jsonschema` | `4.26.0` | `jsonschema` |
-| `passlib` | `1.9.6` | `passlib` |
-| `pyOpenSSL` | `26.5.1` | `OpenSSL` |
-| `six` | `1.17.0` | `six` |
-| `psutil` | `7.2.2` | `psutil` |
-| `pyvim` | `3.0.3` | `pyvim` |
-
-The pyvim resolution constrained every previous pin unchanged and added docopt
-0.6.2, prompt-toolkit 3.0.53, pyflakes 4.1.0, pygments 2.21.0 and wcwidth 0.9.6.
-The real fresh Python-3.13.18 bootstrap and `pyvim --help` passed. The old docopt
-dependency emits Python SyntaxWarnings under the native image smoke; help exits
-successfully. No interactive editor is launched by verification.
+Use the resolved file above for exact versions. Some imports differ from their
+distribution names: `python-dateutil` → `dateutil`, `dnspython` → `dns` and
+`pyOpenSSL` → `OpenSSL`. See the [bootstrap import checks](../lib/ansible_bootstrap.py).
+The native image smoke test observed docopt SyntaxWarnings with `pyvim --help`;
+help still exited successfully. Verification does not launch an interactive editor.
 
 Existing environments must match **all pinned versions** and pass the imports/check;
 missing or mismatched dependencies are listed and stop without repair, rebuild,
@@ -134,17 +101,15 @@ upgrade or uninstallation. Compatible extra packages are retained. The expanded
 requirements are a strict preflight boundary: normal install will not restart
 or install packages when the existing environment does not match. Dependency
 changes require separate operator approval and validation. Do not delete the
-venv/PVC or bypass preflight. A matching existing installation can use normal
-install; no special flag exists.
+venv/PVC or bypass preflight.
 
-The `tbo-ansible` template now distinguishes unresolved FQCN/collection errors from
+The `tbo-ansible` template distinguishes unresolved FQCN/collection errors from
 Python import failures, including controller versus managed/delegated execution.
 It teaches approved constrained uv dry-run/install, exact import validation and
 separate Galaxy manifests/approval. See the [seed skill](../examples/skills/tbo-ansible/SKILL.md).
 Existing installed skills are create-only and are **not silently updated**. A live
 skill refresh requires comparing its complete original hash/content and explicit
 approval; a customized version must be preserved/merged rather than overwritten.
-This change updates the repository template only, not active user skill files.
 
 ## Native terminal PATH and shell startup
 
@@ -226,11 +191,11 @@ Confirm the effective connection for `localhost` is local, with no delegation,
 remote lookups or other external actions. Stop if uncertain: even listing hosts or
 checking syntax can run code. `local` is a group, not a safety boundary.
 The official wrapper below drops to UID/GID 10000 and restores the gateway's scoped
-PATH without displaying environment variables or credentials. Replace the namespace
-and use your authorized kubectl transport/context.
+PATH without displaying environment variables or credentials. Replace `CONTEXT` and
+`NAMESPACE` with the saved target and use your authorized kubectl host.
 
 ```sh
-kubectl -n NAMESPACE exec deployment/gateway -c gateway -- \
+kubectl --context CONTEXT -n NAMESPACE exec deployment/gateway -c gateway -- \
   /usr/bin/env PATH=/command:/usr/bin:/bin /command/with-contenv \
   /opt/hermes/docker/main-wrapper.sh /bin/sh -ec '
     id
@@ -249,7 +214,7 @@ Continue only if the checks passed and the play listed **only** `localhost`.
 Recheck the context and use the same namespace and unchanged inputs:
 
 ```sh
-kubectl -n NAMESPACE exec deployment/gateway -c gateway -- \
+kubectl --context CONTEXT -n NAMESPACE exec deployment/gateway -c gateway -- \
   /usr/bin/env PATH=/command:/usr/bin:/bin /command/with-contenv \
   /opt/hermes/docker/main-wrapper.sh /bin/sh -ec '
     export PYTHONDONTWRITEBYTECODE=1
@@ -278,7 +243,8 @@ and mtimes across a second run, including a simulated operator edit.
 
 Select `disabled` in the walkthrough, or save with
 `HERMES_SETUP_ANSIBLE_BOOTSTRAP=disabled ./configure.sh --non-interactive`,
-then run normal `install.sh` and approve its plan. This removes the
+then follow the [existing gateway workflow](CMD_CONFIGURE.md#colors-and-next-steps).
+Applying the change removes the
 init/PATH integration, **not** installed packages, templates, user data or the
 Ansible ConfigMap. Removal/cleanup is a separate operator decision; there is no
 uninstaller or automatic package upgrade.
@@ -288,7 +254,7 @@ uninstaller or automatic package upgrade.
 For the exact accepted Ansible predecessors see `ansible-bootstrap` in
 [`reviewed_feature_baseline`](../lib/installer.py). A ConfigMap name alone is
 not evidence: the full content digest and the release configuration must match.
-This includes the pre-consolidation template from `d18db5b` (PR #24).
+These include v0.6.1, v0.3.6, MS4 and `d18db5b`. A [doctor warning](CMD_DOCTOR.md#ansible-bootstrap-after-switching-installer-releases) for an exact match does not require an immediate rollout.
 Unknown revisions or drift require investigation, not a relaxed check.
 An approved migration to a new seed policy can restart the gateway. The old
 ConfigMap and existing home files are retained. Configuration acceptance is not

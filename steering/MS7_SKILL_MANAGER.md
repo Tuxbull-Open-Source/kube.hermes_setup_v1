@@ -7,11 +7,12 @@ Where did this package come from? How does it differ from the available copy?
 What, if anything, can the installer change? Listing a package must not grant
 permission to manage it.
 
-This is the agreed scope, not a release announcement. See the [project overview](PROJECT_DESCRIPTION.md),
-[acceptance record](MS7_QA.md) and [operator manual](../docs/CMD_MAINTENANCE.md#tbo-skill-manager).
-The baseline is [v0.7.1](https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1/releases/tag/v0.7.1).
-The requirements below describe intended behavior. For tested revisions,
-exceptions and outstanding checks see [recorded evidence](MS7_QA.md#recorded-evidence).
+These requirements describe intended behavior relative to the v0.7.1 baseline,
+not proof of acceptance. See the [project overview](PROJECT_DESCRIPTION.md) for
+milestone scope and [recorded evidence](MS7_QA.md#recorded-evidence) for tested
+revisions and gaps. For released commands and safeguards, use the
+[Skill Manager](../docs/CMD_MAINTENANCE.md#tbo-skill-manager) and
+[Persona Manager](../docs/CMD_MAINTENANCE.md#persona-manager) guides.
 
 ## Agreed requirements
 
@@ -119,7 +120,7 @@ database. This does not remove recovery checks before destructive actions.
   fingerprints only. A missing baseline does not prevent direct comparison
   when both current packages are readable.
 - `Diverged` is a review state, not a technical failure. It does not identify
-  who changed a particular line. Any future diff compares only the current
+  who changed a particular line. The MS7-14 diff compares only the current
   reference with the installed copy. No historical diff or automatic merge.
 - Leave the installed copy intact unless the operator explicitly chooses an
   authorized action. This requirement does not enable writes or change native
@@ -168,8 +169,8 @@ alone does not make the file state unknown if its contents were compared safely.
 reference (`---`) to the installed copy (`+++`) with three context lines.
 `D` in the live list opens the file overview; `Enter` opens skill details and
 `F` there opens the file overview. From that overview, `Enter` requests one
-file and `A` requests all differences in the selected skill. This supersedes
-the current `D` shortcut for details. Keep `F` contextual to each view.
+file and `A` requests all differences in the selected skill. Keep `F` contextual
+to each view.
 
 - Show unmasked text on explicit request, without a reveal step. The viewer can
   expose sensitive content; use a private terminal. Do not fetch text during
@@ -224,7 +225,7 @@ No Stock install, removal or bulk update. Hub and Custom stay read-only.
 
 **Agreed design.** Replace action cycling in the live list
 with an explicit choice. Keep first-install selection separate. MS7-14 defines
-the new `D` shortcut; MS7-16 gates Stock writes; MS7-18 defines file effects.
+the `D` shortcut; MS7-16 gates Stock writes; MS7-18 defines file effects.
 
 ### Interaction
 
@@ -599,6 +600,11 @@ For a verified matching origin, skip identical content. Otherwise require diff,
 individual approval and proof that replacement preserves destination Hub
 management. If that cannot be established, block replacement.
 
+**v0.7.2 limit:** the proof required for registered Hub replacement is not
+available. Preview blocks registered Hub changes and packages with hidden files
+on either side before stopping the gateway. Other eligible selections can proceed.
+See [qualification evidence](MS7_QA.md#v072-qualification).
+
 ### Persona import activation — option B
 
 For Migration and Clone, default to the snapshot's declared activation status
@@ -620,8 +626,8 @@ report unmet goals explicitly. Enabled does not guarantee runtime usability.
 
 **Agreed design.** On the machine running `maintenance.sh`,
 `persona export` writes to `personas/` at the active installer root, independent
-of the caller's working directory. Add `/personas/` to the installer `.gitignore`
-as part of implementation. `persona export --global` instead uses the invoking
+of the caller's working directory. The installer `.gitignore` excludes
+`/personas/`. `persona export --global` instead uses the invoking
 user's `~/.local/share/hermes-personas/`. Write one copy only. An explicit
 `--output FILE` overrides the default and is mutually exclusive with `--global`.
 Use `persona-<namespace>-<UTC YYYYMMDDTHHMMSSZ>.json` for generated names and

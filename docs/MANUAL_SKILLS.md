@@ -73,12 +73,16 @@ separately confirms live changes. There is no automatic backup or rollback.
 
 ## First-install selections
 
-**Never started the install:** `./maintenance.sh skill manage --initial` edits the
-local selection offline. If selected files changed but the names still exist,
-review the selection and save it again with **S**, then **Y**.
+**Never started the install:** After `./configure.sh`, run
+`./maintenance.sh skill manage --initial` to edit the real local selection
+offline. **Space** or **X** toggles a skill, **R** restores starter defaults
+in the preview, **S** reviews the selection and **Y** saves it. **Q** discards
+unsaved changes. If selected files changed but the names still exist and the
+bundle fits, review the selection and save again before `./install.sh`.
 
-If the manager stops before opening with `Unknown or add-on-owned skill`, check
-the `.skills.json` companion beside your configuration. A v0.6.x selection can
+If the manager stops before opening with `Unknown or add-on-owned skill` or
+`Selection too large for first-install delivery`, check the `.skills.json`
+companion beside your configuration (default `.state/instance.skills.json`). An older selection can
 still name `tbo-markdown-pdf`, `tbo-skill-reviewer` or `tbo-memory-reviewer`.
 For a new install only, keep the original companion under a different, unused
 private filename in the same directory. Leave the configuration itself in place.
@@ -91,9 +95,9 @@ and selection. Do not move the companion or reset a receipt. For a running gatew
 use [live comparison](CMD_MAINTENANCE.md#tbo-skill-manager) instead.
 
 **Selection too large for first-install delivery:** The encoded bundle must be
-under 120,000 characters. Both specialist defaults fit, but selecting all 19
-available skills exceeds the limit for either specialist in v0.7.0. Leave an
-optional skill such as `tbo-installer-testing` for later and save again. After
+under 120,000 characters, including the starter's workspace files. Both specialist
+defaults fit, but selecting the full catalog can exceed the limit. Leave
+optional skills for later and save again. After
 installation, review a separate live plan to add it. The Ansible option is separate.
 
 ## Publishing Markdown reports
@@ -104,10 +108,9 @@ for stable numbering and visual acceptance. The native `pdf` skill owns PDF oper
 The installer does not install Python dependencies or enable missing native skills.
 For integration tests set `PDF_CREATE` to the trusted native `pdf_create.py` path.
 
-Existing profiles are not changed. Before fresh installation reselect saved choices
-that still name `tbo-markdown-pdf`. Resume interrupted installs with their original
-checkout. For a manual migration preserve local edits, verify native PDF availability
-and the new workflow, then retire the previous skill with explicit permission.
+For `tbo-markdown-pdf` in a saved selection, see [first-install selections](#first-install-selections).
+Existing profiles are not migrated. Preserve local edits, verify native PDF availability
+and the new workflow, then retire the previous skill only with explicit permission.
 
 ## Delivery and updates
 
@@ -124,28 +127,31 @@ reset the starter receipt to obtain a newer copy. For release history see the
 
 ## Skill write approval
 
-The installer defaults **`skills_write_approval: true`**, including when a legacy
-saved configuration omits the field. This deliberately differs from upstream
-v1.0.2's default `skills.write_approval: false`. Existing explicit `false` is honored.
+The installer defaults to **`skills_write_approval: true`** when the field is
+absent. An explicit `false` is honored. This controls native `skill_manage`
+requests, not [installer delivery](#delivery-and-updates) or live `skill apply`.
 
 For a **fresh** installation use interactive setup or provide the
 [required configuration and mode-specific answers](CMD_CONFIGURE.md#configure-inputs-and-desired-state).
-The following **update** assumes a complete saved configuration. Review the
-selected target and proposed changes before approving installation:
+For an **existing gateway** with a complete saved configuration, save the
+desired setting and compare it with the running gateway:
 
 ```sh
 HERMES_SETUP_SKILLS_WRITE_APPROVAL=true ./configure.sh --non-interactive
-./install.sh
-./doctor.sh
+./maintenance.sh status
 ```
 
-- Interactive answer: `yes` or `no`; Enter retains the displayed boolean.
+Saving alone does not deploy. Verify backup coverage and review every pending
+change. With session-token access off, use `./install.sh` to reconcile settings.
+With tokens enabled, use [plan and upgrade](CMD_MAINTENANCE.md#inspection-and-application-lifecycle)
+at the running version, checking that the image digest stays unchanged.
+Run `./doctor.sh` and check `./maintenance.sh status` afterward.
+
+- Interactive: **Options → Skill approval**; answer `yes` or `no`.
 - JSON: `{"skills_write_approval": true}` or `false` (actual booleans, not strings).
 - ENV: `HERMES_SETUP_SKILLS_WRITE_APPROVAL=true` or `false`, exact lowercase.
   Empty ENV is ignored; `yes`, `False`, `0`, whitespace and string JSON booleans fail.
-- Precedence remains interactive > nonempty supported ENV > supplied partial JSON >
-  saved configuration > default. Configure saves the legacy default explicitly once;
-  repeat configure with no changes is byte/mtime stable.
+- For precedence and partial updates see [configuration inputs](CMD_CONFIGURE.md#configure-inputs-and-desired-state).
 
 ## Contributing skills
 
@@ -313,7 +319,7 @@ Existing customized skills are not overwritten by these template changes.
 
 ## Canonical Ansible role development
 
-Both specialist starters retain `tbo-ansible-role-template`, now a guidance-only
+Both specialist starters include `tbo-ansible-role-template`, a guidance-only
 skill. The role template lives exclusively at
 [Tuxbull-Open-Source/ansible.template](https://github.com/Tuxbull-Open-Source/ansible.template),
 not inside the skill bundle. No template download or role creation runs at seeding.
@@ -331,33 +337,21 @@ packaging and preservation, not a live implementation of a derived role.
 
 ## Managed ownership and enforcement
 
-The installer writes `skills.write_approval` to its immutable managed policy, not
-the user's home configuration. Normal install recognizes the reviewed old policy,
-shows the difference and uses concurrency-guarded reconciliation. No special CLI
-flag, direct live file edit, skill replacement or credential read is required.
-Authentication, user skills, installed extras, provider state and the home PVC are retained.
-Any simultaneously pending addon revision must pass read-only dependency preflight
-before the single rollout; a mismatch stops before resource writes.
+The installer writes `skills.write_approval` to its immutable managed policy.
+Changing the writable home key with `hermes config set` does not override that
+policy. Use the [installer setting](#skill-write-approval) instead. Check any
+pending add-on changes and their dependency preflight before rollout.
 
-The native command **`hermes config set skills.write_approval true`** is valid and
-was executed in an isolated v1.0.2 image fixture. It changes the writable home
-configuration. Here the managed policy has higher precedence, so use configure /
-install to change the effective setting; editing the home key (or a runtime slash
-toggle) cannot override an installer-owned value. No full configuration dump is
-needed to verify the boolean.
+In the pinned Hermes v1.0.2 fixture, managed `true` overrode home `false`:
+`skill_manage` staged a create under `pending/skills` without creating a live
+skill. Managed `false` allowed direct creation. Use `/skills pending` and
+`/skills diff` before `/skills approve` or `/skills reject`; see
+[review pending changes](#review-pending-changes).
 
-The native `skill_manage` tool really enforces this key: with managed true and home
-false, a create was **staged under `pending/skills`**, returned `staged: true`, and
-created no live skill. With explicit managed false, the same native operation
-created the fixture skill. Existing skills were not modified. Review through
-`/skills pending`, `/skills diff`, `/skills approve`, `/skills reject`.
-
-**Important limitation:** this is not filesystem access control. Upstream v1.0.2
-applies the gate to `skill_manage`, not arbitrary terminal or generic file-tool
-writes. Its gate import/config failure path can fail open. Do not describe this
-as preventing every possible way an agent can edit a skill. Installer seed creation
-is explicit initialization, not an agent skill_manage operation, and remains
-create-only independently of this runtime setting.
+**This is not filesystem access control.** The v1.0.2 gate can fail open on
+import or configuration errors. It does not intercept terminal or generic
+file-tool writes. Verify behavior on the deployed image rather than assuming
+the fixture covers every version.
 
 Sources: [official configuration reference](https://hermes-agent.nousresearch.com/docs/user-guide/configuration#write-approval-for-skill-writes),
 [v1.0.2 skill_manager_tool.py](https://github.com/NousResearch/hermes-agent/blob/v1.0.2/tools/skill_manager_tool.py),
@@ -365,12 +359,13 @@ Sources: [official configuration reference](https://hermes-agent.nousresearch.co
 
 ## Validation and live status
 
-`python3 -B tests/skills_approval_smoke.py` uses the extracted pinned image and
-proot in `.qa/` with an empty disposable home. It executes the native CLI, managed
+`python3 -B tests/skills_approval_smoke.py` requires UID 10000, the extracted
+pinned image at `.qa/image` and `.qa/proot-static`. With an empty disposable
+home it exercises the native CLI, managed
 precedence and actual skill_manage staging/create paths; credential opens are
 blocked during the gate probe. Unit/configuration and isolated API tests cover
 booleans, precedence, defaulting, policy changes and no-write repeats separately.
 
 See [maintenance validation](CMD_MAINTENANCE.md#validation-and-remaining-acceptance)
-for current single-PVC recovery evidence. Earlier deployments: see
+for recovery checks and historical test scope. Earlier deployments: see
 [guide](../archive/bevore_v0.3.0_deployment.md).
