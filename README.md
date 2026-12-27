@@ -67,7 +67,7 @@ The [Architect](examples/profiles/universal-system-architect/SOUL.md) and [Admin
 - [`tbo-ansible-role-template`](examples/skills/tbo-ansible-role-template/SKILL.md) — Develop and test roles from the canonical Tuxbull template.
 - [`tbo-hetzner-ansible-lab`](examples/skills/tbo-hetzner-ansible-lab/SKILL.md) — Plan temporary cloud labs, verify which role was tested and check for billable resources after cleanup.
 - [`tbo-document-publishing`](examples/skills/tbo-document-publishing/SKILL.md) — Prepare Markdown reports for the native `pdf` skill and verify the result.
-- [`tbo-jourfix`](examples/skills/tbo-jourfix/SKILL.md) — Check proposals against full session histories and present separate decisions together for an agreed review scope.
+- [`tbo-jourfix`](examples/skills/tbo-jourfix/SKILL.md) — Review proposals against session histories, separate decisions from native execution and verify the resulting changes.
 - [`tbo-linux-package-verification`](examples/skills/tbo-linux-package-verification/SKILL.md) — Verify package availability and provenance.
 - [`tbo-security-standards-verification`](examples/skills/tbo-security-standards-verification/SKILL.md) — Check security requirements against evidence.
 
