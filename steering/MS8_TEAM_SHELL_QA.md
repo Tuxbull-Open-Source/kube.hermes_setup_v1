@@ -2,6 +2,18 @@
 
 [Requirements and release gates](MS8_TEAM_SHELL.md) · [Manual](../docs/MANUAL_TEAM_SHELL.md) · [Catalog QA](SKILLS_QA.md)
 
+## Skill 0.6.0 — installer base `72b308b`
+
+**Local candidate, not installed or released.** Linux, tmux 3.5a, Python 3.13 and Paramiko 5.1.0, disposable servers and synthetic data. Run `python3 -B -m unittest discover -s tests -p 'test_team_shell*.py'` in an environment with Paramiko and check for skips.
+
+- 68 tests passed, none skipped, including the loopback OpenSSH session. The new cases failed against 0.5.0 first.
+- TS16: mode limits, documented diagnostics, refused writes and evasions, history expansion, SSH escapes and approval bound to the typed packet.
+- TS17: output starts at the last command and excludes the SSH login; long output, clearing, resizing and a nearly full buffer.
+- TS18: dead reservation, reused name and a register whose host name and inode were changed to simulate a replaced pod.
+- A race between cursor and row sampling over delayed SSH echo was found and fixed; the guard samples again without sending.
+- Operator rehearsal in the Webapp on a local shell with a separate register: identity check, two reads without prompting, approval of one exact write, detach during typing, claim recovery, a shell marker, and Manual Enter with an unedited line. The first detach attempt lacked terminal focus and ended in `echo_timeout`; the cause of that code was not established. The second attempt stopped as expected.
+- Not tested: a real pod replacement, a real target host, an edited line with an operator and a fresh installation. The A4 sheets still show 0.5.0; their commands remain valid, `#stop-hermes all` is missing.
+
 ## Skill 0.5.0 — installer base `48ed723`
 
 The four mode illustrations use synthetic terminal exercises. The English and German A4 sheets cover session controls only. [Installer regression results for the earlier documentation update](INSTALLER_REGRESSION_390928F.md) are tracked separately.

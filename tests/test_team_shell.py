@@ -36,18 +36,23 @@ class TeamShell(unittest.TestCase):
     def call(self, *args, data=None, deny=False):
         p = self.invoke(*args, data=data)
         self.assertEqual(p.returncode, 2 if deny else 0, (args, p.stderr, p.stdout))
-        return json.loads(p.stdout)
+        result = json.loads(p.stdout)
+        if isinstance(deny, str):
+            self.assertEqual(result['code'], deny, args)
+        return result
 
     def mux(self, name, *args, check=True):
         return subprocess.run(['tmux', '-S', str(self.root / (name + '.sock')), '-f', '/dev/null', *args],
                               cwd=self.home, env=self.env, capture_output=True, text=True,
                               check=check, timeout=3).stdout.rstrip()
 
-    def start(self, name='logs'):
+    def start(self, name='logs', mode='debug'):
         self.call('reserve', name, 'audit', 'operator')
         self.mux(name, 'new-session', '-d', '-s', name, '/bin/bash', '--noprofile', '--norc', '-i')
         self.addCleanup(self.mux, name, 'kill-server', check=False)
         self.call('bind', name)
+        if mode:
+            self.call('mode', name, mode)
         self.assertEqual(self.call('status')['sessions'][name]['state'], 'detached')
         master, slave = pty.openpty()
         self.display = master
@@ -76,6 +81,7 @@ class TeamShell(unittest.TestCase):
         return self.mux(name, 'capture-pane', '-p', '-t', '%0')
 
     def claim(self, mode='manual'):
+        self.call('mode', 'logs', 'manual' if mode == 'manual' else 'debug')
         return self.call('claim', 'logs', 'driver', mode)['claim']
 
     def packet(self, claim, text='printf OK'):
@@ -84,29 +90,25 @@ class TeamShell(unittest.TestCase):
     def test_literal_manual_stop_and_recovery(self):
         self.start()
         token = self.claim()
-        self.call('claim', 'logs', 'second', 'auto', deny=True)
+        self.call('claim', 'logs', 'second', 'manual', deny='not_idle')
         self.call('stop', 'logs')
-        self.call('type', 'logs', data=self.packet(token), deny=True)
-        self.call('claim', 'logs', 'driver', 'manual', deny=True)
+        self.call('type', 'logs', data=self.packet(token), deny='stopped')
+        self.call('claim', 'logs', 'driver', 'manual', deny='stopped')
         self.assertEqual(self.screen(), 'lab$')
         status = self.call('status')
         rev = str(status['revision'])
         self.assertNotIn(token, json.dumps(status))
         self.assertTrue(status['sessions']['logs']['hasClaim'])
-        proof = self.call('recovery-id', 'logs', rev)
-        self.assertEqual(proof, {'claim': token})
-        self.call('resume', 'logs', rev, deny=True)
-        self.call('recover', 'logs', 'wrong', data=proof, deny=True)
-        self.call('recover', 'logs', rev, deny=True)
-        self.call('recover', 'logs', rev, data={'claim': '0' * 32}, deny=True)
-        current = self.call('recover', 'logs', rev, data=proof)['revision']
+        self.call('resume', 'logs', rev, deny='claim_active')
+        self.call('recover', 'logs', 'wrong', deny='stale_revision')
+        current = self.call('recover', 'logs', rev)['revision']
         item = self.call('status')['sessions']['logs']
         self.assertEqual(item['guard'], 'stopped')
         self.assertFalse(item['hasClaim'])
-        self.call('claim', 'logs', 'driver', 'manual', deny=True)
-        self.call('resume', 'logs', rev, deny=True)
+        self.call('claim', 'logs', 'driver', 'manual', deny='stopped')
+        self.call('resume', 'logs', rev, deny='stale_revision')
         self.call('resume', 'logs', str(current))
-        self.call('type', 'logs', data=self.packet(token), deny=True)
+        self.call('type', 'logs', data=self.packet(token), deny='claim_invalid')
         text = "printf '%s' 'a;b'"
         packet = self.packet(self.claim(), text)
         self.call('type', 'logs', data=packet)
@@ -114,17 +116,16 @@ class TeamShell(unittest.TestCase):
         self.assertEqual(self.screen(), 'lab$ ' + text)
         self.assertNotIn(text, (self.root / 'inventory.json').read_text())
 
-    def test_stale_claim_with_current_revision(self):
+    def test_stale_claim_after_recovery(self):
         self.start()
-        old = {'claim': self.claim()}
-        rev = str(self.call('status')['revision'])
-        self.call('recovery-id', 'logs', rev, deny=True)
-        rev = self.call('recover', 'logs', rev, data=old)['revision']
+        old = self.claim()
+        stale = str(self.call('stop', 'logs')['revision'])
+        rev = self.call('recover', 'logs', stale)['revision']
         self.call('resume', 'logs', str(rev))
         current = self.claim()
-        rev = str(self.call('stop', 'logs')['revision'])
-        self.call('recover', 'logs', rev, data=old, deny=True)
-        self.assertEqual(self.call('recovery-id', 'logs', rev), {'claim': current})
+        self.call('recover', 'logs', stale, deny='stale_revision')
+        self.call('type', 'logs', data=self.packet(old), deny='claim_invalid')
+        self.call('type', 'logs', data=self.packet(current))
 
     def test_stopped_reservation(self):
         self.call('reserve', 'logs', 'demo', 'agent')
@@ -168,7 +169,7 @@ class TeamShell(unittest.TestCase):
         self.assertEqual(self.screen('review'), 'lab$')
 
     def test_racing_claims(self):
-        self.start()
+        self.start(mode='manual')
         with concurrent.futures.ThreadPoolExecutor(2) as pool:
             result = list(pool.map(lambda n: self.invoke('claim', 'logs', n, 'manual'), ['a', 'b']))
         self.assertEqual(sorted(p.returncode for p in result), [0, 2])
@@ -191,7 +192,7 @@ class TeamShell(unittest.TestCase):
         data = self.packet(self.claim('auto'), 'echo NEVER')
         self.call('type', 'logs', data=data)
         time.sleep(2)
-        self.call('submit', 'logs', data=dict(data, prompt='lab$', text=' echo NEVER'), deny=True)
+        self.call('submit', 'logs', data=dict(data, prompt='lab$', text=' echo NEVER'), deny='context_changed')
         self.assertEqual(self.screen(), 'lab$ echo NEVER')
 
     def test_final_expiry(self):
@@ -260,15 +261,15 @@ class TeamShell(unittest.TestCase):
     def test_impossible_budget(self):
         self.start()
         self.mux('logs', 'resize-window', '-x', '180', '-y', '24')
-        data = dict(self.packet(self.claim('auto'), 'x' * 119), delay=1000)
-        self.call('type', 'logs', data=data, deny=True)
+        data = dict(self.packet(self.claim('auto'), 'x' * 119), delay=1000, approved=True)
+        self.call('type', 'logs', data=data, deny='claim_expired')
         self.assertEqual(self.screen(), 'lab$')
 
     def test_marker_at_new_prompt(self):
         self.start()
         data = self.packet(self.claim('auto'))
         self.mux('logs', 'send-keys', '-t', '%0', '#stop-hermes CANARY728', 'Enter')
-        result = self.call('type', 'logs', data=data, deny=True)
+        result = self.call('type', 'logs', data=data, deny='marker_present')
         self.assertNotIn('CANARY728', str(result))
         self.assertEqual(self.screen().splitlines()[-1], 'lab$')
 
@@ -296,16 +297,17 @@ class TeamShell(unittest.TestCase):
 
     def test_mismatch_and_controls(self):
         self.start()
-        self.call('claim', 'logs', 'a', 'observe', deny=True)
-        token = self.claim()
-        for text in ['x\n', 'x\r', 'x\t', 'x' * 200]:
-            self.call('type', 'logs', data=self.packet(token, text), deny=True)
+        self.call('claim', 'logs', 'a', 'observe', deny='mode_mismatch')
+        for text, code in [('x\n', 'bad_text'), ('x\r', 'bad_text'), ('x\t', 'bad_text'),
+                           ('x' * 200, 'line_too_long')]:
+            self.call('type', 'logs', data=self.packet(self.claim(), text), deny=code)
+            self.assertEqual(self.screen(), 'lab$')
 
     def test_wrong_input(self):
         self.start()
         token = self.claim()
         self.mux('logs', 'send-keys', '-t', '%0', 'user-input')
-        self.call('type', 'logs', data=self.packet(token), deny=True)
+        self.call('type', 'logs', data=self.packet(token), deny='line_mismatch')
         self.assertEqual(self.screen(), 'lab$ user-input')
 
     def test_corrupt_store(self):
@@ -364,7 +366,7 @@ class TeamShell(unittest.TestCase):
         self.mux('extra', 'new-session', '-d', '-s', 'extra')
         self.addCleanup(self.mux, 'extra', 'kill-server', check=False)
         self.assertEqual(self.call('status')['untracked'], 1)
-        self.call('claim', 'logs', 'driver', 'manual', deny=True)
+        self.call('claim', 'logs', 'driver', 'auto', deny='inventory_unresolved')
 
     def test_unsafe_registry(self):
         self.root.chmod(0o755)
@@ -407,7 +409,7 @@ class TeamShell(unittest.TestCase):
                 break
             time.sleep(.025)
         self.assertEqual(self.screen().splitlines()[-1], 'lab$')
-        self.call('claim', 'logs', 'driver', 'auto', deny=True)
+        self.call('claim', 'logs', 'driver', 'auto', deny='not_ready')
 
     @unittest.skipUnless(shutil.which('ssh'), 'requires OpenSSH')
     def test_two_visible_ssh_reads_without_operator_enter(self):
@@ -477,7 +479,7 @@ class TeamShell(unittest.TestCase):
                 task = pool.submit(serve)
                 for cmd in reads:
                     line = f"ssh -F lab.conf -naT lab '{cmd}'"
-                    packet = dict(self.packet(self.claim('auto'), line), delay=30)
+                    packet = dict(self.packet(self.claim('auto'), line), delay=30, approved=True)
                     self.assertTrue(self.call('type', 'logs', data=packet)['pending'])
                     self.assertTrue(self.screen().endswith('lab$ ' + line))
                     time.sleep(2)
@@ -498,7 +500,7 @@ class TeamShell(unittest.TestCase):
         db['sessions']['logs']['pair'] = dict(operator='alex', delay=30)
         path.write_text(json.dumps(db))
         self.assertTrue(self.call('status')['sessions']['logs']['legacy'])
-        self.call('claim', 'logs', 'driver', 'manual', deny=True)
+        self.call('claim', 'logs', 'driver', 'auto', deny='legacy')
         self.mux('logs', 'set-option', '-t', '$0', 'status-format[0]',
                  'TEAM SHELL | PAIR | DRIVER: HERMES | 30 ms | 1 session')
         self.call('stop', 'logs')
@@ -512,16 +514,16 @@ class TeamShell(unittest.TestCase):
 
     def test_stop_during_typing_leaves_partial_line(self):
         self.start()
-        data = dict(self.packet(self.claim('auto'), 'abc'), delay=500)
+        data = dict(self.packet(self.claim('auto'), 'uptime'), delay=500)
         with concurrent.futures.ThreadPoolExecutor(1) as pool:
             job = pool.submit(self.invoke, 'type', 'logs', data=data)
             for _ in range(40):
-                if self.screen() == 'lab$ a':
+                if self.screen() == 'lab$ u':
                     break
                 time.sleep(.025)
             self.call('stop', 'logs')
             self.assertEqual(job.result().returncode, 2)
-        self.assertEqual(self.screen(), 'lab$ a')
+        self.assertEqual(self.screen(), 'lab$ u')
         self.assertEqual(self.call('status')['sessions']['logs']['guard'], 'stopped')
 
     def test_attendance_private_boundary(self):
@@ -701,6 +703,5 @@ Persona | Read-only export evidence | alpha
         time.sleep(2)
         self.call('press', 'logs', data={'claim': turn['claim']}, deny=True)
         self.assertIn('Space Actions', self.screen())
-        proof = self.call('recovery-id', 'logs', rev)
-        self.call('recover', 'logs', rev, data=proof)
+        self.call('recover', 'logs', rev)
         self.assertEqual(self.call('status')['sessions']['logs']['guard'], 'stopped')
