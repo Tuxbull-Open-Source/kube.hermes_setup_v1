@@ -2,23 +2,27 @@
 
 ## Unreleased
 
-- Refresh the Skill Manager and setup illustrations and consolidate the installation, maintenance and verification guides. Documentation only.
+## v0.9.0 — Persona imports, Team Shell and Hermes 1.1.1 compatibility
 
-- [Jourfix](examples/skills/tbo-jourfix/SKILL.md): separate chat decisions from native approvals and check deferred or uncertain outcomes.
+- [Persona Manager](docs/CMD_MAINTENANCE.md#persona-manager): browse snapshots in the Skill Manager layout, sort with **O** and keep the selected file across navigation and resizing. Import review shows version and activation differences, flags missing components and requires a private diff before replacing a skill. Snapshots remain unencrypted. (#56)
 
-- [Persona Manager](docs/CMD_MAINTENANCE.md#persona-manager): browse snapshots in the Skill Manager layout, sort with **O** and keep the selected file across navigation and resizing. Import review shows version and activation differences, flags missing components and requires a private diff before replacing a skill. Snapshots remain unencrypted.
+- Native adapters recognize the verified Hermes 1.1.1 build alongside 1.0.8 for Persona capture and import, skill locks and Stock operations. Mixed or unknown native module sets are rejected. This does not upgrade the running gateway. (#55)
 
-- [Team Shell 0.6.0](docs/MANUAL_TEAM_SHELL.md): the guard now enforces the agreed mode, submits only recognized diagnostics without separate approval and refuses lines that Bash history expansion would rewrite. It returns command output itself, starting at the last command. Long output, a dead reservation or a replaced gateway pod no longer block the register. Refusals carry a reason code. Shorter instructions. Root and `>` prompts are refused over SSH. Close sessions before rolling back to 0.5.0, which cannot read entries used by 0.6.0.
+- [Team Shell 0.6.0](docs/MANUAL_TEAM_SHELL.md), an optional skill for sharing a Linux terminal with Hermes. (#49–#52, #57)
+  - Choose **Debug**, **Teaching**, **Observe** or **Manual Enter**. Log in privately, then hand over the keyboard. Observe is advice only.
+  - The guard enforces the agreed mode and submits only diagnostics it recognizes. Anything else needs your approval of the exact line. Lines that Bash history expansion would rewrite are refused. Recognition catches slips; it is not a sandbox.
+  - Hermes reads output only from the last guarded command onwards. Obvious secret values are masked.
+  - Long output, a dead reservation or a replaced gateway pod no longer block the session register permanently. Refusals carry a reason code.
+  - Over SSH only ordinary Bash prompts ending in `$` are supported.
+  - It is not selected by default.
 
-- [Team Shell 0.5.0](docs/MANUAL_TEAM_SHELL.md): replace agent-led SSH setup with a private operator login and compact handoff. Pin interactive OpenSSH, verify each automatic submission and verify individual read-only menu transitions on supported screens. Close existing sessions before upgrading or rolling back the guard; a newer active inventory is not backward compatible.
+- [Galaxy role publishing](post-setup/skills/optional/tbo-ansible-galaxy-publishing/SKILL.md): verify namespace authority and download source separately from import success. (#59)
 
-- [Team Shell 0.4.0](docs/MANUAL_TEAM_SHELL.md): choose Guided Debugging, Teaching, Observe or Manual Enter. Replace Pair with explicit control of submission, add feedback after each manual line and document visible one-shot SSH checks. No change to default starter profiles.
+- [Jourfix](examples/skills/tbo-jourfix/SKILL.md): separate chat decisions from native approvals and check deferred or uncertain outcomes. (#58)
 
-- Team Shell skill 0.3.0: ask only for missing setup details, start at 30 ms per character, and distinguish retained sessions from verified closure. Refresh the A4 sheets and add two [guided diagnoses](docs/MANUAL_TEAM_SHELL.md).
+- Guides: refreshed Skill Manager and setup illustrations, consolidated installation, maintenance and verification guides, separate Team Shell and Persona Manager tutorials, printable Team Shell sheets in German and English, and a [Context7 MCP setup prompt](post-setup/mcp/context7.md). (#48, #53, #54, #60, #61)
 
-- [Galaxy role publishing](post-setup/skills/optional/tbo-ansible-galaxy-publishing/SKILL.md): verify namespace authority and download source separately from import success.
-
-- Add the optional [Team Shell guide](docs/MANUAL_TEAM_SHELL.md) and a local Linux guard for shared tmux debugging. No starter profile changes.
+**Before changing Team Shell versions:** close all sessions, including detached or retained ones, and verify that the inventory is empty. Older guards cannot read entries used by newer ones.
 
 ## v0.8.0 — Installer navigation and Python compatibility
 
