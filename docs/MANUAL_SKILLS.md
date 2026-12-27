@@ -180,6 +180,10 @@ Compare whole trees including draft conflicts. A merge does not update a live pr
 Normally, choose one decision at a time. For an agreed group, Jourfix can provide
 one ordered list of separate commands after checking their combined effect.
 You run the native approval or rejection commands. There is no bulk approval.
+For example, if you agree to accept one request and defer another, only the
+first gets a command. A new request is outside that decision. If the destination
+changed before handoff, review the affected request again. If a command times
+out, check its recorded outcome and the destination before considering any retry.
 The skill checks results on continuation. It does not change policy, monitor
 in the background, inspect other profiles or edit SOUL.
 
@@ -334,6 +338,13 @@ metadata are preserved; publication remains separate from local development.
 
 Previously installed example files are not automatically deleted. Tests verify guidance-only
 packaging and preservation, not a live implementation of a derived role.
+
+## Publishing a standalone role
+
+Install the complete optional [Galaxy guide](../post-setup/skills/optional/tbo-ansible-galaxy-publishing/SKILL.md), including its
+[identity checks](../post-setup/skills/optional/tbo-ansible-galaxy-publishing/references/publisher-identity-and-import-exceptions.md). It is not a starter skill.
+Verify who can publish to the namespace and where the role comes from.
+An import can succeed even when consumers cannot install the intended version.
 
 ## Managed ownership and enforcement
 

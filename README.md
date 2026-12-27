@@ -73,7 +73,7 @@ The [Architect](examples/profiles/universal-system-architect/SOUL.md) and [Admin
 - [`tbo-ansible-role-template`](examples/skills/tbo-ansible-role-template/SKILL.md) — Develop and test roles from the canonical Tuxbull template.
 - [`tbo-hetzner-ansible-lab`](examples/skills/tbo-hetzner-ansible-lab/SKILL.md) — Plan temporary cloud labs, verify which role was tested and check for billable resources after cleanup.
 - [`tbo-document-publishing`](examples/skills/tbo-document-publishing/SKILL.md) — Prepare Markdown reports for the native `pdf` skill and verify the result.
-- [`tbo-jourfix`](examples/skills/tbo-jourfix/SKILL.md) — Check proposals against full session histories and present separate decisions together for an agreed review scope.
+- [`tbo-jourfix`](examples/skills/tbo-jourfix/SKILL.md) — Review proposals against session histories, separate decisions from native execution and verify the resulting changes.
 - [`tbo-linux-package-verification`](examples/skills/tbo-linux-package-verification/SKILL.md) — Verify package availability and provenance.
 - [`tbo-security-standards-verification`](examples/skills/tbo-security-standards-verification/SKILL.md) — Check security requirements against evidence.
 
@@ -98,7 +98,7 @@ The [Architect](examples/profiles/universal-system-architect/SOUL.md) and [Admin
 
 These skills are opt-in. Use the Skill Manager for the default profile or follow the [manual instructions](post-setup/skills/README.md#install-a-catalog-skill) for a named profile.
 
-- [`tbo-ansible-galaxy-publishing`](post-setup/skills/optional/tbo-ansible-galaxy-publishing/SKILL.md) — Verify the release source, track the Galaxy import and test the version users actually download.
+- [`tbo-ansible-galaxy-publishing`](post-setup/skills/optional/tbo-ansible-galaxy-publishing/SKILL.md) — Verify publisher authority, Galaxy namespace mappings and the role version users actually download.
 - [`tbo-installer-testing`](post-setup/skills/optional/tbo-installer-testing/SKILL.md) — Test fresh installs, upgrades and recovery. Check what users receive and what must stay unchanged.
 - [`tbo-tmux-team-shell`](post-setup/skills/optional/tbo-tmux-team-shell/SKILL.md) — Log in privately, then share a terminal. Let Hermes investigate or teach over interactive SSH, get advice while you work, or review each command before you run it. [Four modes and printable guides](docs/MANUAL_TEAM_SHELL.md).
 - [`tbo-git-publication-safety`](post-setup/skills/optional/tbo-git-publication-safety/SKILL.md) — Verify what leaves Git, confirm pushes, PRs and merges, and check release assets.

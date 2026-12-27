@@ -118,6 +118,8 @@ class Selection(unittest.TestCase):
             self.assertIn('one-to-one', evidence)
             self.assertIn('not proof', evidence)
             self.assertIn('exact current target', policy)
+            self.assertIn('Chat agreement', policy)
+            self.assertIn('Do not retry', policy)
             routing = plan[root + 'references/routing.md']
             self.assertIn('shared problem class', routing)
             self.assertIn('a near miss', routing)
@@ -244,6 +246,7 @@ class Selection(unittest.TestCase):
         names = {path.name for path in catalog.iterdir()}
         self.assertIn('tbo-ansible-galaxy-publishing', names)
         guides = {
+            'tbo-ansible-galaxy-publishing': ('publisher-identity-and-import-exceptions',),
             'tbo-installer-testing': ('scenario-matrix', 'worked-example', 'recovery-example'),
             'tbo-tmux-team-shell': ('session-wizard', 'session-setup', 'controls', 'manual', 'examples', 'helper'),
             'tbo-git-publication-safety': ('publication-checks', 'reconciliation', 'practice-cases',

@@ -4,6 +4,8 @@
 
 - Refresh the Skill Manager and setup illustrations and consolidate the installation, maintenance and verification guides. Documentation only.
 
+- [Jourfix](examples/skills/tbo-jourfix/SKILL.md): separate chat decisions from native approvals and check deferred or uncertain outcomes.
+
 - [Persona Manager](docs/CMD_MAINTENANCE.md#persona-manager): browse snapshots in the Skill Manager layout, sort with **O** and keep the selected file across navigation and resizing. Import review shows version and activation differences, flags missing components and requires a private diff before replacing a skill. Snapshots remain unencrypted.
 
 - [Team Shell 0.5.0](docs/MANUAL_TEAM_SHELL.md): replace agent-led SSH setup with a private operator login and compact handoff. Pin interactive OpenSSH, verify each automatic submission and verify individual read-only menu transitions on supported screens. Close existing sessions before upgrading or rolling back the guard; a newer active inventory is not backward compatible.
@@ -11,6 +13,8 @@
 - [Team Shell 0.4.0](docs/MANUAL_TEAM_SHELL.md): choose Guided Debugging, Teaching, Observe or Manual Enter. Replace Pair with explicit control of submission, add feedback after each manual line and document visible one-shot SSH checks. No change to default starter profiles.
 
 - Team Shell skill 0.3.0: ask only for missing setup details, start at 30 ms per character, and distinguish retained sessions from verified closure. Refresh the A4 sheets and add two [guided diagnoses](docs/MANUAL_TEAM_SHELL.md).
+
+- [Galaxy role publishing](post-setup/skills/optional/tbo-ansible-galaxy-publishing/SKILL.md): verify namespace authority and download source separately from import success.
 
 - Add the optional [Team Shell guide](docs/MANUAL_TEAM_SHELL.md) and a local Linux guard for shared tmux debugging. No starter profile changes.
 
