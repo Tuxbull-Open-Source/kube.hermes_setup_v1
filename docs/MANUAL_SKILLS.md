@@ -174,6 +174,10 @@ Compare whole trees including draft conflicts. A merge does not update a live pr
 Normally, choose one decision at a time. For an agreed group, Jourfix can provide
 one ordered list of separate commands after checking their combined effect.
 You run the native approval or rejection commands. There is no bulk approval.
+For example, if you agree to accept one request and defer another, only the
+first gets a command. A new request is outside that decision. If the destination
+changed before handoff, review the affected request again. If a command times
+out, check its recorded outcome and the destination before considering any retry.
 The skill checks results on continuation. It does not change policy, monitor
 in the background, inspect other profiles or edit SOUL.
 

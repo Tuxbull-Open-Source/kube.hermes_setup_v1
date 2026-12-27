@@ -118,6 +118,8 @@ class Selection(unittest.TestCase):
             self.assertIn('one-to-one', evidence)
             self.assertIn('not proof', evidence)
             self.assertIn('exact current target', policy)
+            self.assertIn('Chat agreement', policy)
+            self.assertIn('Do not retry', policy)
             routing = plan[root + 'references/routing.md']
             self.assertIn('shared problem class', routing)
             self.assertIn('a near miss', routing)
