@@ -12,7 +12,8 @@
 - TS18: dead reservation, reused name and a register whose host name and inode were changed to simulate a replaced pod.
 - A race between cursor and row sampling over delayed SSH echo was found and fixed; the guard samples again without sending.
 - Operator rehearsal in the Webapp on a local shell with a separate register: identity check, two reads without prompting, approval of one exact write, detach during typing, claim recovery, a shell marker, and Manual Enter with an unedited line. The first detach attempt lacked terminal focus and ended in `echo_timeout`; the cause of that code was not established. The second attempt stopped as expected.
-- Not tested: a real pod replacement, a real target host, an edited line with an operator and a fresh installation. The A4 sheets still show 0.5.0; their commands remain valid, `#stop-hermes all` is missing.
+- Not tested: a real pod replacement, a real target host, an edited line with an operator and a fresh installation.
+- The A4 sheets were updated after the v0.9.0 release with `docs/team_shell_sheets.py`, rendered and visually inspected. Physical print quality was not tested.
 
 ## Skill 0.5.0 — installer base `48ed723`
 

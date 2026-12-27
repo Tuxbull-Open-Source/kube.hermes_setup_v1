@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Team Shell: update the printable [German](docs/TEAM_SHELL_DE.pdf) and [English](docs/TEAM_SHELL_EN.pdf) sheets to 0.6.0. They now cover the emergency brake, `#stop-hermes all`, approval of individual lines and the supported SSH prompt. `docs/team_shell_sheets.py` renders both.
+
 ## v0.9.0 — Persona imports, Team Shell and Hermes 1.1.1 compatibility
 
 - [Persona Manager](docs/CMD_MAINTENANCE.md#persona-manager): browse snapshots in the Skill Manager layout, sort with **O** and keep the selected file across navigation and resizing. Import review shows version and activation differences, flags missing components and requires a private diff before replacing a skill. Snapshots remain unencrypted. (#56)
