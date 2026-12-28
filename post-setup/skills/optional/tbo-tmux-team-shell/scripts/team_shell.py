@@ -66,9 +66,8 @@ HINTS = {
     'claim_expired': 'This turn is over. Check status; never replay.',
     'stopped': 'Stop is active. Only explicit handback in chat permits resume, then handoff.',
     'stale_revision': 'Use the current revision from status.',
-    'inventory_unresolved': 'A terminal without an entry is open here. Ask the operator to close it.',
     'server_alive': 'This terminal is still open. Ask the operator to type exit there, then repeat the call once.',
-    'host_changed': 'The pod or host was replaced. See rehost.',
+    'host_changed': 'The pod was replaced. Reserve a new session; that takes over the register.',
 }
 
 
@@ -405,19 +404,14 @@ class Server:
             require(not self.listening(), 'server_alive')
             self.path.unlink()
 
-    def ended(self, row):
-        """Whether this session verifiably ran here and is over. Changes nothing."""
-        ident, found = row['identity'], os.path.lexists(self.path)
-        if 'moved' in row or self.listening():
+    def ended(self, row, here):
+        """Whether no tmux process is left for this entry. Changes nothing."""
+        if self.listening():
             return False
-        if found:
-            st = self.path.lstat()
-            if not stat.S_ISSOCK(st.st_mode) or ident and [st.st_dev, st.st_ino] != ident[:2]:
-                return False
-        if ident is None:
-            return found  # Without a socket the operator may still be about to join.
+        if row['identity'] is None or 'moved' in row or not here:
+            return True  # Never started, or its process ended with the replaced pod.
         try:
-            return start_time(ident[2]) != ident[3]
+            return start_time(row['identity'][2]) != row['identity'][3]
         except FileNotFoundError:
             return Path('/proc/self/stat').exists()
 
@@ -666,7 +660,7 @@ def read_output(server, row, count):
 
 
 def inventory(reg, db):
-    report = {}
+    report, here = {}, db['host'] == os.uname().nodename
     for key, row in db['sessions'].items():
         item = dict(task=row['task'], closer=row['closer'], guard=row['state'],
                     hasClaim=row['claim'] is not None, state='unknown',
@@ -684,41 +678,45 @@ def inventory(reg, db):
                             pane=server.pane, checked=int(time.time()))
         except (OSError, ValueError, Refused, subprocess.SubprocessError):
             pass
-        if item['state'] == 'unknown' and db['host'] == os.uname().nodename:
-            if server.ended(row):
-                item['state'] = 'ended'
+        if item['state'] == 'unknown':
+            if server.ended(row, here):
+                fresh = row['identity'] is None and time.time() - row['checked'] < 600
+                item['state'] = 'waiting' if fresh and not os.path.lexists(server.path) else 'ended'
             elif row['identity'] is None:
-                item['state'] = 'joined' if server.listening() else 'waiting'
-    known = {str(reg.root / (name + '.sock')) for name in report}
+                item['state'] = 'joined'
+    changed = {} if here else {'hostChanged': True}
+    return dict(revision=db['revision'], sessions=report, untracked=len(strays(reg, report)), **changed)
+
+
+def strays(reg, known):
+    """Open sockets in the register directory without an entry."""
     prefix = str(reg.root) + '/'
     addresses = (line.split(maxsplit=7)[-1] for line in Path('/proc/net/unix').read_text().splitlines()[1:])
-    extra = {p for p in addresses if p.startswith(prefix) and p not in known}
-    changed = {'hostChanged': True} if db['host'] != os.uname().nodename else {}
-    return dict(revision=db['revision'], sessions=report, untracked=len(extra), **changed)
+    return sorted({p.removeprefix(prefix) for p in addresses if p.startswith(prefix)} - {n + '.sock' for n in known})
 
 
 def reconciled(reg, db):
-    report = inventory(reg, db)
-    open_items = [f"{name} ({item['state']}): " + (
-                      f"cancel {name} {db['revision']}" if db['sessions'][name]['identity'] is None else f'closed {name}')
-                  for name, item in report['sessions'].items() if item['state'] not in ('attached', 'detached')]
-    if open_items or report['untracked']:
+    """Only a terminal that is still open and not accounted for blocks input."""
+    sessions = inventory(reg, db)['sessions']
+    blocking = [(name + '.sock', item['state']) for name, item in sessions.items() if item['state'] in ('joined', 'unknown')]
+    blocking += [(name, 'no entry') for name in strays(reg, sessions)]
+    if blocking:
         error = Refused('inventory_unresolved')
-        if open_items:
-            error.hint = ('Blocked by ' + ', '.join(open_items) + '. If joined, it is open and waits for its handoff. '
-                          'Ask the operator whether it is still needed; if not, use the call shown.')
+        error.hint = ('Still open in the webapp terminal: ' + ', '.join(f"{n.removesuffix('.sock')} ({s})" for n, s in blocking)
+                      + '. Hand over a joined session of yours, or ask the operator to type exit there. Is its window '
+                      f'gone? The operator runs: tmux -S {reg.root}/{blocking[0][0]} attach')
         raise error
 
 
 def clear_ended(reg, db):
-    """Forget sessions that are verifiably over, so that they cannot block a new one."""
-    names = [name for name, row in db['sessions'].items() if Server(reg, name).ended(row)]
+    """Forget every entry without a tmux process. Take over the register of a replaced pod once none is left."""
+    here = db['host'] == os.uname().nodename
+    names = [name for name, row in db['sessions'].items() if Server(reg, name).ended(row, here)]
     for name in names:
-        row, server = db['sessions'].pop(name), Server(reg, name)
-        if row['identity'] is None:
-            server.discard_dead()
-        else:
-            server.gone(row['identity'])
+        Server(reg, name).discard_dead()
+        del db['sessions'][name]
+    require(here or not db['sessions'], 'host_changed')
+    db['host'] = os.uname().nodename
     return names
 
 
@@ -1174,7 +1172,7 @@ def main(root, action='', *args):
     if action == 'read':
         return read_when_ready(reg, *(args if len(args) == 2 else (*args, '60')))
     proof = private_packet() if action == 'attend' else None
-    with reg.locked(stopping=action in ('stop', 'stop-all'), foreign=action in ('status', 'rehost')) as db:
+    with reg.locked(stopping=action in ('stop', 'stop-all'), foreign=action in ('status', 'rehost', 'reserve')) as db:
         rows = db['sessions']
         if action in ('init', 'status') and not args:
             return dict(inventory(reg, db), **input_lock())

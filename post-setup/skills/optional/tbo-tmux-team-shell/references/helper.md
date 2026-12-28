@@ -22,8 +22,8 @@ Run `python3 -I -B SCRIPT ACTION ...`. The installed guard keeps its register, R
 | Action | Effect |
 | --- | --- |
 | `init` | Create a new register. First use only, after approval. Never over existing or lost state. |
-| `status` | Read-only list of tasks, closers, modes and states. `untracked` counts extra sockets under ROOT, not all sessions on the host. States: `waiting` for the join command, `joined` and ready for handoff, `attached`, `detached`, `ended`, `unknown`. |
-| `reserve NAME TASK operator\|agent` | Record a session before it is created. TASK is an alias like NAME, e.g. `web503`. Returns the operator's `join` command. First clears `ended` entries and lists them in `cleared`; refuses if any other entry is unresolved. A remote login that outlived its terminal is not detected. |
+| `status` | Read-only list of tasks, closers, modes and states. `untracked` counts extra sockets under ROOT, not all sessions on the host. States: `waiting` for the join command (ten minutes, then `ended`), `joined` and ready for handoff, `attached`, `detached`, `ended`, `unknown`. |
+| `reserve NAME TASK operator\|agent` | Record a session before it is created. TASK is an alias like NAME, e.g. `web503`. Returns the operator's `join` command. First clears every entry without a tmux process, also a `waiting` one, and lists them in `cleared`. Refuses if a terminal is still open but not handed over. A remote login that outlived its terminal is not detected. |
 | `handoff NAME debug\|teaching\|manual` | After explicit handback: pin server, mode, prompt and SSH client in one step. |
 | `type NAME auto\|manual` ⌨ | Type one line. Never sends Enter. Parallel drivers add their alias: `type NAME DRIVER auto`. |
 | `submit NAME CLAIM` | Press Enter on the unchanged line. |
@@ -37,7 +37,7 @@ Run `python3 -I -B SCRIPT ACTION ...`. The installed guard keeps its register, R
 | `recover NAME REVISION`, `resume NAME REVISION` | Drop an interrupted claim; later allow input again. |
 | `release NAME REVISION` | End an SSH handoff. |
 | `cancel NAME REVISION`, `closed NAME` | Forget a session that never started, or one verified as gone. |
-| `rehost REVISION` | Take over the register after a replaced host or pod. |
+| `rehost REVISION` | Take over the register by hand. Normally `reserve` does this. |
 
 The agreed setup covers `init` on first use and the register writes including Stop. Never initialize for help, status or Observe.
 
@@ -96,7 +96,7 @@ Every refusal exits with status 2, a fixed `code`, a `hint` and no terminal cont
 | `handoff_required`, `client_changed`, `pane_resized`, `context_lost` | The handoff no longer holds. Stop, then hand over again. |
 | `root_prompt`, `unsafe_prompt` | Unsupported prompt. The operator changes the shell or keeps the keyboard. |
 | `history_limit` | Buffer nearly full. Continue in a fresh session. |
-| `inventory_unresolved`, `identity_changed`, `host_changed`, `server_alive` | Reconcile the inventory first. |
+| `inventory_unresolved`, `identity_changed`, `host_changed`, `server_alive` | A terminal is still open. Follow the hint; never close it yourself. |
 | `stopped`, `not_idle`, `claim_active`, `claim_invalid`, `claim_expired`, `stale_revision` | Check `status`. Follow recovery if a claim remains. |
 | `not_stopped`, `too_early`, `busy`, `nothing_shared` | Stop first, wait, or run a guarded command first. |
 | `bad_request`, `not_found`, `tmux_error` | Wrong state, or no register or tmux server. Has the operator run the join command? Check `status`. |
@@ -109,6 +109,6 @@ Every refusal exits with status 2, a fixed `code`, a `hint` and no terminal cont
 
 After an [interrupted claim](session-setup.md#interrupted-claims): Stop, verify the old writer is dead and the identity unchanged, then `recover NAME REVISION` with the revision from `status`. This drops the claim but stays stopped. Only explicit chat handback and a confirmed mode permit `resume NAME REVISION`, followed by a fresh `handoff`. Hermes never resumes on its own. No recovery step sends keys. A timeout alone is no reason to recover.
 
-**Replaced pod or host.** `hostChanged: true` means the recorded processes cannot be seen from here, so every other action is refused. Verify independently that the old pod is gone and get approval, then `rehost REVISION`. All entries become stopped and `moved`. Clear each with `closed NAME`, or `cancel` if it never started. Never edit the register by hand; a corrupt file needs operator-led reconciliation.
+**Replaced pod.** Its terminals ended with it. `reserve` takes over the register and clears the old entries. This requires that only one pod at a time uses the register, as with the installer's `Recreate` strategy. If it answers `host_changed`, a recorded terminal is still open here: the operator closes it. `rehost REVISION` keeps the entries instead, stopped and `moved`; use it only after verifying that the old host is gone, then clear each with `closed NAME`. Never edit the register by hand; a corrupt file needs operator-led reconciliation.
 
 `closed NAME` checks that the pinned process and listener are gone, then forgets the entry and removes its dead socket. It terminates nothing. Remote logins behind the session still need separate verification.

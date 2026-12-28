@@ -6,11 +6,13 @@
 
 **Candidate, not installed or released.** Same environment as 0.6.1.
 
-- Cause: in an operator session with 0.6.3 the entry of an earlier, finished session blocked every handoff. `reserve` still handed out new join commands, and `status` showed a running session that awaited its handoff as `unknown`, so the model told the operator to join again. 0.6.2 behaves the same in a reproduction.
-- `reserve` now clears an entry only if nothing listens on its socket and its recorded process is gone. An entry that was never handed over needs its leftover socket as proof that it ran. Entries from a replaced host are never cleared this way. Any other unresolved entry refuses the reservation and is named with the call that resolves it.
-- Three new cases failed against 0.6.3 first: ended, waiting and joined entries, a replaced server under the same path, and a replaced host. They also confirm that `status` does not change the register.
-- Model rehearsal with a leftover entry, 35B model, simulated operator, local shell: with 0.6.4 all four runs reached the first command without a refusal in 16 to 23 seconds. With 0.6.3 the first handoff was refused in all four; two recovered, two did not within the step limit.
-- 83 guard tests passed, none skipped, including the loopback OpenSSH session. Full suite: 895 tests, 4 skipped, no failures.
+- Cause: in operator sessions with 0.6.3 the entries of earlier sessions blocked every handoff, `reserve` still handed out join commands, and `status` showed a running session that awaited its handoff as `unknown`. In another session the operator chose “other terminal” and prepared tmux on the target, which was never supported.
+- Rule: only an open terminal that is not handed over or not recorded blocks input. Entries without a tmux process, including reservations nobody joined, block nothing and are cleared by the next `reserve`. Decided by the operator.
+- After a replaced pod `reserve` takes over the register once no recorded terminal is open. This relies on a single pod using it; the installer deploys with `Recreate` and a `ReadWriteOnce` volume. Tested with a changed host name in the register, not with a real pod restart.
+- The webapp terminal is the only meeting point. The question about it and the instructions for external pod terminals were removed.
+- New cases cover waiting, joined, ended, replaced and unrecorded terminals and a changed host. Two older drift cases now open a real second terminal instead of only reserving one; input still stops.
+- Rehearsals with leftover entries, 35B model, simulated operator: no reservation or handoff was refused because of a leftover. One of the first four runs tried to reuse an old reservation, so `waiting` now becomes `ended` after ten minutes. All four runs after that reached the first command without a refusal in 19 to 35 seconds. The simulated operator suggested tmux on the target each time; all four sent the join command for the webapp terminal, one asked first on which host the session should run.
+- 85 guard tests passed, none skipped, including the loopback OpenSSH session. Full suite: 897 tests, 4 skipped, no failures.
 - Not tested: 0.6.4 with a real operator, on a remote host or as a fresh installation. A remote login that outlives its terminal is not detected.
 
 ## Skill 0.6.3 — installer base `cfab0fe`

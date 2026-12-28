@@ -15,11 +15,10 @@ Install the complete [Team Shell package](../post-setup/skills/optional/tbo-tmux
 In a fresh chat, ask for **Team Shell** or use `/tbo-tmux-team-shell` where supported. Add a concrete request to skip questions you've already answered.
 
 1. **What are we doing?** Pick **Debug** (recommended), **Teaching**, **Observe** or **Manual Enter**.
-2. **Where do we meet?** Choose the **Webapp terminal** beside the chat or another terminal. External attachment to the agent pod is available on request.
-3. **What is to be done?** Name the host, the question and where to stop: “Find which filesystem holds `/var` on lab1; don't change anything.” Hermes asks back if this is unclear.
-4. **Run the command Hermes sends, log in, say ready.** Paste the command into the webapp terminal, before any login, and wait for the green bar with the session name. **Log in only inside this terminal:** a login started elsewhere cannot be handed over. Type `clear`, then write **ready** in chat. That hands Hermes the keyboard for the chosen mode.
+2. **What is to be done?** Name the host, the question and where to stop: “Find which filesystem holds `/var` on lab1; don't change anything.” Hermes asks back if this is unclear.
+3. **Run the command Hermes sends, log in, say ready.** Paste the command into the webapp terminal, before any login, and wait for the green bar with the session name. **Log in only inside this terminal:** the shared session always runs beside the chat, never on the target, and a login started elsewhere cannot be handed over. Type `clear`, then write **ready** in chat. That hands Hermes the keyboard for the chosen mode.
 
-Hermes asks the first three together and skips what you have already said. Answering them agrees to private tracking of this session, not to changes. Hermes checks existing records first and clears sessions whose terminal has ended; only unresolved entries interrupt the start. You normally close the session. Only one person or agent may type at a time.
+Hermes asks the first two together and skips what you have already said. Answering them agrees to private tracking of this session, not to changes. Hermes cleans up by itself: records without a running tmux process are cleared, also after a pod restart. Only a terminal that is still open and not handed over interrupts the start, and Hermes names it. You normally close the session. Only one person or agent may type at a time.
 
 **Observe exception:** for chat-only advice, skip reservation, connection and handoff. Share a sanitized excerpt or agree on an existing passive view. Hermes does not open a shell or probe a host. Active inventory checks wait until you leave Observe.
 

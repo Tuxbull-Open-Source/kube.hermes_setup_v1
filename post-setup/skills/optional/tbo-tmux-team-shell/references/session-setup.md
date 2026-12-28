@@ -2,17 +2,13 @@
 
 The Start steps in SKILL.md cover the normal case. Any setup beyond them needs approval for its exact operations, effects and recovery. In Observe use only existing passive evidence and mark deferred checks unknown. Verify the actual runtime, OS, effective user, tmux version and authority. A socket is not a security sandbox: never expose it over the network or change its permissions to gain access.
 
-## Webapp first
+## Webapp terminal only
 
 Have the operator open the terminal beside chat and confirm it runs on the agent's host under an authorized account. A visible terminal is not necessarily controllable; never read output that was already there. For a new session `reserve` it and give the operator the returned `join` command before any login ([details](helper.md#creating-a-session)). To reuse one: `tmux -N -S SOCKET attach-session -t =SESSION`. Use validated identifiers, avoid nesting and never create a duplicate.
 
-## External terminal to the agent pod
-
-Only on explicit request. Verify cluster context, namespace, pod, container, session owner, socket and exec permission. The operator joins, for example with `kubectl --context CONTEXT -n NAMESPACE exec -it POD -c CONTAINER -- tmux -N -S SOCKET attach-session -t =SESSION`. Never assume root. Replacing the pod ends the terminal and its scrollback.
-
 ## Remote execution
 
-The meeting point does not prove the destination. The operator navigates in every mode.
+The join does not prove the destination. The operator navigates in every mode.
 
 **Say before login:** remote driving needs a direct `/usr/bin/ssh` from the dedicated pane into an ordinary Bash account whose prompt ends in `$`. Root prompts, nested hops and wrappers are not supported. Preserve host-key verification and access controls.
 
@@ -29,7 +25,7 @@ The register holds aliases, task, closer, mode, identity and state. It never hol
 
 **At launch, resume, handoff and closeout** reconcile all entries, including detached and retained sessions and other tasks.
 
-- Unknown is not closed. It blocks input until resolved. Check only approved routes; never scan hosts or read unrelated panes.
+- An entry without a tmux process is finished: it blocks nothing and the next `reserve` clears it. A terminal that is still open but not handed over or not recorded blocks input until resolved. Check only approved routes; never scan hosts or read unrelated panes.
 - For each unresolved session show task, host, session, state and closer. Offer **Continue**, **Keep open**, **I will close it** or **Hermes will close it**. Reuse decisions already made in this conversation.
 - Continuing keeps the named task and closer; it does not grant keyboard control. Parallel tasks are fine on separate servers, one input target at a time.
 - In Observe, during private login or while stopped, use existing records only and label them stale.
@@ -40,7 +36,7 @@ The register holds aliases, task, closer, mode, identity and state. It never hol
 2. Report opened, closed, retained, pending and unknown sessions with the responsible person and next step.
 3. Record an explicit **Keep open** decision (identity, task, operator responsibility) in a separate private index. Recheck it at each launch without asking again. A mismatched identity is unresolved.
 
-If the chat ends unexpectedly, continue at the next invocation. There is no unattended cleanup; the next `reserve` clears only entries whose terminal has verifiably ended.
+If the chat ends unexpectedly, continue at the next invocation. Open terminals are never closed automatically.
 
 ## Interrupted claims
 

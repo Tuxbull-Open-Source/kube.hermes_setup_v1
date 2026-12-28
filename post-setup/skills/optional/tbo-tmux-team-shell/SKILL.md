@@ -21,7 +21,7 @@ Work with the operator in one dedicated tmux pane. Write everything in the opera
 
 Goal: the operator has the join command within 30 seconds. Use only this page until then; load no references. SCRIPT is the absolute path of `scripts/team_shell.py` in this skill's directory; it finds its private register itself. Copy the calls and change only the names.
 
-**1. Check quietly.** Say nothing if `untracked` is 0 and `sessions` is empty or all `ended`; `reserve` clears those. On `not_found` ask whether earlier sessions exist, then `init`. Otherwise see [inventory](references/session-setup.md#required-inventory-and-closeout).
+**1. Check quietly.** Say nothing about entries that are `ended` or `waiting`, or about `hostChanged`; `reserve` cleans up by itself. On `not_found` ask whether earlier sessions exist, then `init`. Otherwise see [inventory](references/session-setup.md#required-inventory-and-closeout).
 
 ```sh
 python3 -I -B SCRIPT status
@@ -30,10 +30,9 @@ python3 -I -B SCRIPT status
 **2. Ask once**, in one form, only what is still open:
 
 - What are we doing? **Debug** (recommended), Teaching, Observe, Manual Enter
-- Where do we meet? **Webapp terminal** (recommended), other terminal
 - What is to be done, and on which host?
 
-Take a little time for the last one: if symptom, target or limits are unclear, ask one short question. Do not ask how the operator connects. Observe ends here: advise in chat, no session.
+Take a little time for the last one: if symptom, target or limits are unclear, ask one short question. Do not ask how the operator connects or where to meet: the shared session always runs in the **webapp terminal** beside the chat, never on the target. If they are already logged in elsewhere or want tmux on the target, say so at once and give only the join command. Observe ends here: advise in chat, no session.
 
 **3. Reserve and send the join command.** NAME (from the host) and TASK (from the problem) are short aliases, never sentences; choose them yourself. The last word stays `operator`.
 

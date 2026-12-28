@@ -2,13 +2,12 @@
 
 On any help request show this compact reference in the user's language, including all entry routes and controls. Mark placeholders when no session exists. Do not create a session to show help.
 
-**Start:** `/tbo-tmux-team-shell` opens the wizard where skill shortcuts are supported. Add your objective to start directly, or ask for Team Shell in chat. Choose the mode, then the target and meeting point. Every session has a task and someone who closes it.
+**Start:** `/tbo-tmux-team-shell` opens the wizard where skill shortcuts are supported. Add your objective to start directly, or ask for Team Shell in chat. Choose the mode, then the target. Every session has a task and someone who closes it.
 
 | Entry | How to join |
 | --- | --- |
-| Webapp (default) | Open Terminal beside chat and create or attach the [agreed dedicated session](helper.md#creating-a-session). |
-| Pod (on request) | From the management host use the verified `kubectl exec` command for the agent pod. |
-| Target | First run the join command Hermes sends. Then log in privately by direct SSH inside that terminal (green bar with the session name), as an ordinary user with a `$` prompt. Hermes never connects for you. |
+| Webapp terminal | Open Terminal beside chat and run the join command Hermes sends. The shared session always runs here, never on the target. |
+| Target | Then log in privately by direct SSH inside that terminal (green bar with the session name), as an ordinary user with a `$` prompt. Hermes never connects for you. |
 
 **Type these in chat.** In the shared shell any marker acts as Stop until you explicitly hand back.
 
