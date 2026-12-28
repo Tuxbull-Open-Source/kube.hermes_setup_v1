@@ -24,6 +24,8 @@
 
 10. Skill 0.6.5: name the login as its own step, allow it in the open window after an early handoff and ask approvals with fixed choices.
 
+11. Skill 0.6.6: treat a known read the same with `sudo`, so that Debug stays autonomous. Known secret files need approval. Decided by the operator.
+
 ## Operator contract and acceptance IDs
 
 | ID | Required behavior | Failure boundary |

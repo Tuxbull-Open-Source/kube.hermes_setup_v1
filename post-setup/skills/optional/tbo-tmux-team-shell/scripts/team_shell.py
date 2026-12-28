@@ -1,6 +1,7 @@
 """Cooperative Team Shell guard for dedicated Linux tmux servers. See references/helper.md."""
 import contextlib
 import fcntl
+import fnmatch
 import hashlib
 import json
 import os
@@ -536,7 +537,7 @@ VERBS = {
 }
 # Command: every argument must match. Listed again in NEEDS when none is not enough.
 SHAPES = {
-    'aa-status': '--enabled', 'crontab': '-l', 'mailq': '(?!)', 'uniq': r'-[cdiu]+|-[fsw]\d+',
+    'aa-status': '--enabled', 'crontab': '-l', 'mailq': '(?!)', 'nginx': '-[tq]', 'uniq': r'-[cdiu]+|-[fsw]\d+',
     'date': r'-[IRu]\w*|--(?:iso-8601|utc|rfc-3339)(?:=\w+)?|\+.*|--date=.*',
     'dpkg': r'-[lLsS]|--(?:list|status|listfiles|search)|[^-].*',
     'firewall-cmd': r'--(?:state|permanent|(?:list|get|query|info)-[\w=-]+|zone=\w+)',
@@ -545,8 +546,38 @@ SHAPES = {
            r'scripts|configfiles|(?:qf|queryformat)=.*)|[^-].*',
     'swapon': '--show(?:=.*)?|--noheadings|--bytes|--raw', 'sysctl': r'-[an]|[a-z][\w./-]*',
 }
-NEEDS = {'aa-status': '--enabled', 'crontab': '-l', 'dpkg': '-', 'firewall-cmd': '--', 'postqueue': '-',
+NEEDS = {'aa-status': '--enabled', 'crontab': '-l', 'dpkg': '-', 'firewall-cmd': '--', 'nginx': '-t', 'postqueue': '-',
          'rpm': '-', 'swapon': '--show', 'sysctl': ''}
+
+# Files whose content needs a yes, with or without sudo. Known places only, not every private file.
+PRIVATE = re.compile(r"""(?:^|[/{,=])(?:g?shadow-?|id_(?:rsa|dsa|ecdsa|ed25519)(?:_sk)?|ssh_host_\w+_key|privkey\w*\.pem
+    |[^/]*\.(?:key|p12|pfx|jks|kdbx|keytab|env)|\.env\.[^/]*|\.(?:pgpass|my\.cnf|netrc|git-credentials|htpasswd)
+    |credentials|sasl_passwd|environ|\.\w+_history)(?:$|[,}])
+    |/(?:ssl/private|tls/private|secrets?|\.gnupg|\.aws|\.kube)/|/\.ssh/[^/]*[*?[]|/etc/kubernetes/[^/]*\.conf""", re.X)
+# Typical paths, to catch wildcards and recursive searches that would include them.
+SAMPLES = ('/etc/shadow', '/etc/gshadow', '/root/.ssh/id_rsa', '/etc/ssh/ssh_host_rsa_key', '/etc/ssl/private/site.key',
+           '/srv/app/.env', '/run/secrets/db', '/proc/1/environ')
+NAMES_ONLY = set('basename dirname find findmnt ls lsblk namei readlink realpath stat'.split())
+
+
+def shows_private(name, args, sudo):
+    """Whether a read would show a known private file. NAMES_ONLY commands show metadata, not content."""
+    if name in NAMES_ONLY:
+        return False
+    for arg in args:
+        if PRIVATE.search(arg) or re.search(r'[*?[]', arg) and any(
+                fnmatch.fnmatchcase(path if '/' in arg else os.path.basename(path), arg) for path in SAMPLES):
+            return True
+    if not sudo:
+        return False
+    paths = [arg for arg in args if not arg.startswith('-')]
+    if name in ('grep', 'egrep', 'fgrep') and any(
+            re.match('-[a-zA-Z]*[rRd]|--(?:r|dereference-|di)', arg) for arg in args):
+        # The first word is the pattern. A relative directory is unknown here.
+        return not paths[1:] or any(not path.startswith('/') or re.match(r'/home(/[^/]*)?$', os.path.normpath(path))
+                                    or any(known.startswith(os.path.normpath(path).rstrip('/') + '/') for known in SAMPLES)
+                                    for path in paths[1:])
+    return any(arg.startswith('/dev/') for arg in paths)
 
 
 def known_read(text):
@@ -556,7 +587,15 @@ def known_read(text):
     the target stay invisible. Anything unfamiliar needs approval.
     """
     parts = words(text)
-    return parts is not None and all(harmless(*part) for part in parts)
+    return parts is not None and all(allowed(part) for part in parts)
+
+
+def allowed(part):
+    """A read stays a read with sudo, but not as another user, in a shell or on a known private file."""
+    sudo = re.fullmatch('(?:/usr/bin/)?sudo', part[0]) is not None
+    if sudo:
+        part = part[2:] if part[1:2] == ['-n'] else part[1:]
+    return bool(part) and harmless(*part) and not shows_private(part[0].rsplit('/', 1)[-1], part[1:], sudo)
 
 
 def harmless(name, *args):
@@ -575,7 +614,7 @@ def harmless(name, *args):
         return True
     if name in VERBS:
         verbs, valued, alone = VERBS[name]
-        if any(re.match('--(?:host|machine|raw|connect|kube|server|token|as)|-[HM]', arg)
+        if any(re.match('--(?:host|machine|raw|connect|kube|server|token|as|config|setopt)|-[HM]', arg)
                or 'secret' in arg.lower() or (name.startswith('apt') and re.match('--?[oc]', arg)) for arg in args):
             return False
         rest = iter(args)
@@ -589,7 +628,7 @@ def harmless(name, *args):
         return (name not in NEEDS or bool(args) and args[0].startswith(NEEDS[name])) and all(
             re.fullmatch(SHAPES[name], arg) for arg in args)
     if name == 'find':
-        return not any(re.match('-(?:delete|exec|ok|fprint|fls)', arg) for arg in args)
+        return not any(re.match('-(?:delete|exec|ok|fprint|fls|files0)', arg) for arg in args)
     if name == 'sed':
         address = r'(?:\d+|\$|/[^/]*/)'
         return (len(args) >= 2 and args[0] == '-n' and not any(arg.startswith('-') for arg in args[1:])

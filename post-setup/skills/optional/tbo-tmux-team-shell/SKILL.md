@@ -1,7 +1,7 @@
 ---
 name: tbo-tmux-team-shell
 description: Use for shared tmux sessions, teaching and guided debugging.
-version: 0.6.5
+version: 0.6.6
 ---
 # Team Shell
 
@@ -82,7 +82,7 @@ python3 -I -B SCRIPT submit web1 CLAIM
 python3 -I -B SCRIPT read web1
 ```
 
-After each handoff the guard accepts only the line above first. Compare host, user and system with the agreed target and stop on a mismatch. `read` waits up to ten seconds for the prompt. Inside the JSON write `"` as `\"`. Type every line without approval first. On `needs_approval` ask in the question form with this exact line and the translated choices **Yes** and **No**, never as plain text: `{"questions":[{"question":"sudo systemctl restart nginx","choices":["Yes","No"]}]}`. Only after the yes repeat the call with `"approved":true`. It counts once, for that line only. Never answer for the operator. Manual Enter uses `manual` instead of `auto` and never `submit`.
+After each handoff the guard accepts only the line above first. Compare host, user and system with the agreed target and stop on a mismatch. `read` waits up to ten seconds for the prompt. Inside the JSON write `"` as `\"`. Type every line without approval first, also reads with `sudo`: in Debug and Teaching the guard runs known reads by itself, so do not ask beforehand. If `sudo` wants a password, the operator types it in the terminal, never in chat; then `read` again. On `needs_approval` ask in the question form with this exact line and the translated choices **Yes** and **No**, never as plain text: `{"questions":[{"question":"sudo systemctl restart nginx","choices":["Yes","No"]}]}`. Only after the yes repeat the call with `"approved":true`. It counts once, for that line only. Never answer for the operator. Manual Enter uses `manual` instead of `auto` and never `submit`.
 
 **Cause found?** Stop searching. Look at the lines you will change, then type the repair line as usual; the guard refuses it first. Explain cause, effect and way back in one short message together with that question. Say that Hermes may open its own approval window after the yes, for about five minutes. Afterwards repeat what failed for the user; a running service alone is not “fixed”.
 

@@ -11,7 +11,7 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen.canvas import Canvas
 
-VERSION = 'v0.6.5'
+VERSION = 'v0.6.6'
 FONTS = Path('/usr/share/fonts/truetype/dejavu')
 INK, GREEN, RED = Color(.078, .192, .29), Color(0, .42, .404), Color(.592, .173, .125)
 ROSE, MIST, RULE = Color(.996, .941, .914), Color(.929, .961, .965), Color(.576, .718, .714)
@@ -42,7 +42,7 @@ SHEETS = {
             'Hermes prüft die tatsächliche Ausführung und Ausgabe, auch nach deinen Änderungen.']),
         auto=('Automatisches Enter nur in Debug und Teaching', [
             'Hermes sendet nur erkannte Lesebefehle selbst ab, zum Beispiel df, ss oder systemctl status.',
-            'Alles andere, auch sudo, braucht vor dem Tippen dein OK für genau diese Zeile.',
+            'Auch mit sudo. Alles andere braucht vor dem Tippen dein OK für genau diese Zeile.',
             'Nach dem Tippen wartet Hermes mindestens 2 s (einstellbar) und prüft die Zeile erneut.',
             'Bei Abweichung stoppen. Kein automatischer Moduswechsel. Die Erkennung ist keine Sandbox.']),
         switch=('Host wechseln und die Tastatur wieder übergeben', [
@@ -81,7 +81,7 @@ SHEETS = {
             'Hermes verifies what actually ran and checks the output, including any edits you made.']),
         auto=('Automatic Enter in Debug and Teaching only', [
             'Hermes submits only read commands it recognizes, such as df, ss or systemctl status.',
-            'Anything else, including sudo, needs your approval of that exact line before typing.',
+            'Also with sudo. Anything else needs your approval of that exact line before typing.',
             'After typing, Hermes waits at least 2 s (adjustable) and rechecks line and context.',
             'It stops on any change. No automatic mode switch. Recognition is not a sandbox.']),
         switch=('Switch hosts and hand the keyboard back', [

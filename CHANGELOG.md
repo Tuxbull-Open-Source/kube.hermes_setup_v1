@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- [Team Shell 0.6.6](docs/MANUAL_TEAM_SHELL.md): in Debug and Teaching known reads also run with `sudo` without a question, as does `nginx -t`. Changes, other users and shells still need a yes. New: the content of known secret files such as `/etc/shadow`, private keys or `.env` needs a yes, with or without `sudo`.
+
 - [Team Shell 0.6.5](docs/MANUAL_TEAM_SHELL.md): the join message lists the login as its own step with `ssh USER@HOST`. After a handoff without login you log in in the same window instead of starting over; output from before that handoff can no longer be read. Approvals are asked with Yes and No to click.
 
 - [Team Shell 0.6.4](docs/MANUAL_TEAM_SHELL.md): the guard cleans up by itself. Records without a running tmux process no longer block anything and are cleared with the next reservation, also after a pod restart. A terminal that is still open is named before you log in. The shared session now always runs in the webapp terminal; the question about the meeting point is gone.

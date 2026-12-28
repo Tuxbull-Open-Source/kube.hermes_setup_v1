@@ -51,6 +51,19 @@ sed -n 1,20p /etc/hosts
 /usr/bin/uptime
 lvs --noheadings
 apt list --installed
+sudo id
+sudo -n journalctl -u nginx -n 30 --no-pager
+sudo journalctl -u nginx --no-pager | grep -i 'failed password' | tail -5
+sudo tail -50 /var/log/nginx/error.log
+sudo tail -n 5 /var/log/nginx/*.log
+sudo ss -tlnp
+sudo grep -rn listen /etc/nginx
+sudo ls -la /root/.ssh /etc/ssl/private
+sudo stat /etc/shadow
+sudo cat /etc/passwd /etc/ssh/ssh_host_rsa_key.pub
+sudo postqueue -p
+sudo nginx -t
+nginx -t
 '''.strip().splitlines()
 
 REVIEW = r'''
@@ -60,7 +73,60 @@ systemctl -q restart nginx
 systemctl -p ActiveState restart nginx
 systemctl --type service restart
 systemctl -H other status nginx
-sudo id
+sudo
+sudo -i
+sudo -s
+sudo -u postgres id
+sudo -nu postgres id
+sudo sudo id
+sudo X=1 id
+sudo bash -c id
+sudo sed -i s/a/b/ /etc/hosts
+sudo systemctl restart nginx
+sudo cp a b
+sudo journalctl --rotate
+sudo find / -delete
+sudo tail /var/log/x | sudo tee /etc/hosts
+sudo dnf --setopt=pluginpath=/tmp/x list
+sudo dnf --config=/tmp/x list
+sudo nginx
+sudo nginx -s reload
+sudo nginx -t -c /tmp/x
+sudo nginx -T
+sudo cat /etc/shadow
+sudo cat /etc//shadow-
+sudo cat /etc/{hosts,shadow}
+sudo cat /etc/sh*
+sudo cat /etc/s?adow
+sudo cat /etc/[s]hadow
+sudo getent shadow
+cd /etc && sudo cat gshadow
+sudo cat /root/.ssh/id_ed25519
+sudo cat /root/.ssh/*
+sudo cat /etc/ssh/ssh_host_rsa_key
+sudo cat /etc/ssl/private/site.pem
+sudo head /etc/letsencrypt/live/x/privkey.pem
+sudo cat /srv/app/.env
+sudo cat /srv/app/.env.production
+sudo cat /srv/app/.e*
+sudo cat /proc/1/environ
+sudo cat /run/secrets/db
+sudo grep -r password /etc
+sudo grep -R x /
+sudo grep -rn x
+sudo grep --recursive x .
+sudo grep --dereference-r x /root
+sudo grep -d recurse x /etc
+sudo cat /dev/sda
+cd /etc && sudo cat sh*
+sudo grep -r x /home/bob
+sudo grep -r x /etc/nginx/..
+sudo grep -r x /etc/nginx ssl
+sudo du --files0-from=/etc/shadow
+sudo find -files0-from /etc/shadow
+cat /etc/shadow
+cat ~/.ssh/id_rsa
+cat .env
 bash -c id
 echo x > /tmp/f
 echo x >>/tmp/f

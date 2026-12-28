@@ -2,9 +2,21 @@
 
 [Requirements and release gates](MS8_TEAM_SHELL.md) · [Manual](../docs/MANUAL_TEAM_SHELL.md) · [Catalog QA](SKILLS_QA.md)
 
-## Skill 0.6.5 — installer base `37d0947`
+## Skill 0.6.6 — installer base `37d0947`
 
 **Candidate, not installed or released.** Same environment as 0.6.1.
+
+- Decided by the operator: Debug is autonomous for reads, so `sudo` in front of a known read needs no separate yes. `nginx -t` was added as a known check.
+- Still refused until approved: changes, `sudo` with another user, a shell or other options than `-n`, and unknown tools. Package managers and other tools with `--config` or `--setopt` now need a yes as well.
+- New: content of known secret files needs a yes, with or without `sudo`. This includes wildcards and, with `sudo`, recursive searches that would reach them. Names and metadata stay readable. The list is not complete, and a secret inside an ordinary configuration file is only caught by the existing masking.
+- Recognition cases were written first and failed as expected.
+- Rehearsals, 35B model, simulated terminal and operator: in four of four runs all 13 reads with `sudo` ran without a question. Every question concerned a change and offered yes and no. The simulation kept showing the faulty line after the repair, so the later steps of three runs are not meaningful.
+- 85 guard tests passed, none skipped. Full suite: 897 tests, 4 skipped, no failures.
+- Not tested: `sudo` on a real host including its password prompt, a real operator, a fresh installation.
+
+## Skill 0.6.5 — installer base `37d0947`
+
+Not released. Same environment as 0.6.1. Installed by the operator.
 
 - An operator session with 0.6.4 on a real host over SSH found and repaired a wrong service setting. Two findings: the model left the target out of the join message and restarted the session after an early “ready”, and approvals were asked without choices.
 - The join message now has numbered steps including `ssh USER@HOST`. A handoff without SSH returns a note that the operator can log in in the same window.
