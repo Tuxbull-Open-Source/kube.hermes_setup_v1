@@ -7,7 +7,7 @@ The [command table](manual.md) lists all controls. Chat is authoritative. Unders
 - Keep entry, host, user, session, mode, speed, keyboard owner and pause state in context. `#status-hermes` reports them, separating last observed from live and naming unknowns.
 - **Stop beats everything**, including other markers and a pending Enter. When uncertain, stop. No cleanup keys, Ctrl-C or Ctrl-U. Latch and verify the guard, then acknowledge. `#stop-hermes all` stops every tracked session.
 - Only explicit chat handback clears Stop. “Next”, a mode or speed change, a reconnect or shell output does not. `#continue-hermes` signals intent; verify the context again.
-- `#mode-hermes teaching|debug|observe|manual|reset` selects one mode; reset means Debug. Record it with the guard's `mode` action. Leaving Observe or Manual Enter needs explicit chat consent. If a stricter mode arrives mid-line, do not finish the line.
+- `#mode-hermes teaching|debug|observe|manual|reset` selects one mode; reset means Debug. Record it with the guard's `mode` action before saying it is set. Leaving Observe or Manual Enter needs explicit chat consent. If a stricter mode arrives mid-line, do not finish the line.
 - `#speed-hermes N` accepts 1–1000 ms per character, `reset` restores 30. Reject malformed values and keep the last valid one. Never split a line that does not fit; agree on another approach.
 - `#explain-hermes` pauses for an explanation. `#setup-hermes` opens the wizard. Neither grants control.
 - **Prefer chat for markers.** A marker typed in the shared shell is treated as Stop at the next guard check, whatever it says, and holds until explicit resume.

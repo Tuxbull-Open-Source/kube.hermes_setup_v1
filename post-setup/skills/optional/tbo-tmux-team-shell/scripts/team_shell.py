@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import re
 import secrets
+import shlex
 import stat
 import subprocess
 import sys
@@ -27,9 +28,61 @@ def require(ok, code='bad_request'):
         raise Refused(code)
 
 
+IDENTITY = 'hostname && id -un && uname -s'
+# Action: accepted argument counts and the documented call.
+PACKET = '  with {"text":"uptime"} on stdin'
+USAGE = {
+    'init': ((0,), ''), 'status': ((0,), ''), 'stop-all': ((0,), ''), 'rehost': ((1,), 'REVISION'),
+    'reserve': ((3,), 'NAME TASK operator|agent'), 'bind': ((1,), 'NAME'),
+    'handoff': ((2,), 'NAME debug|teaching|manual'), 'mode': ((2,), 'NAME debug|teaching|manual|observe'),
+    'prompt': ((1,), 'NAME'), 'attend': ((2,), 'NAME REVISION  with {"prompt":"lab$ "} on stdin'),
+    'claim': ((3,), 'NAME DRIVER auto|manual'), 'type': ((1, 2, 3), 'NAME [DRIVER] auto|manual' + PACKET),
+    'submit': ((2,), 'NAME CLAIM'), 'read': ((1, 2), 'NAME [COUNT]'),
+    'menu': ((3,), 'NAME DRIVER KEY'), 'press': ((1,), 'NAME  with {"claim":"ID"} on stdin'),
+    'stop': ((1,), 'NAME'), 'recover': ((2,), 'NAME REVISION'), 'resume': ((2,), 'NAME REVISION'),
+    'release': ((2,), 'NAME REVISION'), 'cancel': ((2,), 'NAME REVISION'), 'closed': ((1,), 'NAME'),
+}
+HINTS = {
+    'bad_alias': 'NAME, TASK and DRIVER are short aliases such as web503: a-z, 0-9, - and _, first a letter, no spaces.',
+    'bad_packet': 'Send one JSON object on stdin, for example {"text":"uptime"}. Optional: prompt, delay (1-1000), '
+                  'approved (true, only after approval of this exact line).',
+    'bad_text': 'One printable ASCII line. No ! before a word, no leading ^ or ~, no control marker. Rephrase it.',
+    'needs_approval': 'Nothing was typed. Use a plain read, or show the operator this exact line and ask first.',
+    'handoff_required': 'After explicit handback in chat run: handoff NAME MODE.',
+    'identity_first': 'Nothing was typed. The first line after a handoff is exactly {"text":"' + IDENTITY + '"}. '
+                      'Submit it, read it and compare host, user and system with the agreed target.',
+    'not_ready': 'The pane needs exactly one attached terminal and an idle Bash or SSH prompt.',
+    'not_found': 'No register or no tmux server at this socket. Has the operator run the join command?',
+    'name_taken': 'Choose another NAME or check status.', 'unknown_session': 'Check status for existing names.',
+    'mode_mismatch': 'The agreed mode forbids this turn. Clarify the mode in chat.',
+    'marker_present': 'A control marker was typed in the shell. Treat it as Stop.',
+    'root_prompt': 'Root prompts are not supported. The operator logs in as an ordinary user.',
+    'unsafe_prompt': 'The operator needs an empty Bash prompt ending in $.',
+    'too_early': 'Wait two seconds after typing, then submit again.',
+    'claim_invalid': 'This turn is over. Check status; never replay.',
+    'claim_expired': 'This turn is over. Check status; never replay.',
+    'stopped': 'Stop is active. Only explicit handback in chat permits resume, then handoff.',
+    'stale_revision': 'Use the current revision from status.',
+    'inventory_unresolved': 'Another session is unknown or unregistered. Resolve it in status first.',
+    'host_changed': 'The pod or host was replaced. See rehost.',
+}
+
+
 def alias(value):
-    require(isinstance(value, str) and re.fullmatch(r'[a-z][a-z0-9_-]{0,31}', value))
+    require(isinstance(value, str) and re.fullmatch(r'[a-z][a-z0-9_-]{0,31}', value), 'bad_alias')
     return value
+
+
+def usage(action, *args):
+    counts, call = USAGE.get(action, ((), None))
+    known = {'reserve': lambda: args[2] in ('operator', 'agent'),
+             'type': lambda: len(args) == 1 or args[-1] in ('auto', 'manual')}
+    if len(args) not in counts or not known.get(action, lambda: True)():
+        error = Refused('usage')
+        error.hint = f'{action} {call}'.strip() if call is not None else 'Actions: ' + ' '.join(USAGE)
+        if action == 'reserve':
+            error.hint += '. Three arguments, for example: reserve web1 web503 operator'
+        raise error
 
 
 def unique(pairs):
@@ -54,10 +107,12 @@ def validate(db):
             and isinstance(db['sessions'], dict) and len(db['sessions']) <= 32)
     for key, row in db['sessions'].items():
         alias(key)
-        require(set(row) - {'pair', 'attended', 'floor', 'mode', 'seen', 'shown', 'moved'}
+        require(set(row) - {'pair', 'attended', 'floor', 'mode', 'seen', 'shown', 'moved', 'prompt', 'fresh'}
                 == {'task', 'closer', 'identity', 'state', 'claim', 'checked'})
-        require(row.get('mode', 'debug') in MODES and row.get('moved', True) is True)
+        require(row.get('mode', 'debug') in MODES and row.get('moved', True) is True
+                and row.get('fresh', True) is True)
         require(type(row.get('shown', 0)) is int and row.get('shown', 0) >= 0)
+        require(re.fullmatch('[a-f0-9]{64}', row.get('prompt', '0' * 64)))
         seen = row.get('seen', [0, 2, 2])
         require(isinstance(seen, list) and len(seen) == 3 and all(type(n) is int and n >= 0 for n in seen))
         if 'pair' in row:
@@ -246,7 +301,7 @@ class Server:
         self.line(prompt, None, floor)
         row.update(floor=floor, seen=[floor, width, height],
                    attended=dict(client=client, size=[width, height],
-                                 prompt=hashlib.sha256(prompt.encode('ascii')).hexdigest()))
+                                 prompt=digest(prompt)))
 
     def route(self, row, prompt=None, menu=False):
         client = self.client(menu=menu)
@@ -255,7 +310,7 @@ class Server:
             require(pin and pin['client'] == client, 'handoff_required')
             require(pin['size'] == list(self.cursor[2:4]), 'pane_resized')
             if prompt is not None:
-                require(pin['prompt'] == hashlib.sha256(prompt.encode('ascii')).hexdigest(), 'line_mismatch')
+                require(pin['prompt'] == digest(prompt), 'line_mismatch')
         else:
             require(not pin and 'floor' not in row and (menu or self.cmd == 'bash'), 'handoff_required')
         return client
@@ -267,6 +322,14 @@ class Server:
         text = self.run('capture-pane', '-p', '-N', '-t', self.pane, '-S', str(y), '-E', str(y))
         require('\n' not in text and not text[x:].strip(), 'unsafe_prompt')
         return check_prompt(text[:x].ljust(x))
+
+    def typed_row(self):
+        """The line up to the cursor. Compare or hash it; never return it to the caller."""
+        x, y, _, height, _ = self.cursor
+        require(0 <= y < height)
+        text = self.run('capture-pane', '-p', '-N', '-t', self.pane, '-S', str(y), '-E', str(y))
+        require('\n' not in text and not text[x:].strip(), 'line_mismatch')
+        return text[:x].ljust(x)
 
     def start_here(self, row):
         """Begin the marker check of a local shell at the current row."""
@@ -339,6 +402,10 @@ class Server:
             st = self.path.lstat()
             require(stat.S_ISSOCK(st.st_mode) and [st.st_dev, st.st_ino] == ident[:2], 'identity_changed')
             self.path.unlink()
+
+
+def digest(text):
+    return hashlib.sha256(text.encode()).hexdigest()
 
 
 def no_marker(lines):
@@ -519,6 +586,27 @@ SENSITIVE = re.compile(r"""((?:password|passwd|passphrase|secret|token|api[_-]?k
                     r"""("[^"]*"|'[^']*'|[^\s,;"']+)|(\bbearer\s+)(\S+)""", re.I)
 
 
+def read_when_ready(reg, name, count):
+    """Wait up to ten seconds for the prompt. Recheck Stop and identity on every sample."""
+    require(re.fullmatch('[1-9][0-9]{0,2}', count) and int(count) <= 200)
+    server = Server(reg, name)
+    deadline = time.monotonic() + 10
+    while True:
+        last = time.monotonic() >= deadline
+        with reg.locked() as db:
+            row = db['sessions'][name]
+            require('pair' not in row, 'legacy')
+            require(row['state'] != 'stopped', 'stopped')
+            require(server.inspect() == row['identity'], 'identity_changed')
+            try:
+                result = read_output(server, row, int(count))
+                if result['atPrompt'] or server.menu_ready or row['state'] == 'pending' or last:
+                    return result
+            except Refused as error:
+                require(error.code == 'not_ready' and server.clients == 1 and not last, error.code)
+        time.sleep(.2)
+
+
 def read_output(server, row, count):
     """Share rows from the last guarded command onwards, never anything earlier."""
     require(row['state'] != 'stopped', 'stopped')
@@ -532,10 +620,7 @@ def read_output(server, row, count):
         lines, at_prompt = server.run('capture-pane', '-p', '-N', '-t', server.pane).split('\n'), False
     else:
         lines = server.rows(row['shown'])[:history + y - row['shown'] + 1]
-        pin = row.get('attended')
-        current = lines[-1][:x].ljust(x)
-        # Local driving requires Bash itself in the foreground, so it is at its prompt.
-        at_prompt = pin is None or pin['prompt'] == hashlib.sha256(current.encode()).hexdigest()
+        at_prompt = row.get('prompt') == digest(lines[-1][:x].ljust(x))
     masked, shared, private = 0, [], False
     for line in lines:
         line, found = ''.join(c if c.isprintable() else '?' for c in line.rstrip()), 1
@@ -602,16 +687,16 @@ def verify(reg, db, server, row, prompt, suffix, boundary=None, everything=True)
     return server.line(prompt + suffix, boundary, row['shown'])
 
 
-def fingerprint(packet, row, server, boundary):
-    binding = [packet, row['identity'], row['claim']['client'], server.cursor, boundary]
+def fingerprint(line, row, server, boundary):
+    binding = [line, row['identity'], row['claim']['client'], server.cursor, boundary]
     return hashlib.sha256(json.dumps(binding, sort_keys=True).encode()).hexdigest()
 
 
-def own_claim(row, packet, state):
+def own_claim(row, turn_id, state):
     claim = row['claim']
     require(row['state'] != 'stopped', 'stopped')
-    require(claim and row['state'] == state and isinstance(packet.get('claim'), str)
-            and secrets.compare_digest(claim['id'], packet['claim']), 'claim_invalid')
+    require(claim and row['state'] == state and isinstance(turn_id, str)
+            and secrets.compare_digest(claim['id'].encode(), turn_id.encode()), 'claim_invalid')
     require(time.monotonic_ns() < claim['expires'], 'claim_expired')
     return claim
 
@@ -635,8 +720,8 @@ def drive(reg, server, packet):
 def type_line(reg, server, packet, typed):
     text, speed, prompt = packet['text'], packet['delay'], packet['prompt']
     require(set(packet) - {'approved'} == {'text', 'delay', 'prompt', 'claim'} and type(speed) is int
-            and 1 <= speed <= 1000 and packet.get('approved', True) is True
-            and isinstance(prompt, str) and re.fullmatch('[ -~]{1,100}', prompt) and prompt.strip())
+            and 1 <= speed <= 1000 and packet.get('approved', True) is True and isinstance(text, str)
+            and isinstance(prompt, str) and re.fullmatch('[ -~]{1,100}', prompt) and prompt.strip(), 'bad_packet')
     boundary = None
     index = wait = echo_deadline = revision = 0
     while index <= len(text):
@@ -645,13 +730,15 @@ def type_line(reg, server, packet, typed):
         woke = time.monotonic()
         with reg.locked() as db:
             row = db['sessions'][server.name]
-            claim = own_claim(row, packet, 'typing' if index else 'claimed')
+            claim = own_claim(row, packet['claim'], 'typing' if index else 'claimed')
             auto = claim['mode'] == 'auto'
             if not index:
                 check_text(text, 'attended' in row)
+                require('fresh' not in row or text == IDENTITY, 'identity_first')
                 require(not auto or packet.get('approved') or known_read(text), 'needs_approval')
                 # Consume the claim durably before any input. A crash leaves a non-replayable typing state.
-                row['state'] = 'typing'
+                row.update(state='typing', prompt=digest(prompt))
+                row.pop('fresh', None)
                 reg.save(db)
             # Check the other sessions at both ends and whenever the register changed.
             everything = index in (0, len(text)) or db['revision'] != revision
@@ -674,7 +761,7 @@ def type_line(reg, server, packet, typed):
                 echo_deadline = time.monotonic_ns() + speed * 1_000_000 + SECOND
             else:
                 if auto:
-                    claim.update(digest=fingerprint(packet, row, server, boundary), ready=now + 2 * SECOND,
+                    claim.update(digest=fingerprint(prompt + text, row, server, boundary), ready=now + 2 * SECOND,
                                  expires=min(claim['expires'], now + 30 * SECOND))
                     row['state'] = 'pending'
                 else:
@@ -684,26 +771,34 @@ def type_line(reg, server, packet, typed):
             index += 1
     result = {'submitted': False, 'pending': auto, 'resultVerified': False, 'knownRead': known_read(text),
               'feedback': [] if auto else ['enter_pressed', 'correction']}
-    return dict(result, claim=packet['claim']) if auto else result
+    if auto:
+        result.update(claim=packet['claim'], next=f'submit {server.name} {packet["claim"]}')
+    return result
 
 
-def submit(reg, server, packet):
+def submit(reg, server, turn_id):
     with reg.locked() as db:
         row = db['sessions'][server.name]
-        claim = own_claim(row, packet, 'pending')
+        claim = own_claim(row, turn_id, 'pending')
         require(claim['mode'] == 'auto', 'claim_invalid')
         require(claim['ready'] <= time.monotonic_ns(), 'too_early')
         # Invalidate before the final checks: even a lost dispatch reply cannot permit replay.
-        digest = claim.pop('digest')
+        expected = claim.pop('digest')
         del claim['ready']
         row['state'] = 'typing'
         reg.save(db)
-        boundary = verify(reg, db, server, row, packet['prompt'], packet['text'])
-        require(secrets.compare_digest(digest, fingerprint(packet, row, server, boundary)), 'context_changed')
+        reconciled(reg, db)
+        require('pair' not in row, 'legacy')
+        require(server.inspect() == row['identity'], 'identity_changed')
+        require(server.route(row) == claim['client'], 'client_changed')
+        # The digest covers prompt and text, so the visible line must be exactly the typed one.
+        line = server.typed_row()
+        boundary = server.line(line, None, row['shown'])
+        require(secrets.compare_digest(expected, fingerprint(line, row, server, boundary)), 'context_changed')
         server.run('send-keys', '-t', server.pane, 'Enter', deadline=claim['expires'])
         row.update(state='idle', claim=None, checked=int(time.time()))
         reg.save(db)
-    return {'submitted': True, 'resultVerified': False}
+    return {'submitted': True, 'resultVerified': False, 'next': f'read {server.name}'}
 
 
 def panel_keys(lines):
@@ -816,8 +911,8 @@ def menu_digest(server, row, key, client):
 def press(reg, server, packet):
     with reg.locked() as db:
         row = db['sessions'][server.name]
-        require(set(packet) == {'claim'})
-        claim = own_claim(row, packet, 'pending')
+        require(set(packet) == {'claim'}, 'bad_packet')
+        claim = own_claim(row, packet['claim'], 'pending')
         require('pair' not in row and claim['mode'] == 'menu', 'claim_invalid')
         require(claim['ready'] <= time.monotonic_ns(), 'too_early')
         expected = claim.pop('digest')
@@ -834,10 +929,15 @@ def press(reg, server, packet):
 
 
 def private_packet():
-    require(not sys.stdin.isatty())
+    require(not sys.stdin.isatty(), 'bad_packet')
     raw = sys.stdin.buffer.read(4097)
-    require(len(raw) <= 4096)
-    return json.loads(raw, object_pairs_hook=unique)
+    require(len(raw) <= 4096, 'bad_packet')
+    try:
+        packet = json.loads(raw, object_pairs_hook=unique)
+    except (ValueError, RecursionError, Refused):
+        packet = None
+    require(isinstance(packet, dict), 'bad_packet')
+    return packet
 
 
 def acquire(reg, db, server, driver, value, menu=False):
@@ -869,7 +969,7 @@ def acquire(reg, db, server, driver, value, menu=False):
 
 
 def latch(row):
-    for field in ('attended', 'seen', 'shown'):
+    for field in ('attended', 'seen', 'shown', 'prompt', 'fresh'):
         row.pop(field, None)
     if row['state'] == 'pending':
         del row['claim']['digest'], row['claim']['ready']
@@ -889,21 +989,66 @@ def retire_pair(server, row):
 
 
 def turn(reg, action, name, *args):
-    packet, server = private_packet(), Server(reg, name)
-    require(isinstance(packet, dict))
-    if action == 'type' and args:
-        driver, value = args
-        require('claim' not in packet and value in ('manual', 'auto'))
+    server = Server(reg, name)
+    if action == 'submit':
+        return submit(reg, server, *args)
+    packet = private_packet()
+    if action == 'press':
+        return press(reg, server, packet)
+    if args:
+        *driver, value = args
+        packet.setdefault('delay', 30)
+        require(isinstance(packet.get('text'), str)
+                and set(packet) <= {'text', 'delay', 'prompt', 'approved'}, 'bad_packet')
         try:
             with reg.locked() as db:
-                packet['claim'] = acquire(reg, db, server, driver, value)
+                row = db['sessions'][name]
+                packet['claim'] = acquire(reg, db, server, *(driver or ['hermes']), value)
+                if 'prompt' not in packet:
+                    # Only the prompt pinned at handoff may be filled in, never pending input.
+                    require('prompt' in row, 'handoff_required')
+                    packet['prompt'] = server.typed_row()
+                    require(digest(packet['prompt']) == row['prompt'], 'line_mismatch')
                 reg.save(db)
         except Exception as error:
             error.typed = False
             raise
-    else:
-        require(not args)
-    return {'type': drive, 'submit': submit, 'press': press}[action](reg, server, packet)
+    require({'text', 'delay', 'prompt', 'claim'} <= set(packet), 'claim_invalid')
+    return drive(reg, server, packet)
+
+
+def join_command(server):
+    """What the operator runs to open the reserved session with a clean environment."""
+    # No double quotes or backslashes: they would appear escaped in the JSON answer.
+    return ('env -i HOME=$HOME PATH=/usr/bin:/bin:/usr/sbin:/sbin TERM=$TERM LANG=C.UTF-8 HISTFILE=/dev/null '
+            f'tmux -S {shlex.quote(str(server.path))} -f /dev/null set-option -g history-limit 50000 '
+            "';' "
+            f'new-session -s {server.name} /bin/bash --noprofile --norc -i')
+
+
+def handoff(reg, db, server, mode):
+    """After explicit handback: bind, set the mode and pin the current prompt in one step."""
+    row = db['sessions'][server.name]
+    require('pair' not in row, 'legacy')
+    require(MODES.get(mode), 'mode_mismatch')
+    ident = server.inspect()
+    if row['state'] == 'reserved':
+        row.update(identity=ident, state='idle')
+    require(row['state'] != 'stopped', 'stopped')
+    require(row['state'] == 'idle', 'not_idle')
+    require(ident == row['identity'], 'identity_changed')
+    reconciled(reg, db)
+    client, cursor, prompt = server.client(), server.cursor, server.prompt_row()
+    require(server.inspect() == ident and server.client() == client and server.cursor == cursor
+            and server.prompt_row() == prompt, 'context_changed')
+    if server.cmd == 'ssh' and 'attended' not in row:
+        server.attend(row, prompt)
+    server.route(row, prompt)
+    if 'seen' not in row:
+        server.start_here(row)
+    row.update(mode=mode, prompt=digest(prompt), fresh=True, checked=int(time.time()))
+    return dict(prompt=prompt, mode=mode, ssh=server.cmd == 'ssh', first=IDENTITY,
+                next=f'type {server.name} {MODES[mode]}')
 
 
 def stop_all(reg, db):
@@ -928,11 +1073,24 @@ def rehost(reg, db, revision):
     reg.save(db)
 
 
-def main(root, action, *args):
+def default_root():
+    """`team-shell` in the Hermes home this skill is installed in. Never a source checkout."""
+    for folder in Path(__file__).absolute().parents:
+        if folder.name == 'skills' and (folder.parent / 'config.yaml').is_file():
+            return str(folder.parent / 'team-shell')
+    error = Refused('usage')
+    error.hint = 'Not an installed skill. Pass the absolute register path before the action.'
+    raise error
+
+
+def main(root, action='', *args):
     os.umask(0o077)
-    reg = Registry(root, action == 'init' and not args)
+    usage(action, *args)
+    reg = Registry(root, action == 'init')
     if action in ('type', 'submit', 'press'):
         return turn(reg, action, *args)
+    if action == 'read':
+        return read_when_ready(reg, *(args if len(args) == 2 else (*args, '60')))
     proof = private_packet() if action == 'attend' else None
     with reg.locked(stopping=action in ('stop', 'stop-all'), foreign=action in ('status', 'rehost')) as db:
         rows = db['sessions']
@@ -946,8 +1104,10 @@ def main(root, action, *args):
         result = {}
         if action == 'reserve':
             task, closer = rest
-            require(name not in rows)
+            alias(task)
+            require(name not in rows, 'name_taken')
             server.discard_dead()
+            result['join'] = join_command(server)
             rows[name] = dict(task=alias(task), closer=closer, state='reserved',
                               identity=None, claim=None, checked=int(time.time()))
         else:
@@ -971,12 +1131,8 @@ def main(root, action, *args):
                 require(value in MODES)
                 require(row['claim'] is None, 'claim_active')
                 row['mode'] = value
-            elif action == 'read':
-                count, = rest
-                require(re.fullmatch('[1-9][0-9]{0,2}', count) and int(count) <= 200)
-                require('pair' not in row, 'legacy')
-                require(server.inspect() == row['identity'], 'identity_changed')
-                return read_output(server, row, int(count))
+            elif action == 'handoff':
+                result = handoff(reg, db, server, *rest)
             elif action == 'prompt' and not rest:
                 require('pair' not in row, 'legacy')
                 require(row['state'] != 'stopped', 'stopped')
@@ -995,9 +1151,10 @@ def main(root, action, *args):
                 require(server.inspect() == row['identity'], 'identity_changed')
                 if action == 'attend':
                     require(row['state'] == 'idle', 'stopped')
-                    require(set(proof) == {'prompt'})
+                    require(set(proof) == {'prompt'}, 'bad_packet')
                     reconciled(reg, db)
                     server.attend(row, proof['prompt'])
+                    row['prompt'] = digest(proof['prompt'])
                 else:
                     require('attended' in row)
                     # No fallback to a local prompt after losing the remote hop.
@@ -1037,8 +1194,10 @@ def failure(error):
     elif isinstance(error, subprocess.SubprocessError):
         code = 'tmux_error'
     else:
-        code = 'not_found' if isinstance(error, (FileNotFoundError, KeyError)) else 'bad_request'
-    report = {'error': 'Blocked. Check inventory and terminal privately; never replay.', 'code': code}
+        code = ('unknown_session' if isinstance(error, KeyError) else
+                'not_found' if isinstance(error, FileNotFoundError) else 'bad_request')
+    report = {'error': 'Blocked. Check inventory and terminal privately; never replay.', 'code': code,
+              'hint': getattr(error, 'hint', None) or HINTS.get(code, 'See the refusal table in references/helper.md.')}
     if hasattr(error, 'typed'):
         report['typed'] = error.typed
     return report
@@ -1046,7 +1205,10 @@ def failure(error):
 
 if __name__ == '__main__':
     try:
-        print(json.dumps(main(*sys.argv[1:])))
+        given = sys.argv[1:]
+        if not given or not given[0].startswith('/'):
+            given.insert(0, default_root())
+        print(json.dumps(main(*given)))
     except (OSError, ValueError, TypeError, LookupError, Refused, subprocess.SubprocessError,
             RecursionError, RuntimeError, OverflowError) as problem:
         print(json.dumps(failure(problem)))

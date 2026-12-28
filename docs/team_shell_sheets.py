@@ -11,7 +11,7 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen.canvas import Canvas
 
-VERSION = 'v0.6.0'
+VERSION = 'v0.6.1'
 FONTS = Path('/usr/share/fonts/truetype/dejavu')
 INK, GREEN, RED = Color(.078, .192, .29), Color(0, .42, .404), Color(.592, .173, .125)
 ROSE, MIST, RULE = Color(.996, .941, .914), Color(.929, .961, .965), Color(.576, .718, .714)
@@ -25,11 +25,11 @@ SHEETS = {
             'Alle Sitzungen: #stop-hermes all. Weiter erst nach erneuter Übergabe: #continue-hermes.',
             '**Notbremse:** ins Terminal klicken, dann Ctrl+B, danach D. Getrennt tippt Hermes nichts mehr.']),
         start=('Sitzung starten', [
-            'Modus wählen → Ziel nennen → Treffpunkt (Webapp oder user@host) → Kurzfassung bestätigen.',
-            'Hermes fragt nur bei offenen oder fehlenden Einträgen nach. Klärt, wer die Sitzung beendet.',
-            'Nur du meldest dich an. Hermes liest und tippt dabei nichts. Keine Zugangsdaten teilen.',
+            'Drei Fragen: Was machen wir? Wo treffen wir uns? Was ist auf welchem Host zu tun?',
+            'Dann Hermes’ Befehl im Terminal ausführen und auf die grüne Leiste warten.',
+            'Erst darin privat am Ziel anmelden. Hermes liest und tippt dabei nichts.',
             'Fernziel: direktes SSH, normales Bash-Konto, Prompt endet mit $. Root (#) geht nicht.',
-            'Anzeige leeren, Eingabezeile leer lassen, dann die Tastatur ausdrücklich übergeben.',
+            'clear tippen, Eingabezeile leer lassen, dann im Chat „bereit“ schreiben: Hermes übernimmt.',
             'Hermes prüft danach Host, Benutzer und System mit einem sichtbaren Befehl.']),
         enter=('Wer drückt Enter?', [
             ('debug', 'Standard: Hermes führt sichtbare Leseprüfungen selbst aus.'),
@@ -49,7 +49,7 @@ SHEETS = {
             'Sende vor dem Wechsel #stop-hermes im Chat. Warte auf die Bestätigung.',
             'Melde dich selbst an. Hermes liest und tippt während der Anmeldung nichts.',
             'Entferne vertrauliche Ausgaben aus dem sichtbaren Bereich. Lass die Eingabezeile leer.',
-            '„Angemeldet“ allein genügt nicht. Übergib die Tastatur ausdrücklich an Hermes.']),
+            '„Angemeldet“ allein genügt nicht. Schreib „bereit“, um die Tastatur zu übergeben.']),
         chat=('Im Chat steuern und sicher beenden', [
             'Assistent öffnen   /   Hilfe lesen   /   Sitzungen und Zuständigkeit prüfen   /   Pausieren und erklären',
             '#speed-hermes 100   ·   1–1000 ms pro Zeichen. #speed-hermes reset setzt auf 30 ms zurück.',
@@ -64,11 +64,11 @@ SHEETS = {
             'All sessions: #stop-hermes all. Resume only after a new handoff: #continue-hermes.',
             '**Emergency brake:** click into the terminal, press Ctrl+B, then D. Detached, Hermes cannot type.']),
         start=('Start a session', [
-            'Choose mode → Name target → Meeting point (Webapp or user@host) → Approve short summary.',
-            'Hermes asks only about missing or unresolved sessions. Agree who will close the session.',
-            'Only you log in. Hermes neither reads nor types meanwhile. Never share credentials.',
+            'Three questions: What are we doing? Where do we meet? What is to be done, on which host?',
+            'Then run the command Hermes sends in the terminal and wait for the green bar.',
+            'Only then log in privately, inside it. Hermes neither reads nor types meanwhile.',
             'Remote target: direct SSH, ordinary Bash account, prompt ending in $. Root (#) is refused.',
-            'Clear the display, leave the command line empty, then explicitly hand over the keyboard.',
+            'Type clear, leave the command line empty, then write “ready” in chat: Hermes takes over.',
             'Hermes then verifies host, user and system with one visible command.']),
         enter=('Who presses Enter?', [
             ('debug', 'Default: Hermes runs visible read-only checks autonomously.'),
@@ -88,7 +88,7 @@ SHEETS = {
             'Before switching, send #stop-hermes in chat. Wait for acknowledgment.',
             'Log in yourself. Hermes neither reads the terminal nor types during login.',
             'Clear sensitive output from view. Leave the command line empty.',
-            'Selecting Logged in is not enough. Explicitly hand the keyboard back to Hermes.']),
+            'Selecting Logged in is not enough. Write “ready” to hand over the keyboard.']),
         chat=('Chat controls and logout', [
             'Open wizard   /   Read quick guide   /   Check sessions and owners   /   Pause for an explanation',
             '#speed-hermes 100   ·   1–1000 ms per character. #speed-hermes reset restores 30 ms.',

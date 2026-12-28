@@ -1,6 +1,6 @@
 # Team Shell: who types and who presses Enter?
 
-**v0.6.0** · [A4 quick reference in English](TEAM_SHELL_EN.pdf) · [A4 auf Deutsch](TEAM_SHELL_DE.pdf)
+**v0.6.1** · [A4 quick reference in English](TEAM_SHELL_EN.pdf) · [A4 auf Deutsch](TEAM_SHELL_DE.pdf)
 
 Share one dedicated tmux pane with Hermes. Choose **Debug** for an investigation, **Teaching** to learn each step, **Observe** to keep the keyboard, or **Manual Enter** to review every line before you run it.
 
@@ -12,32 +12,28 @@ Install the complete [Team Shell package](../post-setup/skills/optional/tbo-tmux
 
 In a fresh chat, ask for **Team Shell** or use `/tbo-tmux-team-shell` where supported. Add a concrete request to skip questions you've already answered.
 
-1. **Mode.** Pick **Debug** (recommended), **Teaching**, **Observe** or **Manual Enter** from the compact interactive selector. Hermes checks existing records first, including detached and retained sessions. Only missing or unresolved entries interrupt setup. A missing register does not mean all sessions are closed.
-2. **Goal.** Describe the question and where to stop: “Find which filesystem holds `/var`; don't change anything.”
-3. **Meeting point.** Choose **Webapp** (Terminal beside chat) or `user@host`. External attachment to the agent pod is available on request. The meeting point is not proof of the destination or permission to connect.
-4. **Review one short summary.** Check mode, goal, meeting point and who will log out (normally you). Choose **Start** to approve setup, not changes. After reservation, follow the [session setup instructions](../post-setup/skills/optional/tbo-tmux-team-shell/references/session-setup.md) to join the dedicated pane. Only one person or agent may type at a time.
+1. **What are we doing?** Pick **Debug** (recommended), **Teaching**, **Observe** or **Manual Enter**.
+2. **Where do we meet?** Choose the **Webapp terminal** beside the chat or another terminal. External attachment to the agent pod is available on request.
+3. **What is to be done?** Name the host, the question and where to stop: “Find which filesystem holds `/var` on lab1; don't change anything.” Hermes asks back if this is unclear.
+4. **Run the command Hermes sends, log in, say ready.** Paste the command into the terminal and wait for the green bar with the session name. **Log in only inside this terminal:** a login started elsewhere cannot be handed over. Type `clear`, then write **ready** in chat. That hands Hermes the keyboard for the chosen mode.
+
+Hermes asks the first three together and skips what you have already said. Answering them agrees to private tracking of this session, not to changes. Hermes checks existing records first; only unresolved entries interrupt the start. You normally close the session. Only one person or agent may type at a time.
 
 **Observe exception:** for chat-only advice, skip reservation, connection and handoff. Share a sanitized excerpt or agree on an existing passive view. Hermes does not open a shell or probe a host. Active inventory checks wait until you leave Observe.
 
 ### Connect privately, then hand over
 
-Before upgrading or rolling back, close dedicated sessions with the current guard and verify the inventory. Do not replace the helper under an active writer or delete the register. Version 0.6.0 reads an existing 0.5.0 register. Version 0.5.0 cannot read entries that 0.6.0 has used.
+Before upgrading or rolling back, close dedicated sessions with the current guard and verify the inventory. Do not replace the helper under an active writer or delete the register. Version 0.6.1 reads older registers. Older versions cannot read entries that 0.6.1 has used.
 
 Remote driving needs a direct SSH connection to an ordinary Bash account whose prompt ends in `$`. Root prompts are refused.
 
-You make the connection and handle host-key decisions, authentication and any account change yourself. During this private step Hermes neither reads the pane nor types, logs in, runs diagnostics or uses Ansible. Never share credentials, login transcripts or screenshots of authentication. Return to a clean screen without sensitive output. Use the chat menu:
+You make the connection and handle host-key decisions, authentication and any account change yourself. During this private step Hermes neither reads the pane nor types, logs in, runs diagnostics or uses Ansible. Never share credentials, login transcripts or screenshots of authentication.
 
-| Choice | What it means |
-| --- | --- |
-| **Logged in** | Your private login is complete. Confirm the remote identity before handing over. |
-| **Stay local** | Remain in the local Bash shell. Confirm its identity instead. |
-| **Cancel** | End setup without handing over. Account for any open session; cancellation is not logout. |
-
-Confirm the **authorized hostname or FQDN, OS and effective user** independently, not from a prompt guessed by Hermes. Confirm you are watching the intended pane at a **known, clean Bash prompt with an empty input line** and explicitly hand over the keyboard. For example: “I confirm `lab.example.org`, Debian, effective user `learner`. I'm watching the dedicated pane. Clean Bash, empty line. You have the keyboard for Teaching.”
+Before you write **ready**, check that you are watching the intended pane, that no sensitive output is visible and that the Bash prompt is empty. You do not need to report host, user or system: Hermes checks them with one visible command and compares them with the target you named. “Logged in” alone or a conditional answer is not a handoff. After Stop, hand back explicitly.
 
 ### When can Hermes press Enter?
 
-In **Debug** and **Teaching**, the [guard](../post-setup/skills/optional/tbo-tmux-team-shell/references/helper.md) pins the attended pane, client and foreground process after handoff. Hermes runs authorized reads automatically in local Bash or through [your existing interactive SSH session](../post-setup/skills/optional/tbo-tmux-team-shell/references/session-setup.md#remote-execution) with a verified `/usr/bin/ssh` client. The local client cannot prove remote identity. The first visible reads cross-check hostname, OS and effective user against your confirmation before task diagnostics. A mismatch stops the session.
+In **Debug** and **Teaching**, the [guard](../post-setup/skills/optional/tbo-tmux-team-shell/references/helper.md) pins the attended pane, client and foreground process after handoff. Hermes runs authorized reads automatically in local Bash or through [your existing interactive SSH session](../post-setup/skills/optional/tbo-tmux-team-shell/references/session-setup.md#remote-execution) with a verified `/usr/bin/ssh` client. The local client cannot prove remote identity. The first visible command compares hostname, user and OS with the agreed target before task diagnostics. A mismatch stops the session.
 
 Typing defaults to **30 ms per character**. After typing, Hermes waits **at least 2 seconds**, then rechecks the exact line, prompt, attachment and pinned context before submitting in a separate step. A changed context, unexpected prompt, loss of attendance or failed check means **no more keys**, not a switch to Manual Enter. Resolve the discrepancy together and explicitly hand back control before resuming.
 

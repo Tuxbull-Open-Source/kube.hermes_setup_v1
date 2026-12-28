@@ -5,6 +5,7 @@ import json
 import os
 import runpy
 import shutil
+import subprocess
 import sys
 import threading
 import time
@@ -222,7 +223,7 @@ class Policy(unittest.TestCase):
         data = self.turn(text, **extra)
         data['claim'] = self.call('type', 'logs', 'driver', 'auto', data=data)['claim']
         time.sleep(2)
-        self.call('submit', 'logs', data=data)
+        self.call('submit', 'logs', data['claim'])
         time.sleep(.2)
         return data
 
@@ -269,16 +270,9 @@ class Policy(unittest.TestCase):
         self.assertEqual(self.screen(), 'lab$')
         self.assertEqual(self.guard()['guard'], 'idle')
         self.call('type', 'logs', 'driver', 'auto', data=self.turn('touch made', approved='yes'),
-                  deny='bad_request')
+                  deny='bad_packet')
         self.run_line('touch made', approved=True)
         self.assertTrue((self.home / 'made').exists())
-
-    def test_approval_cannot_be_added_after_typing(self):
-        self.start()
-        data = self.turn('uptime')
-        data['claim'] = self.call('type', 'logs', 'driver', 'auto', data=data)['claim']
-        time.sleep(2)
-        self.call('submit', 'logs', data=dict(data, approved=True), deny='context_changed')
 
     def test_manual_line_reports_review_class(self):
         self.start()
@@ -491,9 +485,142 @@ class Policy(unittest.TestCase):
         self.mux('logs', 'send-keys', '-t', '%0', 'CANARY728')
         time.sleep(.1)
         result = self.call('type', 'logs', 'driver', 'auto', data=self.turn('id'), deny=True)
-        self.assertEqual(set(result), {'error', 'code', 'typed'})
+        self.assertEqual(set(result), {'error', 'code', 'hint', 'typed'})
         self.assertNotIn('CANARY728', str(result))
 
+
+IDENTITY = 'hostname && id -un && uname -s'
+
+
+class Simple(Policy):
+    """The short path: every call can be copied from the previous answer."""
+
+    def hand_over(self):
+        self.call('handoff', 'logs', 'debug')
+        self.identify()
+
+    def identify(self):
+        turn = self.call('type', 'logs', 'auto', data={'text': IDENTITY, 'delay': 1})
+        time.sleep(2)
+        self.call('submit', 'logs', turn['claim'])
+        self.assertEqual(self.call('read', 'logs')['lines'][3], 'Linux')
+
+    def test_short_path(self):
+        joined = self.call('reserve', 'logs', 'web503', 'operator')['join']
+        self.assertIn(f'tmux -S {self.root}/logs.sock ', joined)
+        self.assertNotRegex(joined, r'["\\]')  # survives copying out of JSON
+        # Run exactly the returned command, detached instead of on a terminal.
+        subprocess.run(['/bin/sh', '-c', joined.replace('new-session ', 'new-session -d ')], cwd=self.home,
+                       env=dict(self.env, SECRET_TOKEN='CANARY3'), check=True, timeout=5)
+        self.addCleanup(self.mux, 'logs', 'kill-server', check=False)
+        self.call('handoff', 'logs', 'debug', deny='not_ready')  # nobody attached yet
+        self.assertEqual(self.guard()['guard'], 'reserved')
+        self.assertNotIn('CANARY3', self.mux('logs', 'show-environment', '-g'))
+        self.assertEqual(self.mux('logs', 'display-message', '-p', '#{history_limit}'), '50000')
+
+    def test_handoff_then_line_only(self):
+        self.start(mode=None)
+        result = self.call('handoff', 'logs', 'debug')
+        self.assertEqual((result['prompt'], result['mode'], result['ssh']), ('lab$ ', 'debug', False))
+        self.assertEqual(result['first'], IDENTITY)
+        for data in ({'text': 'uptime'}, {'text': 'uptime', 'approved': True}, {'text': IDENTITY + ' && uptime'},
+                     {'text': 'uptime', 'prompt': 'lab$ '}):
+            refused = self.call('type', 'logs', 'auto', data=data, deny='identity_first')
+            self.assertIn(IDENTITY, refused['hint'])
+            self.assertFalse(refused['typed'])
+        self.assertEqual(self.screen(), 'lab$')
+        self.identify()
+        turn = self.call('type', 'logs', 'auto', data={'text': 'uptime'})
+        self.assertTrue(turn['next'].startswith('submit logs ' + turn['claim']))
+        time.sleep(2)
+        self.assertEqual(self.call('submit', 'logs', turn['claim'])['next'], 'read logs')
+        self.assertEqual(self.call('read', 'logs')['lines'][0], 'lab$ uptime')
+
+    def test_line_only_needs_the_handed_over_prompt(self):
+        self.start()
+        self.call('type', 'logs', 'auto', data={'text': 'uptime'}, deny='handoff_required')
+        self.hand_over()
+        self.mux('logs', 'send-keys', '-t', '%0', 'clear', 'Enter')
+        time.sleep(.2)
+        self.mux('logs', 'send-keys', '-t', '%0', 'echo $')
+        time.sleep(.1)
+        self.call('type', 'logs', 'auto', data={'text': 'uptime'}, deny='line_mismatch')
+        self.assertEqual(self.screen(), 'lab$ echo $')
+        self.assertEqual(self.guard()['guard'], 'idle')
+
+    def test_handoff_rules(self):
+        self.start()
+        for mode in ('observe', 'pair'):
+            self.call('handoff', 'logs', mode, deny=True)
+        self.call('stop', 'logs')
+        self.call('handoff', 'logs', 'debug', deny='stopped')
+        self.call('resume', 'logs', str(self.call('status')['revision']))
+        self.call('type', 'logs', 'auto', data={'text': 'id'}, deny='handoff_required')
+        self.call('handoff', 'logs', 'manual')
+        self.call('type', 'logs', 'auto', data={'text': 'id'}, deny='mode_mismatch')
+        self.call('type', 'logs', 'manual', data={'text': 'id'}, deny='identity_first')
+        self.call('type', 'logs', 'manual', data={'text': IDENTITY})
+
+    def test_read_waits_for_the_command(self):
+        self.start()
+        self.hand_over()
+        turn = self.call('type', 'logs', 'auto', data={'text': 'sleep 2; echo LATE', 'delay': 1})
+        time.sleep(2)
+        self.call('submit', 'logs', turn['claim'])
+        result = self.call('read', 'logs')
+        self.assertEqual((result['lines'][1], result['atPrompt']), ('LATE', True))
+
+    def test_stop_ends_a_waiting_read(self):
+        self.start()
+        self.hand_over()
+        turn = self.call('type', 'logs', 'auto', data={'text': 'sleep 6', 'delay': 1})
+        time.sleep(2)
+        self.call('submit', 'logs', turn['claim'])
+        with concurrent.futures.ThreadPoolExecutor(1) as pool:
+            job = pool.submit(self.invoke, 'read', 'logs')
+            time.sleep(.5)
+            self.call('stop', 'logs')
+            self.assertEqual(json.loads(job.result().stdout)['code'], 'stopped')
+
+    def test_installed_guard_finds_its_register(self):
+        home = self.home / 'hermes'
+        folder = home / 'skills' / 'optional' / 'tbo-tmux-team-shell' / 'scripts'
+        folder.mkdir(parents=True)
+        script = shutil.copy(base.SCRIPT, folder)
+
+        def run(*args):
+            p = subprocess.run([sys.executable, '-I', '-B', script, *args], cwd=self.home, env=self.env,
+                               input='', text=True, capture_output=True, timeout=12)
+            return json.loads(p.stdout)
+        self.assertIn('absolute register path', run('init')['hint'])  # a checkout has no Hermes home
+        (home / 'config.yaml').touch()
+        self.assertEqual(run('status')['code'], 'not_found')
+        self.assertEqual(run('init')['sessions'], {})
+        self.assertIn(f'{home}/team-shell/web.sock', run('reserve', 'web', 'web503', 'operator')['join'])
+        self.assertEqual(run()['code'], 'usage')
+        self.assertEqual(run(str(home / 'team-shell'), 'status')['sessions']['web']['task'], 'web503')
+
+    def test_refusals_explain_the_call(self):
+        self.start()
+        for args, code, hint in (
+                (('reserve', 'web', 'Diagnose 503 mail', 'operator'), 'bad_alias', 'web503'),
+                (('reserve', 'web', 'web503'), 'usage', 'reserve NAME TASK'),
+                (('reserve', 'web', 'web503', 'me'), 'usage', 'operator|agent'),
+                (('reserve', 'logs', 'web503', 'operator'), 'name_taken', 'status'),
+                (('type', 'logs'), 'claim_invalid', 'status'),
+                (('type', 'logs', 'often'), 'usage', 'type NAME'),
+                (('submit', 'logs'), 'usage', 'submit NAME CLAIM'),
+                (('fly', 'logs'), 'usage', 'reserve'),
+                (('stop', 'nobody'), 'unknown_session', 'status')):
+            with self.subTest(args=args):
+                self.assertIn(hint, self.call(*args, data={'text': 'id'}, deny=code)['hint'])
+        for bad in ({}, [], {'text': 'id', 'cmd': 'x'}, {'text': 5}):
+            self.assertIn('{"text":', self.call('type', 'logs', 'auto', data=bad, deny='bad_packet')['hint'])
+        self.assertEqual(self.screen(), 'lab$')
+
+
+for _name in [n for n in dir(Policy) if n.startswith('test_') and n not in vars(Simple)]:
+    setattr(Simple, _name, None)  # inherit the helpers, not the cases
 
 if __name__ == '__main__':
     unittest.main()

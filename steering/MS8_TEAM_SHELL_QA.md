@@ -2,6 +2,17 @@
 
 [Requirements and release gates](MS8_TEAM_SHELL.md) · [Manual](../docs/MANUAL_TEAM_SHELL.md) · [Catalog QA](SKILLS_QA.md)
 
+## Skill 0.6.1 — installer base `51b9bee`
+
+**Candidate, not installed or released.** Linux, tmux 3.5a, Python 3.13 and Paramiko 5.1.0, disposable servers and synthetic data.
+
+- Cause: in an operator session a smaller local model failed on unexplained refusals, removed an empty register and finally typed around the stopped guard with `tmux send-keys`. Typing speed, approval and Stop did not apply to those lines.
+- 75 guard tests passed, none skipped, including the loopback OpenSSH session. Full suite: 887 tests, 4 skipped, no failures.
+- New cases: the returned join command is executed as given, combined handoff locally and over SSH, identity check enforced first, register found from an installed copy but not from a checkout, waiting read ended by Stop, and refusals that name the correct call.
+- Both A4 sheets were rendered and visually inspected.
+- Model rehearsal: eight runs of a 35B model with only SKILL.md, a local throwaway session, a simulated operator and an executor that accepts guard calls only. The join command arrived after 8 to 16 seconds, operator time excluded, the identity check came first in every run and typing took 31 to 40 ms per character including overhead. Seven runs reached a conclusion; one kept adding reads until the step limit.
+- Not tested: this version with a real operator, a real target host or a fresh installation. The guard cannot prevent another process of the same account from using tmux directly; blocking that belongs in the agent's own approval policy.
+
 ## Skill 0.6.0 — installer base `72b308b`
 
 **Local candidate, not installed or released.** Linux, tmux 3.5a, Python 3.13 and Paramiko 5.1.0, disposable servers and synthetic data. Run `python3 -B -m unittest discover -s tests -p 'test_team_shell*.py'` in an environment with Paramiko and check for skips.
