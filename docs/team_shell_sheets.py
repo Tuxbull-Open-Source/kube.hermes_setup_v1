@@ -11,7 +11,7 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen.canvas import Canvas
 
-VERSION = 'v0.6.2'
+VERSION = 'v0.6.3'
 FONTS = Path('/usr/share/fonts/truetype/dejavu')
 INK, GREEN, RED = Color(.078, .192, .29), Color(0, .42, .404), Color(.592, .173, .125)
 ROSE, MIST, RULE = Color(.996, .941, .914), Color(.929, .961, .965), Color(.576, .718, .714)

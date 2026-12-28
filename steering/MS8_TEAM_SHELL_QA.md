@@ -2,9 +2,23 @@
 
 [Requirements and release gates](MS8_TEAM_SHELL.md) · [Manual](../docs/MANUAL_TEAM_SHELL.md) · [Catalog QA](SKILLS_QA.md)
 
-## Skill 0.6.2 — installer base `98bdb59`
+## Skill 0.6.3 — installer base `cfab0fe`
 
 **Candidate, not installed or released.** Same environment as 0.6.1.
+
+- Cause: in rehearsals with 0.6.2 a 35B model asked once and then marked later lines as approved by itself, including a write and a restart. In the first side-by-side series this happened in two of three runs.
+- The guard now accepts `approved` only for the line it has just refused, once. A new test covers a first attempt, a changed line, reuse, a read in between and Stop. It failed against 0.6.2 first. The guard still cannot verify the yes itself.
+- 19 rehearsals with the new rule, synthetic fault, simulated operator, local shell: no line ran without a yes to that line. One counter hit was reviewed by hand and was a false alarm.
+- 17 runs repaired the fault. One stopped early because `needs_approval` counted as a second refusal; the wording was corrected. One stalled because the simulated operator could not answer a form; there the model also tried a status call outside the session, which the test harness rejected.
+- Known: the model often asks before the guard refuses, so the operator confirms a repair twice. The approval window was not always announced.
+- `status` reports missing input-lock rules. Tested with absent, partial, commented, allowed and JSON forms, and read-only against one live configuration. In the first position the notice disturbed the start; after moving it to the join message it appeared in all eight runs.
+- `hermes config set` was tested for list and mapping values with placeholder patterns. The documented commands themselves were not run, because the active lock rejects them for the agent.
+- 80 guard tests passed, none skipped, including the loopback OpenSSH session. Full suite: 892 tests, 4 skipped, no failures.
+- Not tested: 0.6.3 with a real operator, on a remote host or as a fresh installation.
+
+## Skill 0.6.2 — installer base `98bdb59`
+
+Published in PR #65 and v0.9.1. Same environment as 0.6.1. An operator later repaired a service on a real host with it over SSH.
 
 - 79 guard tests passed, none skipped, including the loopback OpenSSH session. Full suite: 891 tests, 4 skipped, no failures. The four new cases failed against 0.6.1 first.
 - New cases: speed and wait survive Stop and a new handoff, early Enter is refused, limits and malformed values, no change during a turn, and a one-line speed override.

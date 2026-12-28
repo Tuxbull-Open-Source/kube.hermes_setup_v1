@@ -274,6 +274,24 @@ class Policy(unittest.TestCase):
         self.run_line('touch made', approved=True)
         self.assertTrue((self.home / 'made').exists())
 
+    def test_approval_answers_one_refusal_once(self):
+        self.start()
+
+        def refuse(line, **extra):
+            result = self.call('type', 'logs', 'driver', 'auto', data=self.turn(line, **extra), deny='needs_approval')
+            self.assertFalse(result['typed'])
+
+        refuse('touch made', approved=True)  # Never on the first attempt.
+        refuse('touch other', approved=True)  # Not for a changed line.
+        self.run_line('touch other', approved=True)
+        refuse('touch other', approved=True)  # Used up.
+        self.run_line('uptime', approved=True)  # A read needs none and ends the question.
+        refuse('touch other', approved=True)
+        self.call('stop', 'logs')
+        self.call('resume', 'logs', str(self.call('status')['revision']))
+        refuse('touch other', approved=True)
+        self.assertFalse((self.home / 'made').exists())
+
     def test_manual_line_reports_review_class(self):
         self.start()
         self.call('mode', 'logs', 'manual')
@@ -652,6 +670,18 @@ class Simple(Policy):
         self.assertIn(f'{home}/team-shell/web.sock', run('reserve', 'web', 'web503', 'operator')['join'])
         self.assertEqual(run()['code'], 'usage')
         self.assertEqual(run(str(home / 'team-shell'), 'status')['sessions']['web']['task'], 'web503')
+        # Status reports a missing input lock, whichever register is used, and only reads the configuration.
+        rule = '*team-shell/*.sock*send-keys*'
+        deny, tools = f"  deny:\n    - '{rule}'\n", f'  tools:\n    execute_code(code={rule}): deny\n'
+        for text, missing in (('', True), (deny, True), (tools, True), (deny + tools, False),
+                              (deny + tools.replace(': deny', ': allow'), True),
+                              ('#' + deny.replace('\n', '\n#') + '\n' + tools, True),
+                              (json.dumps({'approvals': {'deny': [rule], 'tools': {f'execute_code(code={rule})': 'deny'}}}),
+                               False)):
+            with self.subTest(text=text):
+                (home / 'config.yaml').write_text(text if text.startswith('{') else 'approvals:\n' + text)
+                for call in (('status',), (str(home / 'team-shell'), 'status')):
+                    self.assertEqual(run(*call).get('lock'), 'missing' if missing else None)
 
     def test_refusals_explain_the_call(self):
         self.start()
