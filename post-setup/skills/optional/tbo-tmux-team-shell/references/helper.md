@@ -4,6 +4,17 @@
 
 **Requirements:** Linux with procfs, Python 3.10+, `/usr/bin/tmux` (tested with 3.5a), an unprivileged user and a private persistent local filesystem. Never share a register between running hosts or containers. No target installation, network access or remote tmux control.
 
+## Input lock
+
+Two Hermes deny rules block direct tmux input into Team Shell sessions. They catch slips, not every detour. The operator sets them once per Hermes profile, in a terminal and not through the agent:
+
+```sh
+hermes config set approvals.deny '["*team-shell/*.sock*send-keys*"]'
+hermes config set approvals.tools '{"execute_code(code=*team-shell/*.sock*send-keys*)": "deny"}'
+```
+
+**These commands replace existing values.** If `approvals.deny` or `approvals.tools` already has entries, include them. `status` reports `"lock": "missing"` until both rules are in the profile's `config.yaml`. It checks the text only, not whether Hermes applies them.
+
 ## Calling it
 
 Run `python3 -I -B SCRIPT ACTION ...`. The installed guard keeps its register, ROOT, in `team-shell` in the Hermes home. For another register put its absolute path before ACTION: it is short, without whitespace or symlinks, under an owner-only parent, outside Git and the skill tree. Aliases match `[a-z][a-z0-9_-]{0,31}` and never identify people or customers. Up to 32 entries. Actions marked ⌨ read one JSON object of at most 4096 bytes on stdin. Never put it in arguments. For the normal sequence copy the calls in SKILL.md; this page explains them.
@@ -51,7 +62,7 @@ The pin covers client, process, prompt and pane size and limits all reads to the
 3. **Submit** in a separate tool call within 28 seconds after the wait: `submit NAME CLAIM`. The guard compares the visible line with what it typed.
 4. **Read** with `read NAME`. If `atPrompt` is false or it reports `not_ready`, the command is still running: read again, with a deadline. `submitted` proves dispatch, not success.
 
-**Recognized reads.** `auto` submits familiar diagnostics such as `systemctl status`, `journalctl`, `ss`, `df` or `grep` pipelines. Everything else is refused with `needs_approval`: writes, `sudo`, redirections, substitutions, scripts, network clients and unfamiliar tools. Show the operator the exact line and its effect. Only after approval of that line in chat add `"approved":true`. Never add it preemptively, for a changed line or for a class of commands. Recognition is a guard rail: aliases and functions on the target remain invisible, and a permitted read can still expose sensitive content.
+**Recognized reads.** `auto` submits familiar diagnostics such as `systemctl status`, `journalctl`, `ss`, `df` or `grep` pipelines. Everything else is refused with `needs_approval`: writes, `sudo`, redirections, substitutions, scripts, network clients and unfamiliar tools. Show the operator the exact line and its effect. Only after approval of that line in chat add `"approved":true`. The guard accepts it only right after refusing that same line, and once. It cannot check the yes itself: never add it without one. Recognition is a guard rail: aliases and functions on the target remain invisible, and a permitted read can still expose sensitive content.
 
 **Refused text.** `!` followed by anything but a space or `=`, a leading `^`, a leading `~` over SSH, and control markers. Bash or SSH would run something other than the displayed line. Rephrase it, for example `grep -v`.
 
@@ -71,7 +82,7 @@ Announce one transition. Call `menu NAME DRIVER KEY`, wait at least the agreed `
 
 ## Refusals
 
-Every refusal exits with status 2, a fixed `code`, a `hint` and no terminal content. Follow the hint once. After two refusals in a row stop and report the code to the operator; the register is not damaged and must not be deleted, and typing around the guard is never the way out. For `type`, `typed:false` means nothing reached the pane and the turn was returned: fix the cause and start again. `typed:true` means a partial line may exist: stop, never replay.
+Every refusal exits with status 2, a fixed `code`, a `hint` and no terminal content. Follow the hint once. After two refusals in a row, not counting `needs_approval`, stop and report the code to the operator; the register is not damaged and must not be deleted, and typing around the guard is never the way out. For `type`, `typed:false` means nothing reached the pane and the turn was returned: fix the cause and start again. `typed:true` means a partial line may exist: stop, never replay.
 
 | Code | Meaning and next step |
 | --- | --- |

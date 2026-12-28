@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- [Team Shell 0.6.3](docs/MANUAL_TEAM_SHELL.md): the guard accepts an approval only for the line it has just refused, and once. Before, a model could mark later lines as approved without asking. Hermes now also stops searching once the cause is clear and repeats the failed operation after a repair. **After installing or upgrading, set the [input lock](post-setup/skills/optional/tbo-tmux-team-shell/references/helper.md#input-lock) once;** the guard reports if it is missing. Close all sessions before upgrading.
+
 ## v0.9.1 — Simpler Team Shell
 
 - [Team Shell 0.6.2](docs/MANUAL_TEAM_SHELL.md): set the time before automatic Enter with `#wait-hermes` (1–30 seconds, default 2), like the typing speed with `#speed-hermes`. The guard keeps both for the session, also after Stop.

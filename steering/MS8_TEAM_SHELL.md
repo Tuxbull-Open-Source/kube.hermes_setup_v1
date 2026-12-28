@@ -18,6 +18,8 @@
 
 7. Skill 0.6.2: make the wait before Enter adjustable and keep it together with the typing speed in the register, so that neither depends on the model remembering it.
 
+8. Skill 0.6.3: bind each approval to the immediately preceding refusal of the same line. This stops habitual self-approval; the guard still cannot verify the yes in chat.
+
 ## Operator contract and acceptance IDs
 
 | ID | Required behavior | Failure boundary |

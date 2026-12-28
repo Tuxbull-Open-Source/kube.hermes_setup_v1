@@ -49,7 +49,8 @@ HINTS = {
     'bad_packet': 'Send one JSON object on stdin, for example {"text":"uptime"}. Optional: prompt, delay (1-1000), '
                   'approved (true, only after approval of this exact line).',
     'bad_text': 'One printable ASCII line. No ! before a word, no leading ^ or ~, no control marker. Rephrase it.',
-    'needs_approval': 'Nothing was typed. Use a plain read, or show the operator this exact line and ask first.',
+    'needs_approval': 'Nothing was typed. Use a plain read, or ask the operator now with this exact line in the '
+                      'question. Only after the yes repeat the call with "approved":true. It counts once.',
     'handoff_required': 'After explicit handback in chat run: handoff NAME MODE.',
     'identity_first': 'Nothing was typed. The first line after a handoff is exactly {"text":"' + IDENTITY + '"}. '
                       'Submit it, read it and compare host, user and system with the agreed target.',
@@ -117,12 +118,13 @@ def validate(db):
             and isinstance(db['sessions'], dict) and len(db['sessions']) <= 32)
     for key, row in db['sessions'].items():
         alias(key)
-        require(set(row) - {'pair', 'attended', 'floor', 'mode', 'seen', 'shown', 'moved', 'prompt', 'fresh', 'delay', 'wait'}
+        require(set(row) - {'pair', 'attended', 'floor', 'mode', 'seen', 'shown', 'moved', 'prompt', 'fresh', 'delay', 'wait',
+                            'refused'}
                 == {'task', 'closer', 'identity', 'state', 'claim', 'checked'})
         require(row.get('mode', 'debug') in MODES and row.get('moved', True) is True
                 and row.get('fresh', True) is True)
         require(type(row.get('shown', 0)) is int and row.get('shown', 0) >= 0)
-        require(re.fullmatch('[a-f0-9]{64}', row.get('prompt', '0' * 64)))
+        require(all(re.fullmatch('[a-f0-9]{64}', row.get(field, '0' * 64)) for field in ('prompt', 'refused')))
         for field, limit in (('delay', 1000), ('wait', 30)):
             require(type(row.get(field, 1)) is int and 1 <= row.get(field, 1) <= limit)
         seen = row.get('seen', [0, 2, 2])
@@ -750,7 +752,12 @@ def type_line(reg, server, packet, typed):
             if not index:
                 check_text(text, 'attended' in row)
                 require('fresh' not in row or text == IDENTITY, 'identity_first')
-                require(not auto or packet.get('approved') or known_read(text), 'needs_approval')
+                # Approval counts only as the answer to the refusal of this very line, once.
+                refused = row.pop('refused', None)
+                if auto and not known_read(text) and not (packet.get('approved') and refused == digest(text)):
+                    row['refused'] = digest(text)
+                    reg.save(db)
+                    raise Refused('needs_approval')
                 # Consume the claim durably before any input. A crash leaves a non-replayable typing state.
                 row.update(state='typing', prompt=digest(prompt))
                 row.pop('fresh', None)
@@ -985,7 +992,7 @@ def acquire(reg, db, server, driver, value, menu=False):
 
 
 def latch(row):
-    for field in ('attended', 'seen', 'shown', 'prompt', 'fresh'):
+    for field in ('attended', 'seen', 'shown', 'prompt', 'fresh', 'refused'):
         row.pop(field, None)
     if row['state'] == 'pending':
         del row['claim']['digest'], row['claim']['ready']
@@ -1089,11 +1096,30 @@ def rehost(reg, db, revision):
     reg.save(db)
 
 
-def default_root():
-    """`team-shell` in the Hermes home this skill is installed in. Never a source checkout."""
+def hermes_home():
+    """The Hermes home this skill is installed in, or None in a source checkout."""
     for folder in Path(__file__).absolute().parents:
         if folder.name == 'skills' and (folder.parent / 'config.yaml').is_file():
-            return str(folder.parent / 'team-shell')
+            return folder.parent
+
+
+def input_lock():
+    """Report missing deny rules against direct tmux input. Read-only; never set them from here."""
+    home = hermes_home()
+    if not home:
+        return {}
+    text = re.sub(r'(?m)^\s*#.*$', '', (home / 'config.yaml').read_text())
+    rule = re.escape('*team-shell/*.sock*send-keys*')
+    found = (re.search(r'(?<!code=)' + rule, text)
+             and re.search(r'execute_code\(code=' + rule + r'\)[\'"]?\s*:\s*[\'"]?deny\b', text))
+    return {} if found else {'lock': 'missing'}
+
+
+def default_root():
+    """`team-shell` in the Hermes home. Never a source checkout."""
+    home = hermes_home()
+    if home:
+        return str(home / 'team-shell')
     error = Refused('usage')
     error.hint = 'Not an installed skill. Pass the absolute register path before the action.'
     raise error
@@ -1111,7 +1137,7 @@ def main(root, action='', *args):
     with reg.locked(stopping=action in ('stop', 'stop-all'), foreign=action in ('status', 'rehost')) as db:
         rows = db['sessions']
         if action in ('init', 'status') and not args:
-            return inventory(reg, db)
+            return dict(inventory(reg, db), **input_lock())
         if action in ('stop-all', 'rehost'):
             {'stop-all': stop_all, 'rehost': rehost}[action](reg, db, *args)
             return dict(revision=db['revision'])

@@ -259,10 +259,16 @@ class TeamShell(unittest.TestCase):
         self.call('submit', 'logs', data['claim'], deny=True)
         self.assertEqual(self.screen().splitlines(), ['lab$ echo ONCE', 'ONCE', 'lab$'])
 
+    def approved(self, line):
+        """A packet the guard accepts: unfamiliar lines are refused once before approval counts."""
+        if not runpy.run_path(str(SCRIPT))['known_read'](line):
+            self.call('type', 'logs', data=self.packet(self.claim('auto'), line), deny='needs_approval')
+        return dict(self.packet(self.claim('auto'), line), approved=True)
+
     def test_impossible_budget(self):
         self.start()
         self.mux('logs', 'resize-window', '-x', '180', '-y', '24')
-        data = dict(self.packet(self.claim('auto'), 'x' * 119), delay=1000, approved=True)
+        data = dict(self.approved('x' * 119), delay=1000)
         self.call('type', 'logs', data=data, deny='claim_expired')
         self.assertEqual(self.screen(), 'lab$')
 
@@ -480,7 +486,7 @@ class TeamShell(unittest.TestCase):
                 task = pool.submit(serve)
                 for cmd in reads:
                     line = f"ssh -F lab.conf -naT lab '{cmd}'"
-                    packet = dict(self.packet(self.claim('auto'), line), delay=30, approved=True)
+                    packet = dict(self.approved(line), delay=30)
                     self.assertTrue(self.call('type', 'logs', data=packet)['pending'])
                     self.assertTrue(self.screen().endswith('lab$ ' + line))
                     time.sleep(2)

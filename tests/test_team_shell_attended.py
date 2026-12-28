@@ -102,6 +102,7 @@ class AttendedShell(unittest.TestCase):
     screen = base.TeamShell.screen
     claim = base.TeamShell.claim
     packet = base.TeamShell.packet
+    approved = base.TeamShell.approved
 
     def visible(self, text):
         deadline = time.monotonic() + 4
@@ -119,7 +120,7 @@ class AttendedShell(unittest.TestCase):
         self.fail(f'{text!r} missing from pane: {screen!r}')
 
     def command(self, line, expected):
-        packet = dict(self.packet(self.claim('auto'), line), delay=30, approved=True)
+        packet = dict(self.approved(line), delay=30)
         self.assertTrue(self.call('type', 'logs', data=packet)['pending'])
         self.assertTrue(self.screen().endswith('lab$ ' + line))
         time.sleep(2)
