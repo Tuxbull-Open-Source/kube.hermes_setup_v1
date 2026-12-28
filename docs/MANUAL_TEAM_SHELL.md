@@ -1,6 +1,6 @@
 # Team Shell: who types and who presses Enter?
 
-**v0.6.3** · [A4 quick reference in English](TEAM_SHELL_EN.pdf) · [A4 auf Deutsch](TEAM_SHELL_DE.pdf)
+**v0.6.4** · [A4 quick reference in English](TEAM_SHELL_EN.pdf) · [A4 auf Deutsch](TEAM_SHELL_DE.pdf)
 
 Share one dedicated tmux pane with Hermes. Choose **Debug** for an investigation, **Teaching** to learn each step, **Observe** to keep the keyboard, or **Manual Enter** to review every line before you run it.
 
@@ -17,15 +17,15 @@ In a fresh chat, ask for **Team Shell** or use `/tbo-tmux-team-shell` where supp
 1. **What are we doing?** Pick **Debug** (recommended), **Teaching**, **Observe** or **Manual Enter**.
 2. **Where do we meet?** Choose the **Webapp terminal** beside the chat or another terminal. External attachment to the agent pod is available on request.
 3. **What is to be done?** Name the host, the question and where to stop: “Find which filesystem holds `/var` on lab1; don't change anything.” Hermes asks back if this is unclear.
-4. **Run the command Hermes sends, log in, say ready.** Paste the command into the terminal and wait for the green bar with the session name. **Log in only inside this terminal:** a login started elsewhere cannot be handed over. Type `clear`, then write **ready** in chat. That hands Hermes the keyboard for the chosen mode.
+4. **Run the command Hermes sends, log in, say ready.** Paste the command into the webapp terminal, before any login, and wait for the green bar with the session name. **Log in only inside this terminal:** a login started elsewhere cannot be handed over. Type `clear`, then write **ready** in chat. That hands Hermes the keyboard for the chosen mode.
 
-Hermes asks the first three together and skips what you have already said. Answering them agrees to private tracking of this session, not to changes. Hermes checks existing records first; only unresolved entries interrupt the start. You normally close the session. Only one person or agent may type at a time.
+Hermes asks the first three together and skips what you have already said. Answering them agrees to private tracking of this session, not to changes. Hermes checks existing records first and clears sessions whose terminal has ended; only unresolved entries interrupt the start. You normally close the session. Only one person or agent may type at a time.
 
 **Observe exception:** for chat-only advice, skip reservation, connection and handoff. Share a sanitized excerpt or agree on an existing passive view. Hermes does not open a shell or probe a host. Active inventory checks wait until you leave Observe.
 
 ### Connect privately, then hand over
 
-Before upgrading or rolling back, close dedicated sessions with the current guard and verify the inventory. Do not replace the helper under an active writer or delete the register. Version 0.6.3 reads older registers. Older versions cannot read entries that 0.6.3 has used.
+Before upgrading or rolling back, close dedicated sessions with the current guard and verify the inventory. Do not replace the helper under an active writer or delete the register. Version 0.6.4 reads older registers. Versions before 0.6.3 cannot read entries that it has used.
 
 Remote driving needs a direct SSH connection to an ordinary Bash account whose prompt ends in `$`. Root prompts are refused.
 

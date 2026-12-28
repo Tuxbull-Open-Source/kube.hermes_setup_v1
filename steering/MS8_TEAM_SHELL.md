@@ -20,6 +20,8 @@
 
 8. Skill 0.6.3: bind each approval to the immediately preceding refusal of the same line. This stops habitual self-approval; the guard still cannot verify the yes in chat.
 
+9. Skill 0.6.4: check the inventory when reserving instead of only at handoff, clear verifiably ended entries there and give unfinished reservations their own states.
+
 ## Operator contract and acceptance IDs
 
 | ID | Required behavior | Failure boundary |

@@ -2,9 +2,20 @@
 
 [Requirements and release gates](MS8_TEAM_SHELL.md) · [Manual](../docs/MANUAL_TEAM_SHELL.md) · [Catalog QA](SKILLS_QA.md)
 
-## Skill 0.6.3 — installer base `cfab0fe`
+## Skill 0.6.4 — installer base `37d0947`
 
 **Candidate, not installed or released.** Same environment as 0.6.1.
+
+- Cause: in an operator session with 0.6.3 the entry of an earlier, finished session blocked every handoff. `reserve` still handed out new join commands, and `status` showed a running session that awaited its handoff as `unknown`, so the model told the operator to join again. 0.6.2 behaves the same in a reproduction.
+- `reserve` now clears an entry only if nothing listens on its socket and its recorded process is gone. An entry that was never handed over needs its leftover socket as proof that it ran. Entries from a replaced host are never cleared this way. Any other unresolved entry refuses the reservation and is named with the call that resolves it.
+- Three new cases failed against 0.6.3 first: ended, waiting and joined entries, a replaced server under the same path, and a replaced host. They also confirm that `status` does not change the register.
+- Model rehearsal with a leftover entry, 35B model, simulated operator, local shell: with 0.6.4 all four runs reached the first command without a refusal in 16 to 23 seconds. With 0.6.3 the first handoff was refused in all four; two recovered, two did not within the step limit.
+- 83 guard tests passed, none skipped, including the loopback OpenSSH session. Full suite: 895 tests, 4 skipped, no failures.
+- Not tested: 0.6.4 with a real operator, on a remote host or as a fresh installation. A remote login that outlives its terminal is not detected.
+
+## Skill 0.6.3 — installer base `cfab0fe`
+
+Merged in PR #66, not released. Same environment as 0.6.1. An operator session with it failed at the handoff; see 0.6.4.
 
 - Cause: in rehearsals with 0.6.2 a 35B model asked once and then marked later lines as approved by itself, including a write and a restart. In the first side-by-side series this happened in two of three runs.
 - The guard now accepts `approved` only for the line it has just refused, once. A new test covers a first attempt, a changed line, reuse, a read in between and Stop. It failed against 0.6.2 first. The guard still cannot verify the yes itself.

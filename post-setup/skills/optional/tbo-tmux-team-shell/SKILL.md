@@ -1,7 +1,7 @@
 ---
 name: tbo-tmux-team-shell
 description: Use for shared tmux sessions, teaching and guided debugging.
-version: 0.6.3
+version: 0.6.4
 ---
 # Team Shell
 
@@ -21,7 +21,7 @@ Work with the operator in one dedicated tmux pane. Write everything in the opera
 
 Goal: the operator has the join command within 30 seconds. Use only this page until then; load no references. SCRIPT is the absolute path of `scripts/team_shell.py` in this skill's directory; it finds its private register itself. Copy the calls and change only the names.
 
-**1. Check quietly.** Say nothing if `sessions` is empty and `untracked` is 0. Leftover socket files do not matter. On `not_found` ask whether earlier sessions exist, then `init`. Otherwise see [inventory](references/session-setup.md#required-inventory-and-closeout).
+**1. Check quietly.** Say nothing if `untracked` is 0 and `sessions` is empty or all `ended`; `reserve` clears those. On `not_found` ask whether earlier sessions exist, then `init`. Otherwise see [inventory](references/session-setup.md#required-inventory-and-closeout).
 
 ```sh
 python3 -I -B SCRIPT status
@@ -50,7 +50,7 @@ python3 -I -B SCRIPT wait web1 3     # whole seconds before Enter, 1-30, default
 
 Now send one ordinary chat message and end your turn; no form, no question. It contains task, mode, target and pace (“30 ms, Enter after 2 s” unless changed) in one line, then the returned `join` command in its own block, then in the operator's language:
 
-> Run this command in the terminal and wait for the green bar. Log in to the target inside it as an ordinary user, type `clear`, then write **ready** here. With that you hand me the keyboard for Debug.
+> Run this command in the webapp terminal, before any login, and wait for the green bar. Log in to the target inside it as an ordinary user, type `clear`, then write **ready** here. With that you hand me the keyboard for Debug.
 
 If `status` showed `"lock": "missing"`, add one line: the [input lock](references/helper.md#input-lock) is not set up yet. Never set it yourself.
 

@@ -40,7 +40,7 @@ The register holds aliases, task, closer, mode, identity and state. It never hol
 2. Report opened, closed, retained, pending and unknown sessions with the responsible person and next step.
 3. Record an explicit **Keep open** decision (identity, task, operator responsibility) in a separate private index. Recheck it at each launch without asking again. A mismatched identity is unresolved.
 
-If the chat ends unexpectedly, continue at the next invocation. There is no unattended cleanup.
+If the chat ends unexpectedly, continue at the next invocation. There is no unattended cleanup; the next `reserve` clears only entries whose terminal has verifiably ended.
 
 ## Interrupted claims
 

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- [Team Shell 0.6.4](docs/MANUAL_TEAM_SHELL.md): a finished session no longer blocks the next one. The guard clears entries whose terminal has verifiably ended when it reserves a session. If something else is unresolved, it refuses before you log in and names the entry. `status` now tells a session waiting for the join command from one that is ready for handoff.
+
 - [Team Shell 0.6.3](docs/MANUAL_TEAM_SHELL.md): the guard accepts an approval only for the line it has just refused, and once. Before, a model could mark later lines as approved without asking. Hermes now also stops searching once the cause is clear and repeats the failed operation after a repair. **After installing or upgrading, set the [input lock](post-setup/skills/optional/tbo-tmux-team-shell/references/helper.md#input-lock) once;** the guard reports if it is missing. Close all sessions before upgrading.
 
 ## v0.9.1 — Simpler Team Shell

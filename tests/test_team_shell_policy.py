@@ -445,6 +445,59 @@ class Policy(unittest.TestCase):
         self.call('reserve', 'other', 'audit', 'operator', deny=True)
         self.assertTrue((self.root / 'other.sock').exists())
 
+    def state(self, name):
+        return self.call('status')['sessions'][name]['state']
+
+    def test_reserve_clears_only_ended_entries(self):
+        self.start()
+        self.call('reserve', 'two', 'audit', 'operator')
+        self.assertEqual(self.state('two'), 'waiting')
+        refused = self.call('reserve', 'three', 'audit', 'operator', deny='inventory_unresolved')
+        self.assertIn('two (waiting): cancel two', refused['hint'])
+        self.mux('two', 'new-session', '-d', '-s', 'two', '/bin/bash', '--noprofile', '--norc', '-i')
+        self.addCleanup(self.mux, 'two', 'kill-server', check=False)
+        self.assertEqual(self.state('two'), 'joined')
+        self.assertIn('two (joined)', self.call('reserve', 'three', 'audit', 'operator',
+                                                deny='inventory_unresolved')['hint'])
+        self.assertIn('two (joined)', self.call('claim', 'logs', 'driver', 'auto',
+                                                deny='inventory_unresolved')['hint'])
+        for name in ('logs', 'two'):  # one handed over before, one never
+            self.mux(name, 'kill-server')
+        time.sleep(.3)
+        before = (self.root / 'inventory.json').read_bytes()
+        self.assertEqual((self.state('logs'), self.state('two')), ('ended', 'ended'))
+        self.assertEqual((self.root / 'inventory.json').read_bytes(), before)  # status only reads
+        self.assertTrue((self.root / 'two.sock').exists())
+        # The name of an ended session is free again.
+        self.assertEqual(self.call('reserve', 'logs', 'audit', 'operator')['cleared'], ['logs', 'two'])
+        self.assertEqual(list(self.call('status')['sessions']), ['logs'])
+        self.assertFalse((self.root / 'two.sock').exists())
+
+    def test_reserve_refuses_what_it_cannot_prove(self):
+        self.start()
+        self.mux('logs', 'kill-server')
+        time.sleep(.2)
+        self.mux('logs', 'new-session', '-d', '-s', 'logs')  # replaced under the same path
+        self.assertEqual(self.state('logs'), 'unknown')
+        self.assertIn('logs (unknown)', self.call('reserve', 'two', 'audit', 'operator',
+                                                  deny='inventory_unresolved')['hint'])
+        self.assertEqual(list(self.call('status')['sessions']), ['logs'])
+
+    def test_entries_of_a_replaced_host_are_never_ended(self):
+        self.start()
+        self.mux('logs', 'kill-server')
+        time.sleep(.3)
+        path = self.root / 'inventory.json'
+        db = json.loads(path.read_text())
+        db['host'] = 'gateway-old-pod'
+        path.write_text(json.dumps(db))
+        self.assertEqual(self.state('logs'), 'unknown')
+        self.call('rehost', str(self.call('status')['revision']))
+        self.assertEqual(self.state('logs'), 'unknown')
+        self.call('reserve', 'two', 'audit', 'operator', deny='inventory_unresolved')
+        self.call('closed', 'logs')
+        self.call('reserve', 'two', 'audit', 'operator')
+
     def test_replaced_pod(self):
         self.start()
         self.claim('auto')

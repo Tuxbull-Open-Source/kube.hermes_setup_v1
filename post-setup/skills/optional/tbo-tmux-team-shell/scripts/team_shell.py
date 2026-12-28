@@ -66,8 +66,8 @@ HINTS = {
     'claim_expired': 'This turn is over. Check status; never replay.',
     'stopped': 'Stop is active. Only explicit handback in chat permits resume, then handoff.',
     'stale_revision': 'Use the current revision from status.',
-    'inventory_unresolved': 'Another session is unknown or unregistered, see status. A reservation of your own '
-                            'that nobody joined: cancel NAME REVISION. Otherwise ask the operator.',
+    'inventory_unresolved': 'A terminal without an entry is open here. Ask the operator to close it.',
+    'server_alive': 'This terminal is still open. Ask the operator to type exit there, then repeat the call once.',
     'host_changed': 'The pod or host was replaced. See rehost.',
 }
 
@@ -405,6 +405,22 @@ class Server:
             require(not self.listening(), 'server_alive')
             self.path.unlink()
 
+    def ended(self, row):
+        """Whether this session verifiably ran here and is over. Changes nothing."""
+        ident, found = row['identity'], os.path.lexists(self.path)
+        if 'moved' in row or self.listening():
+            return False
+        if found:
+            st = self.path.lstat()
+            if not stat.S_ISSOCK(st.st_mode) or ident and [st.st_dev, st.st_ino] != ident[:2]:
+                return False
+        if ident is None:
+            return found  # Without a socket the operator may still be about to join.
+        try:
+            return start_time(ident[2]) != ident[3]
+        except FileNotFoundError:
+            return Path('/proc/self/stat').exists()
+
     def gone(self, ident, moved=False):
         require(ident is not None)
         try:
@@ -661,13 +677,18 @@ def inventory(reg, db):
             item['attended'] = True
         if 'pair' in row:
             item.update(legacy=True)
+        server = Server(reg, key)
         try:
-            server = Server(reg, key)
             if server.inspect() == row['identity']:
                 item.update(state='attached' if server.clients else 'detached', clients=server.clients,
                             pane=server.pane, checked=int(time.time()))
         except (OSError, ValueError, Refused, subprocess.SubprocessError):
             pass
+        if item['state'] == 'unknown' and db['host'] == os.uname().nodename:
+            if server.ended(row):
+                item['state'] = 'ended'
+            elif row['identity'] is None:
+                item['state'] = 'joined' if server.listening() else 'waiting'
     known = {str(reg.root / (name + '.sock')) for name in report}
     prefix = str(reg.root) + '/'
     addresses = (line.split(maxsplit=7)[-1] for line in Path('/proc/net/unix').read_text().splitlines()[1:])
@@ -678,8 +699,27 @@ def inventory(reg, db):
 
 def reconciled(reg, db):
     report = inventory(reg, db)
-    require(not report['untracked'] and all(s['state'] != 'unknown' for s in report['sessions'].values()),
-            'inventory_unresolved')
+    open_items = [f"{name} ({item['state']}): " + (
+                      f"cancel {name} {db['revision']}" if db['sessions'][name]['identity'] is None else f'closed {name}')
+                  for name, item in report['sessions'].items() if item['state'] not in ('attached', 'detached')]
+    if open_items or report['untracked']:
+        error = Refused('inventory_unresolved')
+        if open_items:
+            error.hint = ('Blocked by ' + ', '.join(open_items) + '. If joined, it is open and waits for its handoff. '
+                          'Ask the operator whether it is still needed; if not, use the call shown.')
+        raise error
+
+
+def clear_ended(reg, db):
+    """Forget sessions that are verifiably over, so that they cannot block a new one."""
+    names = [name for name, row in db['sessions'].items() if Server(reg, name).ended(row)]
+    for name in names:
+        row, server = db['sessions'].pop(name), Server(reg, name)
+        if row['identity'] is None:
+            server.discard_dead()
+        else:
+            server.gone(row['identity'])
+    return names
 
 
 SECOND = 1_000_000_000
@@ -1147,8 +1187,12 @@ def main(root, action='', *args):
         if action == 'reserve':
             task, closer = rest
             alias(task)
+            cleared = clear_ended(reg, db)
             require(name not in rows, 'name_taken')
             server.discard_dead()
+            reconciled(reg, db)  # Refuse now, not after the operator has logged in.
+            if cleared:
+                result['cleared'] = cleared
             result['join'] = join_command(server)
             rows[name] = dict(task=alias(task), closer=closer, state='reserved',
                               identity=None, claim=None, checked=int(time.time()))

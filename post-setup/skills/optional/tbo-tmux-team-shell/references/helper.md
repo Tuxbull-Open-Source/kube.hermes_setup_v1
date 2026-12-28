@@ -22,8 +22,8 @@ Run `python3 -I -B SCRIPT ACTION ...`. The installed guard keeps its register, R
 | Action | Effect |
 | --- | --- |
 | `init` | Create a new register. First use only, after approval. Never over existing or lost state. |
-| `status` | Read-only list of tasks, closers, modes and states. `untracked` counts extra sockets under ROOT, not all sessions on the host. |
-| `reserve NAME TASK operator\|agent` | Record a session before it is created. TASK is an alias like NAME, e.g. `web503`. Returns the operator's `join` command. |
+| `status` | Read-only list of tasks, closers, modes and states. `untracked` counts extra sockets under ROOT, not all sessions on the host. States: `waiting` for the join command, `joined` and ready for handoff, `attached`, `detached`, `ended`, `unknown`. |
+| `reserve NAME TASK operator\|agent` | Record a session before it is created. TASK is an alias like NAME, e.g. `web503`. Returns the operator's `join` command. First clears `ended` entries and lists them in `cleared`; refuses if any other entry is unresolved. A remote login that outlived its terminal is not detected. |
 | `handoff NAME debug\|teaching\|manual` | After explicit handback: pin server, mode, prompt and SSH client in one step. |
 | `type NAME auto\|manual` ⌨ | Type one line. Never sends Enter. Parallel drivers add their alias: `type NAME DRIVER auto`. |
 | `submit NAME CLAIM` | Press Enter on the unchanged line. |
