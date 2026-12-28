@@ -10,7 +10,11 @@ Share one dedicated tmux pane with Hermes. Choose **Debug** for an investigation
 
 Install the complete [Team Shell package](../post-setup/skills/optional/tbo-tmux-team-shell/SKILL.md) using the [catalog instructions](../post-setup/skills/README.md#install-a-catalog-skill). You need tmux and authorized access. Use a private socket, a clean shell with history disabled and a non-sensitive account. Handle logins privately. Never paste credentials into chat.
 
-**After installing, set the [input lock](../post-setup/skills/optional/tbo-tmux-team-shell/references/helper.md#input-lock) once.** These two Hermes settings stop a model from typing around the guard. The skill package cannot set them itself; Hermes tells you at the start of a session if they are missing.
+**After installing, set the [input lock](../post-setup/skills/optional/tbo-tmux-team-shell/references/helper.md#input-lock) once.** These two Hermes settings stop a model from typing around the guard. The skill package cannot set them itself; Hermes tells you at the start of a session if they are missing. That check reads the configuration only. To test the effect, ask Hermes in chat to run this harmless line once with its terminal tool and once as a `print` with its code tool. Both must be reported as blocked by your deny rule:
+
+```sh
+echo "team-shell/probe.sock send-keys"
+```
 
 In a fresh chat, ask for **Team Shell** or use `/tbo-tmux-team-shell` where supported. Add a concrete request to skip questions you've already answered.
 
@@ -38,7 +42,11 @@ In **Debug** and **Teaching**, the [guard](../post-setup/skills/optional/tbo-tmu
 
 Typing defaults to **30 ms per character**. After typing, Hermes waits **at least 2 seconds** before Enter. Change both for the session with `#speed-hermes` and `#wait-hermes`. The guard enforces them; the model's own response time comes on top. Before Enter it rechecks the exact line, prompt, attachment and pinned context before submitting in a separate step. A changed context, unexpected prompt, loss of attendance or failed check means **no more keys**, not a switch to Manual Enter. Resolve the discrepancy together and explicitly hand back control before resuming.
 
-All task commands and results stay in the agreed visible pane. No hidden diagnostics. Any write, including preparation, needs separate approval **before Hermes types it**, even if you will press Enter. In Debug and Teaching the guard submits diagnostics it recognizes without asking, also with `sudo`, for example `sudo journalctl`. If `sudo` asks for a password, type it in the terminal, never in chat. For anything else, such as a restart, an unfamiliar tool or a known secret file like `/etc/shadow`, Hermes shows you the exact line and asks first, with **Yes** and **No** to click or free text. Each yes counts for one line, once. Hermes may then open its own approval window, which expires after about five minutes. Recognition catches slips; it is not a sandbox. With `sudo` Hermes can read any file, and the list of secret files is not complete.
+All task commands and results stay in the agreed visible pane. No hidden diagnostics. Any write, including preparation, needs separate approval **before Hermes types it**, even if you will press Enter.
+
+**Reads run without a question.** In Debug and Teaching the guard submits diagnostics it recognizes without asking, also with `sudo`, for example `sudo journalctl`. If `sudo` asks for a password, type it in the terminal, never in chat.
+
+**Everything else needs your yes.** For anything else, such as a restart, an unfamiliar tool or a known secret file like `/etc/shadow`, Hermes shows you the exact line and asks first, with **Yes** and **No** to click or free text. Each yes counts for one line, once. Hermes may then open its own approval window, which expires after about five minutes. Recognition catches slips; it is not a sandbox. With `sudo` Hermes can read any file, and the list of secret files is not complete.
 
 The GIFs illustrate the chat and terminal side by side using local lab output. They are not recordings of a live operator or a production system. Each mode includes a practice exercise.
 
@@ -119,7 +127,7 @@ If setup or typing was interrupted, an outstanding keyboard claim is not permiss
 
 ### After a gateway restart
 
-A replaced pod ends its local terminals but leaves the session records. Hermes reports the changed host and refuses input. Once the old pod is confirmed gone and you approve, Hermes takes over the register and clears each ended session. Check remote logins separately.
+A replaced pod ends its local terminals but leaves the session records. The next reservation takes over the register and clears them, without a question. This relies on only one gateway pod running at a time, as the installer deploys it. Check remote logins separately.
 
 ## Finish and verify logout
 
