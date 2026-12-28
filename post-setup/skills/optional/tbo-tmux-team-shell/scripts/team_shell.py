@@ -35,6 +35,8 @@ USAGE = {
     'init': ((0,), ''), 'status': ((0,), ''), 'stop-all': ((0,), ''), 'rehost': ((1,), 'REVISION'),
     'reserve': ((3,), 'NAME TASK operator|agent'), 'bind': ((1,), 'NAME'),
     'handoff': ((2,), 'NAME debug|teaching|manual'), 'mode': ((2,), 'NAME debug|teaching|manual|observe'),
+    'speed': ((2,), 'NAME 1-1000  (milliseconds per character, default 30)'),
+    'wait': ((2,), 'NAME 1-30  (whole seconds before Enter, default 2)'),
     'prompt': ((1,), 'NAME'), 'attend': ((2,), 'NAME REVISION  with {"prompt":"lab$ "} on stdin'),
     'claim': ((3,), 'NAME DRIVER auto|manual'), 'type': ((1, 2, 3), 'NAME [DRIVER] auto|manual' + PACKET),
     'submit': ((2,), 'NAME CLAIM'), 'read': ((1, 2), 'NAME [COUNT]'),
@@ -58,12 +60,13 @@ HINTS = {
     'marker_present': 'A control marker was typed in the shell. Treat it as Stop.',
     'root_prompt': 'Root prompts are not supported. The operator logs in as an ordinary user.',
     'unsafe_prompt': 'The operator needs an empty Bash prompt ending in $.',
-    'too_early': 'Wait two seconds after typing, then submit again.',
+    'too_early': 'The agreed wait before Enter is not over. See wait in status, then submit again.',
     'claim_invalid': 'This turn is over. Check status; never replay.',
     'claim_expired': 'This turn is over. Check status; never replay.',
     'stopped': 'Stop is active. Only explicit handback in chat permits resume, then handoff.',
     'stale_revision': 'Use the current revision from status.',
-    'inventory_unresolved': 'Another session is unknown or unregistered. Resolve it in status first.',
+    'inventory_unresolved': 'Another session is unknown or unregistered, see status. A reservation of your own '
+                            'that nobody joined: cancel NAME REVISION. Otherwise ask the operator.',
     'host_changed': 'The pod or host was replaced. See rehost.',
 }
 
@@ -73,9 +76,14 @@ def alias(value):
     return value
 
 
+def pace(value, limit):
+    return re.fullmatch('[1-9][0-9]{0,3}', value) and int(value) <= limit
+
+
 def usage(action, *args):
     counts, call = USAGE.get(action, ((), None))
-    known = {'reserve': lambda: args[2] in ('operator', 'agent'),
+    known = {'speed': lambda: pace(args[1], 1000), 'wait': lambda: pace(args[1], 30),
+             'reserve': lambda: args[2] in ('operator', 'agent'),
              'type': lambda: len(args) == 1 or args[-1] in ('auto', 'manual')}
     if len(args) not in counts or not known.get(action, lambda: True)():
         error = Refused('usage')
@@ -98,6 +106,8 @@ def check_file(fd):
 
 
 # Which kind of turn each agreed mode permits. Observe permits none.
+# Milliseconds per character and seconds before Enter, unless the session agreed otherwise.
+DELAY, WAIT = 30, 2
 MODES = {'debug': 'auto', 'teaching': 'auto', 'manual': 'manual', 'observe': None}
 
 
@@ -107,12 +117,14 @@ def validate(db):
             and isinstance(db['sessions'], dict) and len(db['sessions']) <= 32)
     for key, row in db['sessions'].items():
         alias(key)
-        require(set(row) - {'pair', 'attended', 'floor', 'mode', 'seen', 'shown', 'moved', 'prompt', 'fresh'}
+        require(set(row) - {'pair', 'attended', 'floor', 'mode', 'seen', 'shown', 'moved', 'prompt', 'fresh', 'delay', 'wait'}
                 == {'task', 'closer', 'identity', 'state', 'claim', 'checked'})
         require(row.get('mode', 'debug') in MODES and row.get('moved', True) is True
                 and row.get('fresh', True) is True)
         require(type(row.get('shown', 0)) is int and row.get('shown', 0) >= 0)
         require(re.fullmatch('[a-f0-9]{64}', row.get('prompt', '0' * 64)))
+        for field, limit in (('delay', 1000), ('wait', 30)):
+            require(type(row.get(field, 1)) is int and 1 <= row.get(field, 1) <= limit)
         seen = row.get('seen', [0, 2, 2])
         require(isinstance(seen, list) and len(seen) == 3 and all(type(n) is int and n >= 0 for n in seen))
         if 'pair' in row:
@@ -639,7 +651,8 @@ def inventory(reg, db):
     report = {}
     for key, row in db['sessions'].items():
         item = dict(task=row['task'], closer=row['closer'], guard=row['state'],
-                    hasClaim=row['claim'] is not None, state='unknown')
+                    hasClaim=row['claim'] is not None, state='unknown',
+                    delay=row.get('delay', DELAY), wait=row.get('wait', WAIT))
         report[key] = item
         item.update({field: row[field] for field in ('mode', 'moved') if field in row})
         if 'attended' in row:
@@ -668,6 +681,7 @@ def reconciled(reg, db):
 
 
 SECOND = 1_000_000_000
+SUBMIT_WINDOW = 28 * SECOND
 
 
 def verify(reg, db, server, row, prompt, suffix, boundary=None, everything=True):
@@ -732,6 +746,7 @@ def type_line(reg, server, packet, typed):
             row = db['sessions'][server.name]
             claim = own_claim(row, packet['claim'], 'typing' if index else 'claimed')
             auto = claim['mode'] == 'auto'
+            pause = row.get('wait', WAIT)
             if not index:
                 check_text(text, 'attended' in row)
                 require('fresh' not in row or text == IDENTITY, 'identity_first')
@@ -750,7 +765,7 @@ def type_line(reg, server, packet, typed):
                 continue  # Release lock and recheck Stop and ownership on every sample.
             boundary = observed
             require(len(prompt + text) < server.cursor[2] - 1, 'line_too_long')
-            remaining = (len(text) - index) * speed * 1_000_000 + (2 * SECOND if auto else 0)
+            remaining = (len(text) - index) * speed * 1_000_000 + (pause * SECOND if auto else 0)
             now = time.monotonic_ns()
             require(now + remaining < claim['expires'], 'claim_expired')
             if index < len(text):
@@ -761,8 +776,9 @@ def type_line(reg, server, packet, typed):
                 echo_deadline = time.monotonic_ns() + speed * 1_000_000 + SECOND
             else:
                 if auto:
-                    claim.update(digest=fingerprint(prompt + text, row, server, boundary), ready=now + 2 * SECOND,
-                                 expires=min(claim['expires'], now + 30 * SECOND))
+                    ready = now + pause * SECOND
+                    claim.update(digest=fingerprint(prompt + text, row, server, boundary), ready=ready,
+                                 expires=min(claim['expires'], ready + SUBMIT_WINDOW))
                     row['state'] = 'pending'
                 else:
                     row.update(state='idle', claim=None)
@@ -772,7 +788,7 @@ def type_line(reg, server, packet, typed):
     result = {'submitted': False, 'pending': auto, 'resultVerified': False, 'knownRead': known_read(text),
               'feedback': [] if auto else ['enter_pressed', 'correction']}
     if auto:
-        result.update(claim=packet['claim'], next=f'submit {server.name} {packet["claim"]}')
+        result.update(claim=packet['claim'], wait=pause, next=f'submit {server.name} {packet["claim"]}')
     return result
 
 
@@ -958,8 +974,8 @@ def acquire(reg, db, server, driver, value, menu=False):
     claim = dict(driver=alias(driver), mode=kind, client=client, id=turn_id, expires=now + 120 * SECOND)
     if menu:
         claim.update(key=value, digest=menu_digest(server, row, value, client))
-        now = time.monotonic_ns()
-        claim.update(ready=now + 2 * SECOND, expires=now + 30 * SECOND)
+        ready = time.monotonic_ns() + row.get('wait', WAIT) * SECOND
+        claim.update(ready=ready, expires=ready + SUBMIT_WINDOW)
     else:
         # Rows before this turn are settled. Later checks and reads start here.
         row['shown'] = server.scan(row)
@@ -997,12 +1013,12 @@ def turn(reg, action, name, *args):
         return press(reg, server, packet)
     if args:
         *driver, value = args
-        packet.setdefault('delay', 30)
         require(isinstance(packet.get('text'), str)
                 and set(packet) <= {'text', 'delay', 'prompt', 'approved'}, 'bad_packet')
         try:
             with reg.locked() as db:
                 row = db['sessions'][name]
+                packet.setdefault('delay', row.get('delay', DELAY))
                 packet['claim'] = acquire(reg, db, server, *(driver or ['hermes']), value)
                 if 'prompt' not in packet:
                     # Only the prompt pinned at handoff may be filled in, never pending input.
@@ -1131,6 +1147,9 @@ def main(root, action='', *args):
                 require(value in MODES)
                 require(row['claim'] is None, 'claim_active')
                 row['mode'] = value
+            elif action in ('speed', 'wait'):
+                require(row['claim'] is None, 'claim_active')
+                row['delay' if action == 'speed' else 'wait'] = int(rest[0])
             elif action == 'handoff':
                 result = handoff(reg, db, server, *rest)
             elif action == 'prompt' and not rest:

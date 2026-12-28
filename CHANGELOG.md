@@ -2,9 +2,13 @@
 
 ## Unreleased
 
-- [Team Shell 0.6.1](docs/MANUAL_TEAM_SHELL.md): start in four steps, with one “ready” as handoff. Fewer and shorter guard calls, so that smaller models can follow them: `reserve` returns the operator's join command, `handoff` replaces four steps, `type` needs only the line, `submit` only the claim, and `read` waits for the prompt. Refusals explain the correct call. After two refusals Hermes stops instead of typing around the guard. Close all sessions before upgrading.
+## v0.9.1 — Simpler Team Shell
 
-- Team Shell: update the printable [German](docs/TEAM_SHELL_DE.pdf) and [English](docs/TEAM_SHELL_EN.pdf) sheets. They now cover the emergency brake, `#stop-hermes all`, approval of individual lines and the supported SSH prompt. `docs/team_shell_sheets.py` renders both.
+- [Team Shell 0.6.2](docs/MANUAL_TEAM_SHELL.md): set the time before automatic Enter with `#wait-hermes` (1–30 seconds, default 2), like the typing speed with `#speed-hermes`. The guard keeps both for the session, also after Stop.
+
+- Team Shell 0.6.1: start in four steps, with one “ready” as handoff. Fewer and shorter guard calls, so that smaller models can follow them: `reserve` returns the operator's join command, `handoff` replaces four steps, `type` needs only the line, `submit` only the claim, and `read` waits for the prompt. Refusals explain the correct call. After two refusals Hermes stops instead of typing around the guard. After each handoff the guard accepts only the host, user and system check first. Close all sessions before upgrading. (#64)
+
+- Team Shell: update the printable [German](docs/TEAM_SHELL_DE.pdf) and [English](docs/TEAM_SHELL_EN.pdf) sheets. They now cover the emergency brake, `#stop-hermes all`, approval of individual lines and the supported SSH prompt, the shorter start and both pace settings. `docs/team_shell_sheets.py` renders them. (#63, #64)
 
 ## v0.9.0 — Persona imports, Team Shell and Hermes 1.1.1 compatibility
 

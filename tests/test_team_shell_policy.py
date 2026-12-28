@@ -495,13 +495,13 @@ IDENTITY = 'hostname && id -un && uname -s'
 class Simple(Policy):
     """The short path: every call can be copied from the previous answer."""
 
-    def hand_over(self):
+    def hand_over(self, wait=2):
         self.call('handoff', 'logs', 'debug')
-        self.identify()
+        self.identify(wait)
 
-    def identify(self):
+    def identify(self, wait=2):
         turn = self.call('type', 'logs', 'auto', data={'text': IDENTITY, 'delay': 1})
-        time.sleep(2)
+        time.sleep(wait)
         self.call('submit', 'logs', turn['claim'])
         self.assertEqual(self.call('read', 'logs')['lines'][3], 'Linux')
 
@@ -560,6 +560,59 @@ class Simple(Policy):
         self.call('type', 'logs', 'auto', data={'text': 'id'}, deny='mode_mismatch')
         self.call('type', 'logs', 'manual', data={'text': 'id'}, deny='identity_first')
         self.call('type', 'logs', 'manual', data={'text': IDENTITY})
+
+    def test_pace_is_kept_for_the_session(self):
+        self.start()
+        self.assertEqual((self.guard()['delay'], self.guard()['wait']), (30, 2))
+        self.call('speed', 'logs', '60')
+        self.call('wait', 'logs', '4')
+        self.hand_over(wait=4)
+        for _ in range(2):  # Stop and a new handoff keep the agreed pace.
+            begin = time.monotonic()
+            turn = self.call('type', 'logs', 'auto', data={'text': 'echo ' + 'x' * 25})
+            typed = time.monotonic()
+            self.assertGreater(typed - begin, 30 * .06)
+            self.assertEqual(turn['wait'], 4)
+            time.sleep(2.5)
+            self.assertIn('wait', self.call('submit', 'logs', turn['claim'], deny='too_early')['hint'])
+            time.sleep(max(0, typed + 4 - time.monotonic()))
+            self.call('submit', 'logs', turn['claim'])
+            self.call('read', 'logs')
+            self.call('stop', 'logs')
+            self.assertEqual((self.guard()['delay'], self.guard()['wait']), (60, 4))
+            self.call('resume', 'logs', str(self.call('status')['revision']))
+            self.hand_over(wait=4)
+
+    def test_shorter_wait_and_one_line_override(self):
+        self.start()
+        self.call('wait', 'logs', '1')
+        self.call('speed', 'logs', '200')
+        self.hand_over(wait=1)
+        begin = time.monotonic()
+        turn = self.call('type', 'logs', 'auto', data={'text': 'uptime', 'delay': 1})
+        self.assertLess(time.monotonic() - begin, 1)
+        self.call('submit', 'logs', turn['claim'], deny='too_early')
+        time.sleep(1)
+        self.call('submit', 'logs', turn['claim'])
+        self.assertEqual(self.guard()['delay'], 200)
+
+    def test_pace_limits(self):
+        self.call('reserve', 'logs', 'audit', 'operator')
+        self.call('wait', 'logs', '3')  # may be agreed before the operator joins
+        for action, values in (('speed', ('0', '1001', '30.5', '-1', 'fast', '030', '')),
+                               ('wait', ('0', '31', '1.5', '-2', 'reset', '02', ''))):
+            for value in values:
+                with self.subTest(action=action, value=value):
+                    self.assertIn(action + ' NAME', self.call(action, 'logs', value, deny='usage')['hint'])
+        self.call('wait', 'nobody', '3', deny='unknown_session')
+        self.assertEqual((self.guard()['delay'], self.guard()['wait']), (30, 3))
+
+    def test_pace_is_fixed_during_a_claim(self):
+        self.start()
+        self.hand_over()
+        self.call('type', 'logs', 'auto', data={'text': 'uptime', 'delay': 1})
+        for action in ('speed', 'wait'):
+            self.call(action, 'logs', '1', deny='claim_active')
 
     def test_read_waits_for_the_command(self):
         self.start()

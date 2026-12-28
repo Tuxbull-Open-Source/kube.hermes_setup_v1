@@ -6,10 +6,10 @@ A lightweight Kubernetes installer for the official Hermes Agent 1.x image and i
 
 ## Quick start
 
-For a **new installation**, check the [prerequisites](#prerequisites) first. Run the scripts as your normal user. The guides on `main` can describe changes not yet published. If the tag below is unavailable, use the [latest published release](https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1/releases/latest). This example pins [installer v0.9.0](https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1/releases/tag/v0.9.0), not the Hermes application image.
+For a **new installation**, check the [prerequisites](#prerequisites) first. Run the scripts as your normal user. The guides on `main` can describe changes not yet published. If the tag below is unavailable, use the [latest published release](https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1/releases/latest). This example pins [installer v0.9.1](https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1/releases/tag/v0.9.1), not the Hermes application image.
 
 ```sh
-git clone --branch v0.9.0 --depth 1 https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1.git
+git clone --branch v0.9.1 --depth 1 https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1.git
 cd kube.hermes_setup_v1
 ./configure.sh
 ./maintenance.sh skill manage --initial  # Optional: edit the first-install selection offline
