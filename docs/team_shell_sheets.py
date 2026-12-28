@@ -11,7 +11,7 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen.canvas import Canvas
 
-VERSION = 'v0.6.1'
+VERSION = 'v0.6.2'
 FONTS = Path('/usr/share/fonts/truetype/dejavu')
 INK, GREEN, RED = Color(.078, .192, .29), Color(0, .42, .404), Color(.592, .173, .125)
 ROSE, MIST, RULE = Color(.996, .941, .914), Color(.929, .961, .965), Color(.576, .718, .714)
@@ -43,7 +43,7 @@ SHEETS = {
         auto=('Automatisches Enter nur in Debug und Teaching', [
             'Hermes sendet nur erkannte Lesebefehle selbst ab, zum Beispiel df, ss oder systemctl status.',
             'Alles andere, auch sudo, braucht vor dem Tippen dein OK für genau diese Zeile.',
-            'Nach dem Tippen mindestens 2 Sekunden warten, dann Zeile und Kontext erneut prüfen.',
+            'Nach dem Tippen wartet Hermes mindestens 2 s (einstellbar) und prüft die Zeile erneut.',
             'Bei Abweichung stoppen. Kein automatischer Moduswechsel. Die Erkennung ist keine Sandbox.']),
         switch=('Host wechseln und die Tastatur wieder übergeben', [
             'Sende vor dem Wechsel #stop-hermes im Chat. Warte auf die Bestätigung.',
@@ -52,8 +52,8 @@ SHEETS = {
             '„Angemeldet“ allein genügt nicht. Schreib „bereit“, um die Tastatur zu übergeben.']),
         chat=('Im Chat steuern und sicher beenden', [
             'Assistent öffnen   /   Hilfe lesen   /   Sitzungen und Zuständigkeit prüfen   /   Pausieren und erklären',
-            '#speed-hermes 100   ·   1–1000 ms pro Zeichen. #speed-hermes reset setzt auf 30 ms zurück.',
-            'Alle Befehle im Chat senden. In der gemeinsamen Shell wirkt jeder davon als Stopp.',
+            '#speed-hermes 100: ms pro Zeichen (1–1000).  #wait-hermes 3: Sekunden bis Enter (1–30).',
+            'Mit reset zurück auf 30 ms und 2 s. Alles im Chat senden: In der Shell wirkt es als Stopp.',
             'Nach Abbruch gemeinsam klären, wer tippen darf und was lief. Keine automatische Freigabe.',
             'Jobs prüfen, innere Logins zuerst beenden, dann abmelden. Hermes prüft das Ende in tmux.',
             'Trennen ist kein Abmelden. Nur auf Wunsch offen lassen: Die Sitzung bleibt dir zugeordnet.'])),
@@ -82,7 +82,7 @@ SHEETS = {
         auto=('Automatic Enter in Debug and Teaching only', [
             'Hermes submits only read commands it recognizes, such as df, ss or systemctl status.',
             'Anything else, including sudo, needs your approval of that exact line before typing.',
-            'After typing, Hermes waits at least 2 seconds and rechecks line and context.',
+            'After typing, Hermes waits at least 2 s (adjustable) and rechecks line and context.',
             'It stops on any change. No automatic mode switch. Recognition is not a sandbox.']),
         switch=('Switch hosts and hand the keyboard back', [
             'Before switching, send #stop-hermes in chat. Wait for acknowledgment.',
@@ -91,8 +91,8 @@ SHEETS = {
             'Selecting Logged in is not enough. Write “ready” to hand over the keyboard.']),
         chat=('Chat controls and logout', [
             'Open wizard   /   Read quick guide   /   Check sessions and owners   /   Pause for an explanation',
-            '#speed-hermes 100   ·   1–1000 ms per character. #speed-hermes reset restores 30 ms.',
-            'Send all controls in chat. In the shared shell every one of them acts as Stop.',
+            '#speed-hermes 100: ms per character (1–1000).  #wait-hermes 3: seconds before Enter (1–30).',
+            'Use reset for 30 ms and 2 s. Send controls in chat: in the shell they act as Stop.',
             'After interruption, agree who may type and what ran. A claim is never released automatically.',
             'Check jobs, exit nested logins first, then log out. Hermes verifies closure in tmux.',
             'Detaching is not logging out. Sessions kept open on request stay your responsibility.'])),

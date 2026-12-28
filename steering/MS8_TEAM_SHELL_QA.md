@@ -2,9 +2,20 @@
 
 [Requirements and release gates](MS8_TEAM_SHELL.md) · [Manual](../docs/MANUAL_TEAM_SHELL.md) · [Catalog QA](SKILLS_QA.md)
 
+## Skill 0.6.2 — installer base `98bdb59`
+
+**Candidate, not installed or released.** Same environment as 0.6.1.
+
+- 79 guard tests passed, none skipped, including the loopback OpenSSH session. Full suite: 891 tests, 4 skipped, no failures. The four new cases failed against 0.6.1 first.
+- New cases: speed and wait survive Stop and a new handoff, early Enter is refused, limits and malformed values, no change during a turn, and a one-line speed override.
+- Model rehearsal as for 0.6.1. With 60 ms and 4 seconds requested, the first wording was followed in one of three runs. After moving the step before the join message all four runs set both values; one of them was cut off by the time limit. Enter followed 5.9 to 7.5 seconds after typing, including model response time. Three further runs with the defaults finished normally.
+- One rehearsal failed because a terminal left over from the cut-off run occupied the same register path. The guard reported it as untracked and refused input as intended.
+- Both A4 sheets were rendered and visually inspected. Physical print quality was not tested.
+- The operator reported a successful session with installed 0.6.1. Not tested: 0.6.2 with an operator, on a real target host or as a fresh installation.
+
 ## Skill 0.6.1 — installer base `51b9bee`
 
-**Candidate, not installed or released.** Linux, tmux 3.5a, Python 3.13 and Paramiko 5.1.0, disposable servers and synthetic data.
+Published in PR #64. Linux, tmux 3.5a, Python 3.13 and Paramiko 5.1.0, disposable servers and synthetic data.
 
 - Cause: in an operator session a smaller local model failed on unexplained refusals, removed an empty register and finally typed around the stopped guard with `tmux send-keys`. Typing speed, approval and Stop did not apply to those lines.
 - 75 guard tests passed, none skipped, including the loopback OpenSSH session. Full suite: 887 tests, 4 skipped, no failures.

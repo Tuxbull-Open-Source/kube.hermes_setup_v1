@@ -1,6 +1,6 @@
 # Team Shell: who types and who presses Enter?
 
-**v0.6.1** · [A4 quick reference in English](TEAM_SHELL_EN.pdf) · [A4 auf Deutsch](TEAM_SHELL_DE.pdf)
+**v0.6.2** · [A4 quick reference in English](TEAM_SHELL_EN.pdf) · [A4 auf Deutsch](TEAM_SHELL_DE.pdf)
 
 Share one dedicated tmux pane with Hermes. Choose **Debug** for an investigation, **Teaching** to learn each step, **Observe** to keep the keyboard, or **Manual Enter** to review every line before you run it.
 
@@ -23,7 +23,7 @@ Hermes asks the first three together and skips what you have already said. Answe
 
 ### Connect privately, then hand over
 
-Before upgrading or rolling back, close dedicated sessions with the current guard and verify the inventory. Do not replace the helper under an active writer or delete the register. Version 0.6.1 reads older registers. Older versions cannot read entries that 0.6.1 has used.
+Before upgrading or rolling back, close dedicated sessions with the current guard and verify the inventory. Do not replace the helper under an active writer or delete the register. Version 0.6.2 reads older registers. Older versions cannot read entries that 0.6.2 has used.
 
 Remote driving needs a direct SSH connection to an ordinary Bash account whose prompt ends in `$`. Root prompts are refused.
 
@@ -35,7 +35,7 @@ Before you write **ready**, check that you are watching the intended pane, that 
 
 In **Debug** and **Teaching**, the [guard](../post-setup/skills/optional/tbo-tmux-team-shell/references/helper.md) pins the attended pane, client and foreground process after handoff. Hermes runs authorized reads automatically in local Bash or through [your existing interactive SSH session](../post-setup/skills/optional/tbo-tmux-team-shell/references/session-setup.md#remote-execution) with a verified `/usr/bin/ssh` client. The local client cannot prove remote identity. The first visible command compares hostname, user and OS with the agreed target before task diagnostics. A mismatch stops the session.
 
-Typing defaults to **30 ms per character**. After typing, Hermes waits **at least 2 seconds**, then rechecks the exact line, prompt, attachment and pinned context before submitting in a separate step. A changed context, unexpected prompt, loss of attendance or failed check means **no more keys**, not a switch to Manual Enter. Resolve the discrepancy together and explicitly hand back control before resuming.
+Typing defaults to **30 ms per character**. After typing, Hermes waits **at least 2 seconds** before Enter. Change both for the session with `#speed-hermes` and `#wait-hermes`. The guard enforces them; the model's own response time comes on top. Before Enter it rechecks the exact line, prompt, attachment and pinned context before submitting in a separate step. A changed context, unexpected prompt, loss of attendance or failed check means **no more keys**, not a switch to Manual Enter. Resolve the discrepancy together and explicitly hand back control before resuming.
 
 All task commands and results stay in the agreed visible pane. No hidden diagnostics. Any write, including preparation, needs separate approval **before Hermes types it**, even if you will press Enter. In Debug and Teaching the guard submits only diagnostics it recognizes. For anything else, such as `sudo` or an unfamiliar tool, Hermes shows you the exact line and asks first. Recognition catches slips; it is not a sandbox.
 
@@ -102,9 +102,10 @@ The GIFs illustrate the chat and terminal side by side using local lab output. T
 
 | Send in chat | Result |
 | --- | --- |
-| `#help-hermes` · `#status-hermes` | Show the [quick manual](../post-setup/skills/optional/tbo-tmux-team-shell/references/manual.md) or check sessions, ownership, mode and speed. Neither grants control. |
+| `#help-hermes` · `#status-hermes` | Show the [quick manual](../post-setup/skills/optional/tbo-tmux-team-shell/references/manual.md) or check sessions, ownership, mode, speed and wait. Neither grants control. |
 | `#setup-hermes` · `#mode-hermes` | Open setup or just the mode selector. `#mode-hermes reset` selects Debug. |
 | `#speed-hermes 100` · `#speed-hermes reset` | Set milliseconds per character (1–1000) or restore 30 ms. Speed does not change the Enter policy. |
+| `#wait-hermes 3` · `#wait-hermes reset` | Set the seconds between the last character and automatic Enter (1–30) or restore 2. The setting lasts for the session, also after Stop. |
 | `#explain-hermes` | Pause for an explanation. |
 | `#stop-hermes` · `#stop-hermes all` | Stop further input in this session or in every tracked session. Wait for acknowledgment. |
 | `#continue-hermes` | After Stop, explicitly hand back control in chat and request resume. Stop invalidates the SSH handoff. Hermes pins the clean prompt again and verifies the target. Reconnecting alone does not resume input. |

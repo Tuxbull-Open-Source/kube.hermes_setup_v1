@@ -1,7 +1,7 @@
 ---
 name: tbo-tmux-team-shell
 description: Use for shared tmux sessions, teaching and guided debugging.
-version: 0.6.1
+version: 0.6.2
 ---
 # Team Shell
 
@@ -41,7 +41,14 @@ Take a little time for the last one: if symptom, target or limits are unclear, a
 python3 -I -B SCRIPT reserve web1 web503 operator
 ```
 
-Now send one ordinary chat message and end your turn; no form, no question. It contains task, mode and target in one line, then the returned `join` command in its own block, then in the operator's language:
+Reserve exactly once. If the operator asked for another pace, for example `#speed-hermes 60` or `#wait-hermes 3`, set it now, before the message:
+
+```sh
+python3 -I -B SCRIPT speed web1 60   # milliseconds per character, 1-1000, default 30
+python3 -I -B SCRIPT wait web1 3     # whole seconds before Enter, 1-30, default 2
+```
+
+Now send one ordinary chat message and end your turn; no form, no question. It contains task, mode, target and pace (“30 ms, Enter after 2 s” unless changed) in one line, then the returned `join` command in its own block, then in the operator's language:
 
 > Run this command in the terminal and wait for the green bar. Log in to the target inside it as an ordinary user, type `clear`, then write **ready** here. With that you hand me the keyboard for Debug.
 
@@ -63,14 +70,16 @@ python3 -I -B SCRIPT type web1 auto <<'EOF'
 EOF
 ```
 
-At least two seconds later, in a separate call, with the `claim` from the answer:
+After the agreed wait (`wait` in the answer, default 2 seconds), in a separate call, with the `claim` from the answer:
 
 ```sh
 python3 -I -B SCRIPT submit web1 CLAIM
 python3 -I -B SCRIPT read web1
 ```
 
-After each handoff the guard accepts only the line above first. Compare host, user and system with the agreed target and stop on a mismatch. `read` waits up to ten seconds for the prompt. Inside the JSON write `"` as `\"`. For a line that needs approval, show it, ask, then add `"approved":true`. Manual Enter uses `manual` instead of `auto` and never `submit`. Type at **30 ms per character**; add `"delay":N` only for another agreed speed.
+After each handoff the guard accepts only the line above first. Compare host, user and system with the agreed target and stop on a mismatch. `read` waits up to ten seconds for the prompt. Inside the JSON write `"` as `\"`. For a line that needs approval, show it, ask, then add `"approved":true`. Manual Enter uses `manual` instead of `auto` and never `submit`.
+
+**Pace.** Lines are typed at **30 ms per character** and Enter follows after at least **2 seconds**. `#speed-hermes N` and `#wait-hermes N` change this at any time with the two calls from step 3. Set each once; the guard keeps it for the session.
 
 Details when needed: [wizard](references/session-wizard.md), [setup and handoff](references/session-setup.md), [guard and refusals](references/helper.md).
 
@@ -87,7 +96,7 @@ Prefer explicit instructions, then agreed settings, then clear task cues. Never 
 | **Observe** | Operator / operator | Chat advice only, from agreed visible evidence or sanitized excerpts. Never type, probe or connect. One suggested command per fenced block. Offer a summary; save nothing without approval. |
 | **Manual Enter** | Hermes / operator | Type only the agreed line, never an action key. After every full line open the [confirmation menu](references/controls.md#manual-enter) and verify what actually ran. |
 
-The guard enforces the recorded mode. In Debug and Teaching it submits recognized reads; any other line needs the operator's approval for that exact line. [Supported menus](references/helper.md#guarded-menu-navigation) work the same way. Submission is always a separate call at least two seconds after typing.
+The guard enforces the recorded mode. In Debug and Teaching it submits recognized reads; any other line needs the operator's approval for that exact line. [Supported menus](references/helper.md#guarded-menu-navigation) work the same way. Submission is always a separate call after the agreed wait.
 
 ## Finish
 

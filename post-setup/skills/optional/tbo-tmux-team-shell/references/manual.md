@@ -14,7 +14,7 @@ On any help request show this compact reference in the user's language, includin
 
 ```text
 #help-hermes             Show this manual
-#status-hermes           List registered sessions, ownership, state, mode and speed
+#status-hermes           List registered sessions, ownership, state, mode, speed and wait
 #setup-hermes            Open the wizard
 #mode-hermes             Choose mode interactively
 #mode-hermes teaching    Explain before and after each visible read; continue
@@ -25,6 +25,9 @@ On any help request show this compact reference in the user's language, includin
 #speed-hermes            Choose typing speed interactively
 #speed-hermes 30         Set delay (1–1000 ms per character)
 #speed-hermes reset      Restore 30 ms
+#wait-hermes             Choose the time before Enter interactively
+#wait-hermes 3           Set seconds before automatic Enter (1–30)
+#wait-hermes reset       Restore 2 seconds
 #stop-hermes             Hands off as soon as detected
 #stop-hermes all         The same for every tracked session
 #continue-hermes         Request handback; confirm in chat after a stop
@@ -47,7 +50,7 @@ On any help request show this compact reference in the user's language, includin
 
 **Scrollback:** `Ctrl+B`, then `[`; leave with `Q`. In a running application `Q` may quit it.
 
-**Safety:** Automatic Enter waits at least two seconds. Stop wins, without a timing guarantee. Writes need specific approval; a root prompt is not approval.
+**Safety:** Automatic Enter waits at least two seconds unless you set another time with `#wait-hermes`. Stop wins, without a timing guarantee. Writes need specific approval; a root prompt is not approval.
 
 ## Print handoff
 

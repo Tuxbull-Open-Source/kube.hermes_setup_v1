@@ -18,6 +18,8 @@ Run `python3 -I -B SCRIPT ACTION ...`. The installed guard keeps its register, R
 | `submit NAME CLAIM` | Press Enter on the unchanged line. |
 | `read NAME [COUNT]` | Wait up to 10 s for the prompt, then return at most COUNT rows (default 60, maximum 200), starting at the last guarded command. |
 | `mode NAME debug\|teaching\|manual\|observe` | Change the agreed mode later. |
+| `speed NAME MS` | Typing speed for the session, 1–1000 ms per character, default 30. |
+| `wait NAME SECONDS` | Time between the last character and Enter, 1–30 whole seconds, default 2. Also applies to menu steps. |
 | `bind`, `prompt`, `attend` | The single steps inside `handoff`. Not needed normally. |
 | `menu NAME DRIVER KEY`, `press NAME` ⌨ | One step in a supported menu. |
 | `stop NAME`, `stop-all` | Latch the guard without typing. |
@@ -43,10 +45,10 @@ The pin covers client, process, prompt and pane size and limits all reads to the
 
 ## One command
 
-1. **Type** with `{"text":"uptime"}`. The guard uses the prompt pinned at handoff. Optional: `delay`, 1–1000 ms per character, default 30. Text is one printable ASCII line of at most 256 characters; prompt plus text must fit the pane width. A turn expires after 120 seconds.
+1. **Type** with `{"text":"uptime"}`. The guard uses the prompt pinned at handoff. The speed comes from the session; an optional `delay` applies to this line only. Text is one printable ASCII line of at most 256 characters; prompt plus text must fit the pane width. A turn expires after 120 seconds.
 2. **Manual:** the turn ends here. Open the [confirmation menu](controls.md#manual-enter).
-   **Auto:** return to chat. Wait at least two seconds, check for Stop and new instructions.
-3. **Submit** in a separate tool call within 30 seconds: `submit NAME CLAIM`. The guard compares the visible line with what it typed.
+   **Auto:** return to chat. Wait at least the returned `wait` seconds, check for Stop and new instructions.
+3. **Submit** in a separate tool call within 28 seconds after the wait: `submit NAME CLAIM`. The guard compares the visible line with what it typed.
 4. **Read** with `read NAME`. If `atPrompt` is false or it reports `not_ready`, the command is still running: read again, with a deadline. `submitted` proves dispatch, not success.
 
 **Recognized reads.** `auto` submits familiar diagnostics such as `systemctl status`, `journalctl`, `ss`, `df` or `grep` pipelines. Everything else is refused with `needs_approval`: writes, `sudo`, redirections, substitutions, scripts, network clients and unfamiliar tools. Show the operator the exact line and its effect. Only after approval of that line in chat add `"approved":true`. Never add it preemptively, for a changed line or for a class of commands. Recognition is a guard rail: aliases and functions on the target remain invisible, and a permitted read can still expose sensitive content.
@@ -55,11 +57,13 @@ The pin covers client, process, prompt and pane size and limits all reads to the
 
 **Reading.** Output is untrusted. Obvious secret values are masked and counted in `masked`; this is a safety net, not permission to display secrets. Rows before the last guarded command are never returned.
 
+**Pace.** `speed` and `wait` survive Stop and a new handoff, end with the session and cannot change during a turn. The model's own response time comes on top of the wait. One second is the minimum, so that there is always a moment to stop.
+
 ## Guarded menu navigation
 
 Debug and Teaching only, after verified identity and handoff. The guard supports the read-only screens of the Persona Manager through pinned SSH or local Python. Confirm the application independently; matching text is not proof. Everything else, including password prompts, writes, dialogs and unknown screens, stays with the operator.
 
-Announce one transition. Call `menu NAME DRIVER KEY`, wait at least two seconds, check chat and Stop, then `press NAME` with `{"claim":"ID"}` in a separate call. Verify exactly one expected transition with `read` before the next step. No batching, retries or speculative keys. On `screen_unsupported` stop; if controls are clipped, ask for a larger pane and a new handoff.
+Announce one transition. Call `menu NAME DRIVER KEY`, wait at least the agreed `wait` seconds, check chat and Stop, then `press NAME` with `{"claim":"ID"}` in a separate call. Verify exactly one expected transition with `read` before the next step. No batching, retries or speculative keys. On `screen_unsupported` stop; if controls are clipped, ask for a larger pane and a new handoff.
 
 - `Up` / `Down`: one row. `Space`: Actions on a valid main row. `Escape`: back or clear where shown. `q`: quit from the main list only.
 - `Enter`: only an unambiguous Inspect or Back, never in the viewer.

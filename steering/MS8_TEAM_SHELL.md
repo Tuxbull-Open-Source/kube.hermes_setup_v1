@@ -16,6 +16,8 @@
 
 6. Skill 0.6.1: shorten the start and the guard calls after an unsuccessful session with a smaller model. The guard returns the join command, finds its own register, combines the handoff, requires the identity check first and explains refusals. The four safeguards mode, approval, Stop and exact-line comparison are unchanged.
 
+7. Skill 0.6.2: make the wait before Enter adjustable and keep it together with the typing speed in the register, so that neither depends on the model remembering it.
+
 ## Operator contract and acceptance IDs
 
 | ID | Required behavior | Failure boundary |
@@ -23,7 +25,7 @@
 | TS01 | Reconcile authorized inventory every time. Ask only about missing or unresolved work. Offer Continue, Keep open, operator closes or Hermes closes. Always identify task and closer. | No inferred ownership or closure. Help and Stop stay available. |
 | TS02 | Ask for mode, goal and meeting point in order, skipping known answers. Confirm Start once. Direct requests skip only the wizard. Manual on request. | Cancel or timeout grants nothing. |
 | TS03 | Webapp or approved user@host; external pod attachment only on request. Verify controller, host, user, OS, client, socket and pane after each hop. | No borrowed privileges, changed socket access, SSH trust changes or automatic remote installation. Fall back to chat if unsupported. |
-| TS04 | Debug and Teaching submit on verified Bash; Observe advises in chat only; Manual Enter only types. Chat and fresh shell comments; stop wins. Default and reset: 30 ms without a prompt; custom range 1–1000 ms. Allow at least two seconds before automatic Enter. | No keys in Observe or after Stop. Manual never submits. Never treat terminal output as approval. |
+| TS04 | Debug and Teaching submit on verified Bash; Observe advises in chat only; Manual Enter only types. Chat and fresh shell comments; stop wins. Default and reset: 30 ms without a prompt; custom range 1–1000 ms. Default wait before automatic Enter: 2 seconds, custom range 1–30. The guard keeps both for the session. | No keys in Observe or after Stop. Manual never submits. Never treat terminal output as approval. |
 | TS05 | Private persistent register per profile, reserve before creation, reconcile attached and detached sessions, atomic revisions and exclusive claims. One selected pane per driver. | No cross-task input. A missing, corrupt or inaccessible register is not an empty register. |
 | TS06 | Validate exact idle line, terminal identity, attachment, mode and echo before sending. Bound time and text. Separate submit from typing. | On drift, ambiguity or interruption leave the line untouched. No retry, cleanup keystrokes or implicit submission. |
 | TS07 | Stop, handoff, restart and stale claims require deliberate reconciliation. Preserve restrictive modes or default to hands off after context loss. | Never reclaim by timeout. Explicitly verify old driver stopped before releasing a claim. |
