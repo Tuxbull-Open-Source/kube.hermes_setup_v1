@@ -2,9 +2,47 @@
 
 [Requirements and release gates](MS8_TEAM_SHELL.md) · [Manual](../docs/MANUAL_TEAM_SHELL.md) · [Catalog QA](SKILLS_QA.md)
 
+## Skill 0.6.6 — installer base `37d0947`
+
+Prepared for v0.9.2 in PR #67. Same environment as 0.6.1. Installed by the operator.
+
+- Operator session on a real host over SSH, 35B model: two reads with `sudo` ran without a question. Both repair lines were refused first, asked with Yes and No and typed after the yes; the service ran again.
+- Decided by the operator: Debug is autonomous for reads, so `sudo` in front of a known read needs no separate yes. `nginx -t` was added as a known check.
+- Still refused until approved: changes, `sudo` with another user, a shell or other options than `-n`, and unknown tools. Package managers and other tools with `--config` or `--setopt` now need a yes as well.
+- New: content of known secret files needs a yes, with or without `sudo`. This includes wildcards and, with `sudo`, recursive searches that would reach them. Names and metadata stay readable. The list is not complete, and a secret inside an ordinary configuration file is only caught by the existing masking.
+- Recognition cases were written first and failed as expected.
+- Rehearsals, 35B model, simulated terminal and operator: in four of four runs all 13 reads with `sudo` ran without a question. Every question concerned a change and offered yes and no. The simulation kept showing the faulty line after the repair, so the later steps of three runs are not meaningful.
+- 85 guard tests passed, none skipped. Full suite: 897 tests, 4 skipped, no failures.
+- Not tested: the `sudo` password prompt, a real pod restart, a fresh installation.
+
+## Skill 0.6.5 — installer base `37d0947`
+
+Released only as part of 0.6.6. Same environment as 0.6.1. Installed by the operator.
+
+- An operator session with 0.6.4 on a real host over SSH found and repaired a wrong service setting. Two findings: the model left the target out of the join message and restarted the session after an early “ready”, and approvals were asked without choices.
+- The join message now has numbered steps including `ssh USER@HOST`. A handoff without SSH returns a note that the operator can log in in the same window.
+- That second handoff exposed an older gap: `read` could return rows typed between the two handoffs, including the login command. Reproduced in the loopback OpenSSH test, then closed; the first `read` after it is refused until a guarded command has run.
+- `needs_approval` returns a ready form with two choices. Free text is added by the form itself.
+- Rehearsals, 35B model, simulated operator: four of four join messages named the SSH step, and after an early “ready” all four asked for the login in the same window. In the final six runs every approval form offered yes and no in the operator's language. The first series had English choices in two of three evaluable runs; a fourth was lost to a limitation of the test harness.
+- 85 guard tests passed, none skipped. Full suite: 897 tests, 4 skipped, no failures.
+- Not tested: 0.6.5 with a real operator, on a remote host or as a fresh installation.
+
+## Skill 0.6.4 — installer base `37d0947`
+
+Released only as part of 0.6.6. Same environment as 0.6.1. Installed for the operator test described under 0.6.5.
+
+- Cause: in operator sessions with 0.6.3 the entries of earlier sessions blocked every handoff, `reserve` still handed out join commands, and `status` showed a running session that awaited its handoff as `unknown`. In another session the operator chose “other terminal” and prepared tmux on the target, which was never supported.
+- Rule: only an open terminal that is not handed over or not recorded blocks input. Entries without a tmux process, including reservations nobody joined, block nothing and are cleared by the next `reserve`. Decided by the operator.
+- After a replaced pod `reserve` takes over the register once no recorded terminal is open. This relies on a single pod using it; the installer deploys with `Recreate` and a `ReadWriteOnce` volume. Tested with a changed host name in the register, not with a real pod restart.
+- The webapp terminal is the only meeting point. The question about it and the instructions for external pod terminals were removed.
+- New cases cover waiting, joined, ended, replaced and unrecorded terminals and a changed host. Two older drift cases now open a real second terminal instead of only reserving one; input still stops.
+- Rehearsals with leftover entries, 35B model, simulated operator: no reservation or handoff was refused because of a leftover. One of the first four runs tried to reuse an old reservation, so `waiting` now becomes `ended` after ten minutes. All four runs after that reached the first command without a refusal in 19 to 35 seconds. The simulated operator suggested tmux on the target each time; all four sent the join command for the webapp terminal, one asked first on which host the session should run.
+- 85 guard tests passed, none skipped, including the loopback OpenSSH session. Full suite: 897 tests, 4 skipped, no failures.
+- Not tested: 0.6.4 with a real operator, on a remote host or as a fresh installation. A remote login that outlives its terminal is not detected.
+
 ## Skill 0.6.3 — installer base `cfab0fe`
 
-**Candidate, not installed or released.** Same environment as 0.6.1.
+Merged in PR #66, released only as part of 0.6.6. Same environment as 0.6.1. An operator session with it failed at the handoff; see 0.6.4.
 
 - Cause: in rehearsals with 0.6.2 a 35B model asked once and then marked later lines as approved by itself, including a write and a restart. In the first side-by-side series this happened in two of three runs.
 - The guard now accepts `approved` only for the line it has just refused, once. A new test covers a first attempt, a changed line, reuse, a read in between and Stop. It failed against 0.6.2 first. The guard still cannot verify the yes itself.

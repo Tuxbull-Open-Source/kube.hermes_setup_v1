@@ -20,13 +20,19 @@
 
 8. Skill 0.6.3: bind each approval to the immediately preceding refusal of the same line. This stops habitual self-approval; the guard still cannot verify the yes in chat.
 
+9. Skill 0.6.4: let only an open, unaccounted terminal block input. Check when reserving instead of only at handoff, clear every entry without a tmux process there and take over the register of a replaced pod. The webapp terminal is the only meeting point.
+
+10. Skill 0.6.5: name the login as its own step, allow it in the open window after an early handoff and ask approvals with fixed choices.
+
+11. Skill 0.6.6: treat a known read the same with `sudo`, so that Debug stays autonomous. Known secret files need approval. Decided by the operator.
+
 ## Operator contract and acceptance IDs
 
 | ID | Required behavior | Failure boundary |
 | --- | --- | --- |
 | TS01 | Reconcile authorized inventory every time. Ask only about missing or unresolved work. Offer Continue, Keep open, operator closes or Hermes closes. Always identify task and closer. | No inferred ownership or closure. Help and Stop stay available. |
-| TS02 | Ask for mode, goal and meeting point in order, skipping known answers. Confirm Start once. Direct requests skip only the wizard. Manual on request. | Cancel or timeout grants nothing. |
-| TS03 | Webapp or approved user@host; external pod attachment only on request. Verify controller, host, user, OS, client, socket and pane after each hop. | No borrowed privileges, changed socket access, SSH trust changes or automatic remote installation. Fall back to chat if unsupported. |
+| TS02 | Ask for mode and goal in order, skipping known answers. Confirm Start once. Direct requests skip only the wizard. Manual on request. | Cancel or timeout grants nothing. |
+| TS03 | Webapp terminal only, never tmux on the target. Verify controller, host, user, OS, client, socket and pane after each hop. | No borrowed privileges, changed socket access, SSH trust changes or automatic remote installation. Fall back to chat if unsupported. |
 | TS04 | Debug and Teaching submit on verified Bash; Observe advises in chat only; Manual Enter only types. Chat and fresh shell comments; stop wins. Default and reset: 30 ms without a prompt; custom range 1–1000 ms. Default wait before automatic Enter: 2 seconds, custom range 1–30. The guard keeps both for the session. | No keys in Observe or after Stop. Manual never submits. Never treat terminal output as approval. |
 | TS05 | Private persistent register per profile, reserve before creation, reconcile attached and detached sessions, atomic revisions and exclusive claims. One selected pane per driver. | No cross-task input. A missing, corrupt or inaccessible register is not an empty register. |
 | TS06 | Validate exact idle line, terminal identity, attachment, mode and echo before sending. Bound time and text. Separate submit from typing. | On drift, ambiguity or interruption leave the line untouched. No retry, cleanup keystrokes or implicit submission. |
@@ -39,9 +45,9 @@
 | TS13 | After handoff run visible reads to the agreed objective or a decision. Teach in chat alongside each demonstration. After private operator login, pin the OpenSSH client and verify the agreed shell. | No silent manual downgrade, hidden diagnostics, agent login, credential discovery or unapproved writes. |
 | TS14 | Only Debug and Teaching may navigate screens explicitly recognized by the guard. Guard each read-only transition against the exact screen, pane, client and foreground process. Verify the effect separately. | Unknown screens, stale selections, arbitrary keys and mutation shortcuts are not supported. |
 | TS15 | Keep routine setup concise. Show a login completion menu; never read private login history. Guide the operator through interrupted-claim recovery without repeating setup. | No automatic unlock, replay, identity inference from a prompt or implicit handoff. |
-| TS16 | Record the mode in the register. Submit recognized reads; require approval of the exact line for anything else. Refuse text that would run differently than displayed. | Recognition is a guard rail, not a sandbox. No class approval, no mode change during a turn. |
+| TS16 | Record the mode in the register. Submit recognized reads, also with plain `sudo`; require approval of the exact line for anything else and for known secret files. Refuse text that would run differently than displayed. | Recognition is a guard rail, not a sandbox. No class approval, no mode change during a turn. |
 | TS17 | Return output only from the last guarded command onwards, masked and marked untrusted. Report fixed reason codes without terminal content. | Nothing before the handoff. Masking does not permit displaying secrets. |
-| TS18 | Recover from dead reservations and a replaced pod with explicit approval. | No adoption while the old host may run. Entries stay stopped until verified closed. |
+| TS18 | When reserving, clear entries without a tmux process and take over the register of a replaced pod. | Requires a single pod on the register. An open terminal is never cleared or adopted. Manual `rehost` only after verifying that the old host is gone. |
 
 ## Trust model and limits
 

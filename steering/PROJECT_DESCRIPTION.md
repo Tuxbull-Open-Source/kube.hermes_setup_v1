@@ -484,8 +484,8 @@ in full-screen and line modes. This refactoring does not block MS7.
 ## MS8-02 — Team Shell
 
 Optional guided tmux sessions with explicit keyboard handoff, private inventory,
-parallel tasks and verified closeout. Skill 0.5.0 supports attended SSH and guarded read-only menu steps,
-defaults to 30 ms and tracks explicit retention. See [requirements, safeguards and delivery
+parallel tasks and verified closeout. The skill supports attended SSH, autonomous recognized reads
+and guarded read-only menu steps, clears ended sessions and tracks explicit retention. See [requirements, safeguards and delivery
 plan](MS8_TEAM_SHELL.md) and [acceptance evidence](MS8_TEAM_SHELL_QA.md).
 The protocol is not a background service or a grant of host access.
 

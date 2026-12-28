@@ -23,7 +23,7 @@ Goal: understand recent installs on an authorized RPM-based host.
 - **Spam trainer:** distinguish the scheduled run from its success counters, and examined from learned counts. Do not read messages or start training.
 - **Linux service:** begin with consumer impact and scoped state. No restart under investigative authority.
 - **Ambiguous destination:** “Which exact host do you mean?” Wait. No search. After handoff compare the first identity result with the answer, not with the prompt.
-- **Approval for one line:** “The next step needs `sudo postqueue -p`. It only lists the queue but uses elevated rights. Run exactly this line?” Approval covers this line once.
+- **Approval for one line:** “The next step is `sudo systemctl restart postfix`. Mail delivery pauses for a few seconds. Run exactly this line?” Approval covers this line once.
 
 ## Protocol acceptance rehearsal
 

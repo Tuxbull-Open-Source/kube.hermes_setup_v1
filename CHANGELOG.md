@@ -2,7 +2,19 @@
 
 ## Unreleased
 
-- [Team Shell 0.6.3](docs/MANUAL_TEAM_SHELL.md): the guard accepts an approval only for the line it has just refused, and once. Before, a model could mark later lines as approved without asking. Hermes now also stops searching once the cause is clear and repeats the failed operation after a repair. **After installing or upgrading, set the [input lock](post-setup/skills/optional/tbo-tmux-team-shell/references/helper.md#input-lock) once;** the guard reports if it is missing. Close all sessions before upgrading.
+## v0.9.2 — Team Shell: clearer start, autonomous reads
+
+[Team Shell 0.6.6](docs/MANUAL_TEAM_SHELL.md) replaces 0.6.2:
+
+- **Clearer start.** The shared session always runs in the webapp terminal; the question about the meeting point is gone. The join message lists the login as its own step with `ssh USER@HOST`. If you say “ready” too early, log in in the same window instead of starting over. (#67)
+- **Cleans up by itself.** Records without a running tmux process no longer block anything and are cleared with the next reservation, also after a pod restart. A terminal that is still open is named before you log in. (#67)
+- **Debug and Teaching read without asking, also with `sudo`,** for example `sudo journalctl`. `nginx -t` runs without a question as well. Changes, other users and shells still need a yes. (#67)
+- **Approvals to click.** Hermes shows the exact line with Yes and No. The guard accepts each yes only for the line it has just refused, and once. Before, a model could mark later lines as approved without asking. (#66, #67)
+- **Better protected content.** Known secret files such as `/etc/shadow`, private keys or `.env` need a yes, with or without `sudo`. The list is not complete. Output from before a new handoff, such as your login command, can no longer be read. (#67)
+- **Straighter repairs.** Hermes stops searching once the cause is clear and repeats the failed operation after a repair. (#66)
+- The manual and the printable [German](docs/TEAM_SHELL_DE.pdf) and [English](docs/TEAM_SHELL_EN.pdf) sheets are updated.
+
+**After installing or upgrading, set the [input lock](post-setup/skills/optional/tbo-tmux-team-shell/references/helper.md#input-lock) once.** The guard reports if it is missing. Close all sessions before upgrading; versions before 0.6.3 cannot read entries used by newer ones.
 
 ## v0.9.1 — Simpler Team Shell
 

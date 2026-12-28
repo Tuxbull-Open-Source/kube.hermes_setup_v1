@@ -11,7 +11,7 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen.canvas import Canvas
 
-VERSION = 'v0.6.3'
+VERSION = 'v0.6.6'
 FONTS = Path('/usr/share/fonts/truetype/dejavu')
 INK, GREEN, RED = Color(.078, .192, .29), Color(0, .42, .404), Color(.592, .173, .125)
 ROSE, MIST, RULE = Color(.996, .941, .914), Color(.929, .961, .965), Color(.576, .718, .714)
@@ -25,9 +25,9 @@ SHEETS = {
             'Alle Sitzungen: #stop-hermes all. Weiter erst nach erneuter Übergabe: #continue-hermes.',
             '**Notbremse:** ins Terminal klicken, dann Ctrl+B, danach D. Getrennt tippt Hermes nichts mehr.']),
         start=('Sitzung starten', [
-            'Drei Fragen: Was machen wir? Wo treffen wir uns? Was ist auf welchem Host zu tun?',
-            'Dann Hermes’ Befehl im Terminal ausführen und auf die grüne Leiste warten.',
-            'Erst darin privat am Ziel anmelden. Hermes liest und tippt dabei nichts.',
+            'Zwei Fragen: Was machen wir? Was ist auf welchem Host zu tun?',
+            'Dann Hermes’ Befehl im Webapp-Terminal ausführen, nie am Ziel. Auf die grüne Leiste warten.',
+            'Im selben Fenster privat anmelden: ssh BENUTZER@HOST. Hermes liest und tippt dabei nichts.',
             'Fernziel: direktes SSH, normales Bash-Konto, Prompt endet mit $. Root (#) geht nicht.',
             'clear tippen, Eingabezeile leer lassen, dann im Chat „bereit“ schreiben: Hermes übernimmt.',
             'Hermes prüft danach Host, Benutzer und System mit einem sichtbaren Befehl.']),
@@ -42,7 +42,7 @@ SHEETS = {
             'Hermes prüft die tatsächliche Ausführung und Ausgabe, auch nach deinen Änderungen.']),
         auto=('Automatisches Enter nur in Debug und Teaching', [
             'Hermes sendet nur erkannte Lesebefehle selbst ab, zum Beispiel df, ss oder systemctl status.',
-            'Alles andere, auch sudo, braucht vor dem Tippen dein OK für genau diese Zeile.',
+            'Auch mit sudo. Alles andere braucht vor dem Tippen dein OK für genau diese Zeile.',
             'Nach dem Tippen wartet Hermes mindestens 2 s (einstellbar) und prüft die Zeile erneut.',
             'Bei Abweichung stoppen. Kein automatischer Moduswechsel. Die Erkennung ist keine Sandbox.']),
         switch=('Host wechseln und die Tastatur wieder übergeben', [
@@ -64,9 +64,9 @@ SHEETS = {
             'All sessions: #stop-hermes all. Resume only after a new handoff: #continue-hermes.',
             '**Emergency brake:** click into the terminal, press Ctrl+B, then D. Detached, Hermes cannot type.']),
         start=('Start a session', [
-            'Three questions: What are we doing? Where do we meet? What is to be done, on which host?',
-            'Then run the command Hermes sends in the terminal and wait for the green bar.',
-            'Only then log in privately, inside it. Hermes neither reads nor types meanwhile.',
+            'Two questions: What are we doing? What is to be done, on which host?',
+            'Then run Hermes’ command in the webapp terminal, never on the target. Wait for the green bar.',
+            'In the same window log in privately: ssh USER@HOST. Hermes neither reads nor types meanwhile.',
             'Remote target: direct SSH, ordinary Bash account, prompt ending in $. Root (#) is refused.',
             'Type clear, leave the command line empty, then write “ready” in chat: Hermes takes over.',
             'Hermes then verifies host, user and system with one visible command.']),
@@ -81,7 +81,7 @@ SHEETS = {
             'Hermes verifies what actually ran and checks the output, including any edits you made.']),
         auto=('Automatic Enter in Debug and Teaching only', [
             'Hermes submits only read commands it recognizes, such as df, ss or systemctl status.',
-            'Anything else, including sudo, needs your approval of that exact line before typing.',
+            'Also with sudo. Anything else needs your approval of that exact line before typing.',
             'After typing, Hermes waits at least 2 s (adjustable) and rechecks line and context.',
             'It stops on any change. No automatic mode switch. Recognition is not a sandbox.']),
         switch=('Switch hosts and hand the keyboard back', [

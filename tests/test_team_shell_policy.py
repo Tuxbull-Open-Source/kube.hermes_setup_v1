@@ -51,6 +51,19 @@ sed -n 1,20p /etc/hosts
 /usr/bin/uptime
 lvs --noheadings
 apt list --installed
+sudo id
+sudo -n journalctl -u nginx -n 30 --no-pager
+sudo journalctl -u nginx --no-pager | grep -i 'failed password' | tail -5
+sudo tail -50 /var/log/nginx/error.log
+sudo tail -n 5 /var/log/nginx/*.log
+sudo ss -tlnp
+sudo grep -rn listen /etc/nginx
+sudo ls -la /root/.ssh /etc/ssl/private
+sudo stat /etc/shadow
+sudo cat /etc/passwd /etc/ssh/ssh_host_rsa_key.pub
+sudo postqueue -p
+sudo nginx -t
+nginx -t
 '''.strip().splitlines()
 
 REVIEW = r'''
@@ -60,7 +73,60 @@ systemctl -q restart nginx
 systemctl -p ActiveState restart nginx
 systemctl --type service restart
 systemctl -H other status nginx
-sudo id
+sudo
+sudo -i
+sudo -s
+sudo -u postgres id
+sudo -nu postgres id
+sudo sudo id
+sudo X=1 id
+sudo bash -c id
+sudo sed -i s/a/b/ /etc/hosts
+sudo systemctl restart nginx
+sudo cp a b
+sudo journalctl --rotate
+sudo find / -delete
+sudo tail /var/log/x | sudo tee /etc/hosts
+sudo dnf --setopt=pluginpath=/tmp/x list
+sudo dnf --config=/tmp/x list
+sudo nginx
+sudo nginx -s reload
+sudo nginx -t -c /tmp/x
+sudo nginx -T
+sudo cat /etc/shadow
+sudo cat /etc//shadow-
+sudo cat /etc/{hosts,shadow}
+sudo cat /etc/sh*
+sudo cat /etc/s?adow
+sudo cat /etc/[s]hadow
+sudo getent shadow
+cd /etc && sudo cat gshadow
+sudo cat /root/.ssh/id_ed25519
+sudo cat /root/.ssh/*
+sudo cat /etc/ssh/ssh_host_rsa_key
+sudo cat /etc/ssl/private/site.pem
+sudo head /etc/letsencrypt/live/x/privkey.pem
+sudo cat /srv/app/.env
+sudo cat /srv/app/.env.production
+sudo cat /srv/app/.e*
+sudo cat /proc/1/environ
+sudo cat /run/secrets/db
+sudo grep -r password /etc
+sudo grep -R x /
+sudo grep -rn x
+sudo grep --recursive x .
+sudo grep --dereference-r x /root
+sudo grep -d recurse x /etc
+sudo cat /dev/sda
+cd /etc && sudo cat sh*
+sudo grep -r x /home/bob
+sudo grep -r x /etc/nginx/..
+sudo grep -r x /etc/nginx ssl
+sudo du --files0-from=/etc/shadow
+sudo find -files0-from /etc/shadow
+cat /etc/shadow
+cat ~/.ssh/id_rsa
+cat .env
 bash -c id
 echo x > /tmp/f
 echo x >>/tmp/f
@@ -267,6 +333,7 @@ class Policy(unittest.TestCase):
         self.start()
         refused = self.call('type', 'logs', 'driver', 'auto', data=self.turn('touch made'), deny='needs_approval')
         self.assertIs(refused['typed'], False)
+        self.assertIn('"choices":["Yes","No"]', refused['hint'])
         self.assertEqual(self.screen(), 'lab$')
         self.assertEqual(self.guard()['guard'], 'idle')
         self.call('type', 'logs', 'driver', 'auto', data=self.turn('touch made', approved='yes'),
@@ -444,6 +511,93 @@ class Policy(unittest.TestCase):
         (self.root / 'other.sock').write_text('note')
         self.call('reserve', 'other', 'audit', 'operator', deny=True)
         self.assertTrue((self.root / 'other.sock').exists())
+
+    def state(self, name):
+        return self.call('status')['sessions'][name]['state']
+
+    def open_two(self):
+        self.mux('two', 'new-session', '-d', '-s', 'two', '/bin/bash', '--noprofile', '--norc', '-i')
+        self.addCleanup(self.mux, 'two', 'kill-server', check=False)
+
+    def test_only_an_open_terminal_blocks(self):
+        self.start()
+        self.call('reserve', 'two', 'audit', 'operator')
+        self.assertEqual(self.state('two'), 'waiting')
+        self.run_line('echo WAITING')  # nothing runs for it, so it blocks nobody
+        path = self.root / 'inventory.json'
+        db = json.loads(path.read_text())
+        db['sessions']['two']['checked'] -= 600
+        path.write_text(json.dumps(db))
+        self.assertEqual(self.state('two'), 'ended')  # nobody joined within ten minutes
+        self.open_two()
+        self.assertEqual(self.state('two'), 'joined')
+        for args in (('reserve', 'three', 'audit', 'operator'), ('claim', 'logs', 'driver', 'auto')):
+            hint = self.call(*args, deny='inventory_unresolved')['hint']
+            self.assertIn('two (joined)', hint)
+            self.assertIn(f'tmux -S {self.root}/two.sock attach', hint)
+        self.mux('two', 'kill-server')
+        time.sleep(.3)
+        self.assertEqual(self.state('two'), 'ended')
+        self.run_line('echo ENDED')
+
+    def test_reserve_clears_entries_without_a_terminal(self):
+        self.start()
+        self.call('reserve', 'two', 'audit', 'operator')
+        self.open_two()
+        for name in ('logs', 'two'):  # one handed over before, one never
+            self.mux(name, 'kill-server')
+        time.sleep(.3)
+        before = (self.root / 'inventory.json').read_bytes()
+        self.assertEqual((self.state('logs'), self.state('two')), ('ended', 'ended'))
+        self.assertEqual((self.root / 'inventory.json').read_bytes(), before)  # status only reads
+        self.assertTrue((self.root / 'two.sock').exists())
+        # The name of an ended session is free again, and so is a reservation nobody joined.
+        self.assertEqual(self.call('reserve', 'logs', 'audit', 'operator')['cleared'], ['logs', 'two'])
+        self.assertFalse((self.root / 'two.sock').exists())
+        self.assertEqual(self.call('reserve', 'logs', 'audit', 'operator')['cleared'], ['logs'])
+        self.assertEqual(list(self.call('status')['sessions']), ['logs'])
+
+    def test_reserve_keeps_open_and_replaced_terminals(self):
+        self.start()
+        self.assertNotIn('cleared', self.call('reserve', 'two', 'audit', 'operator'))
+        self.assertEqual(self.state('logs'), 'attached')
+        self.mux('logs', 'kill-server')
+        time.sleep(.2)
+        self.mux('logs', 'new-session', '-d', '-s', 'logs')  # replaced under the same path
+        self.assertEqual(self.state('logs'), 'unknown')
+        self.assertIn('logs (unknown)', self.call('reserve', 'three', 'audit', 'operator',
+                                                  deny='inventory_unresolved')['hint'])
+        self.assertIn('logs', self.call('status')['sessions'])
+
+    def test_late_join_of_a_cleared_reservation_is_named(self):
+        self.call('reserve', 'two', 'audit', 'operator')
+        self.call('reserve', 'logs', 'audit', 'operator')
+        self.open_two()
+        self.assertEqual(self.call('status')['untracked'], 1)
+        hint = self.call('reserve', 'three', 'audit', 'operator', deny='inventory_unresolved')['hint']
+        self.assertIn('two (no entry)', hint)
+        self.assertIn(f'tmux -S {self.root}/two.sock attach', hint)
+
+    def test_reserve_takes_over_after_a_replaced_pod(self):
+        self.start()
+        self.claim('auto')
+        path = self.root / 'inventory.json'
+
+        def move():
+            db = json.loads(path.read_text())
+            db['host'] = 'gateway-old-pod'
+            path.write_text(json.dumps(db))
+        move()
+        self.call('reserve', 'two', 'audit', 'operator', deny='host_changed')  # its terminal is open here
+        self.assertEqual(json.loads(path.read_text())['host'], 'gateway-old-pod')
+        self.mux('logs', 'kill-server')
+        time.sleep(.3)
+        self.assertEqual(self.state('logs'), 'ended')
+        self.assertEqual(self.call('reserve', 'two', 'audit', 'operator')['cleared'], ['logs'])
+        self.assertNotIn('hostChanged', self.call('status'))
+        self.call('cancel', 'two', str(self.call('status')['revision']))
+        move()
+        self.call('reserve', 'two', 'audit', 'operator')  # an empty register is taken over as well
 
     def test_replaced_pod(self):
         self.start()

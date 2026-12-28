@@ -280,13 +280,19 @@ class TeamShell(unittest.TestCase):
         self.assertNotIn('CANARY728', str(result))
         self.assertEqual(self.screen().splitlines()[-1], 'lab$')
 
+    def drift(self):
+        """Another registered terminal opens while a turn is active."""
+        self.call('reserve', 'drift', 'demo', 'agent')
+        self.mux('drift', 'new-session', '-d', '-s', 'drift')
+        self.addCleanup(self.mux, 'drift', 'kill-server', check=False)
+
     def test_inventory_drift_before_enter(self):
         self.start()
         data = self.packet(self.claim('auto'))
         self.call('type', 'logs', data=data)
-        self.call('reserve', 'drift', 'demo', 'agent')
+        self.drift()
         time.sleep(2)
-        self.call('submit', 'logs', data['claim'], deny=True)
+        self.call('submit', 'logs', data['claim'], deny='inventory_unresolved')
         self.assertEqual(self.screen(), 'lab$ printf OK')
 
     def test_inventory_drift_during_typing(self):
@@ -298,7 +304,7 @@ class TeamShell(unittest.TestCase):
                 if self.screen() == 'lab$ a':
                     break
                 time.sleep(.025)
-            self.call('reserve', 'drift', 'demo', 'agent')
+            self.drift()
             self.assertEqual(job.result().returncode, 2)
         self.assertEqual(self.screen(), 'lab$ a')
 
@@ -372,6 +378,12 @@ class TeamShell(unittest.TestCase):
         self.start()
         self.mux('extra', 'new-session', '-d', '-s', 'extra')
         self.addCleanup(self.mux, 'extra', 'kill-server', check=False)
+        self.assertEqual(self.call('status')['untracked'], 1)
+        self.call('claim', 'logs', 'driver', 'auto', deny='inventory_unresolved')
+        self.mux('extra', 'kill-server')
+        plain = ['tmux', '-S', str(self.root / 'logs'), '-f', '/dev/null']  # like an entry, but not its socket
+        subprocess.run([*plain, 'new-session', '-d'], env=self.env, check=True, timeout=3)
+        self.addCleanup(subprocess.run, [*plain, 'kill-server'], capture_output=True)
         self.assertEqual(self.call('status')['untracked'], 1)
         self.call('claim', 'logs', 'driver', 'auto', deny='inventory_unresolved')
 

@@ -1,6 +1,7 @@
 """Cooperative Team Shell guard for dedicated Linux tmux servers. See references/helper.md."""
 import contextlib
 import fcntl
+import fnmatch
 import hashlib
 import json
 import os
@@ -49,8 +50,9 @@ HINTS = {
     'bad_packet': 'Send one JSON object on stdin, for example {"text":"uptime"}. Optional: prompt, delay (1-1000), '
                   'approved (true, only after approval of this exact line).',
     'bad_text': 'One printable ASCII line. No ! before a word, no leading ^ or ~, no control marker. Rephrase it.',
-    'needs_approval': 'Nothing was typed. Use a plain read, or ask the operator now with this exact line in the '
-                      'question. Only after the yes repeat the call with "approved":true. It counts once.',
+    'needs_approval': 'Nothing was typed. Use a plain read, or ask the operator now in the question form: '
+                      '{"questions":[{"question":"EXACT LINE","choices":["Yes","No"]}]}, '
+                      'choices in their language. Only after the yes repeat the call with "approved":true. It counts once.',
     'handoff_required': 'After explicit handback in chat run: handoff NAME MODE.',
     'identity_first': 'Nothing was typed. The first line after a handoff is exactly {"text":"' + IDENTITY + '"}. '
                       'Submit it, read it and compare host, user and system with the agreed target.',
@@ -66,9 +68,8 @@ HINTS = {
     'claim_expired': 'This turn is over. Check status; never replay.',
     'stopped': 'Stop is active. Only explicit handback in chat permits resume, then handoff.',
     'stale_revision': 'Use the current revision from status.',
-    'inventory_unresolved': 'Another session is unknown or unregistered, see status. A reservation of your own '
-                            'that nobody joined: cancel NAME REVISION. Otherwise ask the operator.',
-    'host_changed': 'The pod or host was replaced. See rehost.',
+    'server_alive': 'This terminal is still open. Ask the operator to type exit there, then repeat the call once.',
+    'host_changed': 'The pod was replaced. Reserve a new session; that takes over the register.',
 }
 
 
@@ -313,6 +314,7 @@ class Server:
         _, y, width, height, history = self.cursor
         floor = history + y
         self.line(prompt, None, floor)
+        row.pop('shown', None)  # Rows before this handoff may contain the private login.
         row.update(floor=floor, seen=[floor, width, height],
                    attended=dict(client=client, size=[width, height],
                                  prompt=digest(prompt)))
@@ -404,6 +406,17 @@ class Server:
             require(stat.S_ISSOCK(st.st_mode) and st.st_uid == os.geteuid())
             require(not self.listening(), 'server_alive')
             self.path.unlink()
+
+    def ended(self, row, here):
+        """Whether no tmux process is left for this entry. Changes nothing."""
+        if self.listening():
+            return False
+        if row['identity'] is None or 'moved' in row or not here:
+            return True  # Never started, or its process ended with the replaced pod.
+        try:
+            return start_time(row['identity'][2]) != row['identity'][3]
+        except FileNotFoundError:
+            return Path('/proc/self/stat').exists()
 
     def gone(self, ident, moved=False):
         require(ident is not None)
@@ -524,7 +537,7 @@ VERBS = {
 }
 # Command: every argument must match. Listed again in NEEDS when none is not enough.
 SHAPES = {
-    'aa-status': '--enabled', 'crontab': '-l', 'mailq': '(?!)', 'uniq': r'-[cdiu]+|-[fsw]\d+',
+    'aa-status': '--enabled', 'crontab': '-l', 'mailq': '(?!)', 'nginx': '-[tq]', 'uniq': r'-[cdiu]+|-[fsw]\d+',
     'date': r'-[IRu]\w*|--(?:iso-8601|utc|rfc-3339)(?:=\w+)?|\+.*|--date=.*',
     'dpkg': r'-[lLsS]|--(?:list|status|listfiles|search)|[^-].*',
     'firewall-cmd': r'--(?:state|permanent|(?:list|get|query|info)-[\w=-]+|zone=\w+)',
@@ -533,8 +546,38 @@ SHAPES = {
            r'scripts|configfiles|(?:qf|queryformat)=.*)|[^-].*',
     'swapon': '--show(?:=.*)?|--noheadings|--bytes|--raw', 'sysctl': r'-[an]|[a-z][\w./-]*',
 }
-NEEDS = {'aa-status': '--enabled', 'crontab': '-l', 'dpkg': '-', 'firewall-cmd': '--', 'postqueue': '-',
+NEEDS = {'aa-status': '--enabled', 'crontab': '-l', 'dpkg': '-', 'firewall-cmd': '--', 'nginx': '-t', 'postqueue': '-',
          'rpm': '-', 'swapon': '--show', 'sysctl': ''}
+
+# Files whose content needs a yes, with or without sudo. Known places only, not every private file.
+PRIVATE = re.compile(r"""(?:^|[/{,=])(?:g?shadow-?|id_(?:rsa|dsa|ecdsa|ed25519)(?:_sk)?|ssh_host_\w+_key|privkey\w*\.pem
+    |[^/]*\.(?:key|p12|pfx|jks|kdbx|keytab|env)|\.env\.[^/]*|\.(?:pgpass|my\.cnf|netrc|git-credentials|htpasswd)
+    |credentials|sasl_passwd|environ|\.\w+_history)(?:$|[,}])
+    |/(?:ssl/private|tls/private|secrets?|\.gnupg|\.aws|\.kube)/|/\.ssh/[^/]*[*?[]|/etc/kubernetes/[^/]*\.conf""", re.X)
+# Typical paths, to catch wildcards and recursive searches that would include them.
+SAMPLES = ('/etc/shadow', '/etc/gshadow', '/root/.ssh/id_rsa', '/etc/ssh/ssh_host_rsa_key', '/etc/ssl/private/site.key',
+           '/srv/app/.env', '/run/secrets/db', '/proc/1/environ')
+NAMES_ONLY = set('basename dirname find findmnt ls lsblk namei readlink realpath stat'.split())
+
+
+def shows_private(name, args, sudo):
+    """Whether a read would show a known private file. NAMES_ONLY commands show metadata, not content."""
+    if name in NAMES_ONLY:
+        return False
+    for arg in args:
+        if PRIVATE.search(arg) or re.search(r'[*?[]', arg) and any(
+                fnmatch.fnmatchcase(path if '/' in arg else os.path.basename(path), arg) for path in SAMPLES):
+            return True
+    if not sudo:
+        return False
+    paths = [arg for arg in args if not arg.startswith('-')]
+    if name in ('grep', 'egrep', 'fgrep') and any(
+            re.match('-[a-zA-Z]*[rRd]|--(?:r|dereference-|di)', arg) for arg in args):
+        # The first word is the pattern. A relative directory is unknown here.
+        return not paths[1:] or any(not path.startswith('/') or re.match(r'/home(/[^/]*)?$', os.path.normpath(path))
+                                    or any(known.startswith(os.path.normpath(path).rstrip('/') + '/') for known in SAMPLES)
+                                    for path in paths[1:])
+    return any(arg.startswith('/dev/') for arg in paths)
 
 
 def known_read(text):
@@ -544,7 +587,15 @@ def known_read(text):
     the target stay invisible. Anything unfamiliar needs approval.
     """
     parts = words(text)
-    return parts is not None and all(harmless(*part) for part in parts)
+    return parts is not None and all(allowed(part) for part in parts)
+
+
+def allowed(part):
+    """A read stays a read with sudo, but not as another user, in a shell or on a known private file."""
+    sudo = re.fullmatch('(?:/usr/bin/)?sudo', part[0]) is not None
+    if sudo:
+        part = part[2:] if part[1:2] == ['-n'] else part[1:]
+    return bool(part) and harmless(*part) and not shows_private(part[0].rsplit('/', 1)[-1], part[1:], sudo)
 
 
 def harmless(name, *args):
@@ -563,7 +614,7 @@ def harmless(name, *args):
         return True
     if name in VERBS:
         verbs, valued, alone = VERBS[name]
-        if any(re.match('--(?:host|machine|raw|connect|kube|server|token|as)|-[HM]', arg)
+        if any(re.match('--(?:host|machine|raw|connect|kube|server|token|as|config|setopt)|-[HM]', arg)
                or 'secret' in arg.lower() or (name.startswith('apt') and re.match('--?[oc]', arg)) for arg in args):
             return False
         rest = iter(args)
@@ -577,7 +628,7 @@ def harmless(name, *args):
         return (name not in NEEDS or bool(args) and args[0].startswith(NEEDS[name])) and all(
             re.fullmatch(SHAPES[name], arg) for arg in args)
     if name == 'find':
-        return not any(re.match('-(?:delete|exec|ok|fprint|fls)', arg) for arg in args)
+        return not any(re.match('-(?:delete|exec|ok|fprint|fls|files0)', arg) for arg in args)
     if name == 'sed':
         address = r'(?:\d+|\$|/[^/]*/)'
         return (len(args) >= 2 and args[0] == '-n' and not any(arg.startswith('-') for arg in args[1:])
@@ -650,7 +701,7 @@ def read_output(server, row, count):
 
 
 def inventory(reg, db):
-    report = {}
+    report, here = {}, db['host'] == os.uname().nodename
     for key, row in db['sessions'].items():
         item = dict(task=row['task'], closer=row['closer'], guard=row['state'],
                     hasClaim=row['claim'] is not None, state='unknown',
@@ -661,25 +712,53 @@ def inventory(reg, db):
             item['attended'] = True
         if 'pair' in row:
             item.update(legacy=True)
+        server = Server(reg, key)
         try:
-            server = Server(reg, key)
             if server.inspect() == row['identity']:
                 item.update(state='attached' if server.clients else 'detached', clients=server.clients,
                             pane=server.pane, checked=int(time.time()))
         except (OSError, ValueError, Refused, subprocess.SubprocessError):
             pass
-    known = {str(reg.root / (name + '.sock')) for name in report}
+        if item['state'] == 'unknown':
+            if server.ended(row, here):
+                fresh = row['identity'] is None and time.time() - row['checked'] < 600
+                item['state'] = 'waiting' if fresh and not os.path.lexists(server.path) else 'ended'
+            elif row['identity'] is None:
+                item['state'] = 'joined'
+    changed = {} if here else {'hostChanged': True}
+    return dict(revision=db['revision'], sessions=report, untracked=len(strays(reg, report)), **changed)
+
+
+def strays(reg, known):
+    """Open sockets in the register directory without an entry."""
     prefix = str(reg.root) + '/'
     addresses = (line.split(maxsplit=7)[-1] for line in Path('/proc/net/unix').read_text().splitlines()[1:])
-    extra = {p for p in addresses if p.startswith(prefix) and p not in known}
-    changed = {'hostChanged': True} if db['host'] != os.uname().nodename else {}
-    return dict(revision=db['revision'], sessions=report, untracked=len(extra), **changed)
+    return sorted({p.removeprefix(prefix) for p in addresses if p.startswith(prefix)} - {n + '.sock' for n in known})
 
 
 def reconciled(reg, db):
-    report = inventory(reg, db)
-    require(not report['untracked'] and all(s['state'] != 'unknown' for s in report['sessions'].values()),
-            'inventory_unresolved')
+    """Only a terminal that is still open and not accounted for blocks input."""
+    sessions = inventory(reg, db)['sessions']
+    blocking = [(name + '.sock', item['state']) for name, item in sessions.items() if item['state'] in ('joined', 'unknown')]
+    blocking += [(name, 'no entry') for name in strays(reg, sessions)]
+    if blocking:
+        error = Refused('inventory_unresolved')
+        error.hint = ('Still open in the webapp terminal: ' + ', '.join(f"{n.removesuffix('.sock')} ({s})" for n, s in blocking)
+                      + '. Hand over a joined session of yours, or ask the operator to type exit there. Is its window '
+                      f'gone? The operator runs: tmux -S {reg.root}/{blocking[0][0]} attach')
+        raise error
+
+
+def clear_ended(reg, db):
+    """Forget every entry without a tmux process. Take over the register of a replaced pod once none is left."""
+    here = db['host'] == os.uname().nodename
+    names = [name for name, row in db['sessions'].items() if Server(reg, name).ended(row, here)]
+    for name in names:
+        Server(reg, name).discard_dead()
+        del db['sessions'][name]
+    require(here or not db['sessions'], 'host_changed')
+    db['host'] = os.uname().nodename
+    return names
 
 
 SECOND = 1_000_000_000
@@ -1070,8 +1149,12 @@ def handoff(reg, db, server, mode):
     if 'seen' not in row:
         server.start_here(row)
     row.update(mode=mode, prompt=digest(prompt), fresh=True, checked=int(time.time()))
-    return dict(prompt=prompt, mode=mode, ssh=server.cmd == 'ssh', first=IDENTITY,
-                next=f'type {server.name} {MODES[mode]}')
+    result = dict(prompt=prompt, mode=mode, ssh=server.cmd == 'ssh', first=IDENTITY,
+                  next=f'type {server.name} {MODES[mode]}')
+    if not result['ssh']:
+        result['note'] = ('This is the local shell of the Hermes host. For a remote target type nothing: the operator runs '
+                          'ssh USER@HOST in this same window, types clear and writes ready. Then call handoff again.')
+    return result
 
 
 def stop_all(reg, db):
@@ -1134,7 +1217,7 @@ def main(root, action='', *args):
     if action == 'read':
         return read_when_ready(reg, *(args if len(args) == 2 else (*args, '60')))
     proof = private_packet() if action == 'attend' else None
-    with reg.locked(stopping=action in ('stop', 'stop-all'), foreign=action in ('status', 'rehost')) as db:
+    with reg.locked(stopping=action in ('stop', 'stop-all'), foreign=action in ('status', 'rehost', 'reserve')) as db:
         rows = db['sessions']
         if action in ('init', 'status') and not args:
             return dict(inventory(reg, db), **input_lock())
@@ -1147,8 +1230,12 @@ def main(root, action='', *args):
         if action == 'reserve':
             task, closer = rest
             alias(task)
+            cleared = clear_ended(reg, db)
             require(name not in rows, 'name_taken')
             server.discard_dead()
+            reconciled(reg, db)  # Refuse now, not after the operator has logged in.
+            if cleared:
+                result['cleared'] = cleared
             result['join'] = join_command(server)
             rows[name] = dict(task=alias(task), closer=closer, state='reserved',
                               identity=None, claim=None, checked=int(time.time()))
