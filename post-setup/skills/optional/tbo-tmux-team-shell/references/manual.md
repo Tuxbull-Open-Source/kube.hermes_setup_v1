@@ -8,7 +8,7 @@ On any help request show this compact reference in the user's language, includin
 | --- | --- |
 | Webapp (default) | Open Terminal beside chat and create or attach the [agreed dedicated session](helper.md#creating-a-session). |
 | Pod (on request) | From the management host use the verified `kubectl exec` command for the agent pod. |
-| Target | You log in privately by direct SSH from the dedicated pane, as an ordinary user with a `$` prompt. Hermes never connects for you. |
+| Target | First run the join command Hermes sends. Then log in privately by direct SSH inside that terminal (green bar with the session name), as an ordinary user with a `$` prompt. Hermes never connects for you. |
 
 **Type these in chat.** In the shared shell any marker acts as Stop until you explicitly hand back.
 
@@ -35,7 +35,7 @@ On any help request show this compact reference in the user's language, includin
 
 **Emergency brake:** click into the terminal, then press `Ctrl+B`, then `D` to detach. Outside the terminal the app may use `Ctrl+B` itself, for example for the sidebar. The guard sends nothing without your attached terminal. Typing any character into the line also stops it, but leaves that character there. Detaching is not logging out.
 
-**Remote work:** choose **Logged in**, **Stay local** or **Cancel**. Hermes neither looks nor types during login. Clear the display, leave an empty Bash prompt and hand over once. Hermes then verifies host, user and OS with one visible command.
+**Remote work:** Hermes neither looks nor types during login. Type `clear`, leave an empty Bash prompt and write **ready** in chat. That hands over the keyboard. Hermes then verifies host, user and OS with one visible command.
 
 **Debug and Teaching:** Hermes submits recognized read-only commands itself and asks first for anything else, showing the exact line.
 

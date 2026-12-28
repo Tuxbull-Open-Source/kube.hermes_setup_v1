@@ -14,6 +14,8 @@
 
 5. Skill 0.6.0: move mode, content, output and recovery rules into the guard and shorten the instructions. Deferred: an audit log, separation under another OS account, a separate file for menu recognition and removal of the retired Pair records.
 
+6. Skill 0.6.1: shorten the start and the guard calls after an unsuccessful session with a smaller model. The guard returns the join command, finds its own register, combines the handoff, requires the identity check first and explains refusals. The four safeguards mode, approval, Stop and exact-line comparison are unchanged.
+
 ## Operator contract and acceptance IDs
 
 | ID | Required behavior | Failure boundary |

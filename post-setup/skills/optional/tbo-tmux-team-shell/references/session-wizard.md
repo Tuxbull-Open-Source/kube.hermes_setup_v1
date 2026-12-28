@@ -4,29 +4,25 @@ Use the interactive question tool (`clarify` when available) with localized labe
 
 ## Questions
 
-Run the [session check](session-setup.md#required-inventory-and-closeout) first. Then ask one question at a time in this order and skip everything already answered, including choices given together in prose.
+Follow the four Start steps in SKILL.md. Ask everything still open in **one form** and skip what is already answered, including choices given together in prose. Without a form tool put the open points in one short message.
 
-1. **Mode** — “How should we work?” **Debug** (recommended, autonomous visible reads), **Teaching** (same, with explanations), **Observe** (advice only), **Manual Enter** (Hermes types; you submit). The same selector serves bare `#mode-hermes`.
-2. **Target and meeting point** — the exact target only if missing. Then “Where shall we meet?” **Webapp** (recommended) or **user@host**. For Observe agree on passive evidence instead. Do not ask for a route, account or SSH command. For a remote target state the [supported route](session-setup.md#remote-execution) once.
-3. **Goal** — for a reported fault use [fault intake](debug_linux.md#fault-intake). Otherwise ask only if unclear. Setup alone starts no diagnostics.
+1. **Mode** — “What are we doing?” **Debug** (recommended, autonomous visible reads), **Teaching** (same, with explanations), **Observe** (advice only), **Manual Enter** (Hermes types; you submit). The same selector serves bare `#mode-hermes`.
+2. **Meeting point** — “Where do we meet?” **Webapp terminal** (recommended) or another terminal. For Observe agree on passive evidence instead.
+3. **Goal and target** — “What is to be done, and on which host?” For a reported fault use [fault intake](debug_linux.md#fault-intake). One follow-up question if it is unclear. Setup alone starts no diagnostics.
 
-Never precede mode with a speed, route or handout question. Keep an explicit speed; otherwise use 30 ms. Only bare `#speed-hermes` opens its selector (30, 100, 200 or custom 1–1000).
+Never ask for a route, account or SSH command, and never add a speed or handout question. Only bare `#speed-hermes` opens its selector (30, 100, 200 or custom 1–1000).
 
-## One Start card
+## The join message
 
-At most five short rows including choices. Lead with the task and who connects. No second summary or plumbing checklist.
+There is no separate Start confirmation: answering the form agrees to private tracking of this one session, including Stop and removal after closeout. The next message contains the join command and what happens on “ready”:
 
 ```text
-Debug · Check mail queue counts only
-Webapp · mail1 · You log in privately
-You close · Hermes may update private session tracking
-After handoff: verify identity, then read counts
-Start | Edit | Help | Cancel
+Debug · web1 · find the cause of the 503, reads only
+<join command in its own block>
+Run it, wait for the green bar, log in inside it, type clear, then write: ready
 ```
 
-Adapt it to the case. Observe: advice only, no setup. Manual Enter: you submit. New session: name the setup, e.g. “Allow private tracking + Stop for lab1; remove after verified close.” The operator closes unless agreed otherwise. Recording stays off.
-
-Start grants only the listed setup and scope, never keyboard control, privileged access, writes or logout. Edit changes just the requested field. Then give one join step and wait.
+Observe: advice only, no setup. Manual Enter: you submit. The operator closes unless agreed otherwise. Nothing here grants privileged access, writes or logout. Recording stays off.
 
 ## Direct entry
 

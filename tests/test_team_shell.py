@@ -112,7 +112,7 @@ class TeamShell(unittest.TestCase):
         text = "printf '%s' 'a;b'"
         packet = self.packet(self.claim(), text)
         self.call('type', 'logs', data=packet)
-        self.call('submit', 'logs', data=packet, deny=True)
+        self.call('submit', 'logs', packet['claim'], deny=True)
         self.assertEqual(self.screen(), 'lab$ ' + text)
         self.assertNotIn(text, (self.root / 'inventory.json').read_text())
 
@@ -180,20 +180,21 @@ class TeamShell(unittest.TestCase):
         self.assertFalse(self.call('type', 'logs', data=data)['submitted'])
         self.assertEqual(self.screen(), 'lab$ echo DONE')
         self.assertNotIn('echo DONE', (self.root / 'inventory.json').read_text())
-        self.call('submit', 'logs', data=data, deny=True)
+        self.call('submit', 'logs', data['claim'], deny=True)
         self.call('type', 'logs', data=data, deny=True)
         time.sleep(2)
-        self.assertTrue(self.call('submit', 'logs', data=data)['submitted'])
-        self.call('submit', 'logs', data=data, deny=True)
+        self.assertTrue(self.call('submit', 'logs', data['claim'])['submitted'])
+        self.call('submit', 'logs', data['claim'], deny=True)
         self.assertEqual(self.screen().splitlines(), ['lab$ echo DONE', 'DONE', 'lab$'])
 
-    def test_changed_packet_same_line(self):
+    def test_changed_line_is_never_submitted(self):
         self.start()
         data = self.packet(self.claim('auto'), 'echo NEVER')
         self.call('type', 'logs', data=data)
+        self.mux('logs', 'send-keys', '-t', '%0', 'BSpace')
         time.sleep(2)
-        self.call('submit', 'logs', data=dict(data, prompt='lab$', text=' echo NEVER'), deny='context_changed')
-        self.assertEqual(self.screen(), 'lab$ echo NEVER')
+        self.call('submit', 'logs', data['claim'], deny='context_changed')
+        self.assertEqual(self.screen(), 'lab$ echo NEVE')
 
     def test_final_expiry(self):
         self.start()
@@ -231,7 +232,7 @@ class TeamShell(unittest.TestCase):
                 return point
             server.line = delayed
             with self.assertRaises(module['Refused']):
-                module['submit'](registry, server, data)
+                module['submit'](registry, server, data['claim'])
         self.assertEqual(self.screen(), 'lab$ echo NEVER')
         self.assertEqual(self.call('status')['sessions']['logs']['guard'], 'typing')
 
@@ -254,8 +255,8 @@ class TeamShell(unittest.TestCase):
         server.run = interrupted
         time.sleep(2)
         with self.assertRaises(TimeoutError):
-            module['submit'](registry, server, data)
-        self.call('submit', 'logs', data=data, deny=True)
+            module['submit'](registry, server, data['claim'])
+        self.call('submit', 'logs', data['claim'], deny=True)
         self.assertEqual(self.screen().splitlines(), ['lab$ echo ONCE', 'ONCE', 'lab$'])
 
     def test_impossible_budget(self):
@@ -279,7 +280,7 @@ class TeamShell(unittest.TestCase):
         self.call('type', 'logs', data=data)
         self.call('reserve', 'drift', 'demo', 'agent')
         time.sleep(2)
-        self.call('submit', 'logs', data=data, deny=True)
+        self.call('submit', 'logs', data['claim'], deny=True)
         self.assertEqual(self.screen(), 'lab$ printf OK')
 
     def test_inventory_drift_during_typing(self):
@@ -327,7 +328,7 @@ class TeamShell(unittest.TestCase):
         self.call('type', 'logs', data=data)
         self.call('stop', 'logs')
         time.sleep(2)
-        self.call('submit', 'logs', data=data, deny=True)
+        self.call('submit', 'logs', data['claim'], deny=True)
         self.assertEqual(self.screen(), 'lab$ echo NEVER')
         self.assertEqual(self.call('status')['sessions']['logs']['guard'], 'stopped')
 
@@ -392,7 +393,7 @@ class TeamShell(unittest.TestCase):
             self.assertEqual(result['feedback'], ['enter_pressed', 'correction'])
             self.assertFalse(result['submitted'] or result['pending'])
             self.assertTrue(self.screen().endswith('lab$ ' + text))
-            self.call('submit', 'logs', data=packet, deny=True)
+            self.call('submit', 'logs', packet['claim'], deny=True)
             # Simulate the operator editing and running the prepared line.
             self.mux('logs', 'send-keys', '-t', '%0', '_EDITED', 'Enter')
             for _ in range(40):
@@ -483,7 +484,7 @@ class TeamShell(unittest.TestCase):
                     self.assertTrue(self.call('type', 'logs', data=packet)['pending'])
                     self.assertTrue(self.screen().endswith('lab$ ' + line))
                     time.sleep(2)
-                    self.assertTrue(self.call('submit', 'logs', data=packet)['submitted'])
+                    self.assertTrue(self.call('submit', 'logs', packet['claim'])['submitted'])
                     for _ in range(120):
                         if self.screen().endswith('lab$'):
                             break

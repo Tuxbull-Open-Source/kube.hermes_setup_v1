@@ -123,7 +123,7 @@ class AttendedShell(unittest.TestCase):
         self.assertTrue(self.call('type', 'logs', data=packet)['pending'])
         self.assertTrue(self.screen().endswith('lab$ ' + line))
         time.sleep(2)
-        self.assertTrue(self.call('submit', 'logs', data=packet)['submitted'])
+        self.assertTrue(self.call('submit', 'logs', packet['claim'])['submitted'])
         self.visible(expected)
         if expected.endswith('lab$'):  # The filtered view never includes the private login.
             result = self.call('read', 'logs', '50')
@@ -222,9 +222,10 @@ class AttendedShell(unittest.TestCase):
             with shell(channel, lab.size, self.home, self.env):
                 self.visible(login + '\nlab$')
                 self.call('claim', 'logs', 'driver', 'auto', deny=True)
-                status = self.call('status')
-                self.assertEqual(self.call('prompt', 'logs'), {'prompt': 'lab$ '})
-                self.call('attend', 'logs', str(status['revision']), data={'prompt': 'lab$ '})
+                result = self.call('handoff', 'logs', 'debug')
+                self.assertEqual((result['prompt'], result['ssh']), ('lab$ ', True))
+                self.assertTrue(self.call('status')['sessions']['logs']['attended'])
+                self.command(result['first'], '\nLinux\nlab$')
                 self.call('type', 'logs', 'driver', 'auto', deny='bad_text',
                           data=dict(prompt='lab$ ', text='~.', delay=30, approved=True))
                 self.command('echo FIRST', '\nFIRST\nlab$')
@@ -260,7 +261,7 @@ class AttendedShell(unittest.TestCase):
                 rev = str(self.call('resume', 'logs', rev)['revision'])
                 self.assertNotIn('attended', self.call('status')['sessions']['logs'])
                 self.call('claim', 'logs', 'driver', 'auto', deny=True)
-                self.call('attend', 'logs', rev, data={'prompt': 'lab$ '})
+                self.command(self.call('handoff', 'logs', 'debug')['first'], '\nLinux\nlab$')
                 self.command('echo RESUMED', '\nRESUMED\nlab$')
                 rev = str(self.call('status')['revision'])
                 self.call('release', 'logs', rev)
