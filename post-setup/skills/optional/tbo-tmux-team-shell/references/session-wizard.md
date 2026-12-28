@@ -18,7 +18,9 @@ There is no separate Start confirmation: answering the form agrees to private tr
 ```text
 Debug · web1 · find the cause of the 503, reads only · 30 ms, Enter after 2 s
 <join command in its own block>
-Run it, wait for the green bar, log in inside it, type clear, then write: ready
+1. Run it in the webapp terminal and wait for the green bar
+2. In the same window: ssh USER@web1
+3. Type clear, then write here: ready
 ```
 
 Observe: advice only, no setup. Manual Enter: you submit. The operator closes unless agreed otherwise. Nothing here grants privileged access, writes or logout. Recording stays off.

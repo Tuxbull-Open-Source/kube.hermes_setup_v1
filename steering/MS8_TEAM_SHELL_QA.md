@@ -2,9 +2,21 @@
 
 [Requirements and release gates](MS8_TEAM_SHELL.md) · [Manual](../docs/MANUAL_TEAM_SHELL.md) · [Catalog QA](SKILLS_QA.md)
 
-## Skill 0.6.4 — installer base `37d0947`
+## Skill 0.6.5 — installer base `37d0947`
 
 **Candidate, not installed or released.** Same environment as 0.6.1.
+
+- An operator session with 0.6.4 on a real host over SSH found and repaired a wrong service setting. Two findings: the model left the target out of the join message and restarted the session after an early “ready”, and approvals were asked without choices.
+- The join message now has numbered steps including `ssh USER@HOST`. A handoff without SSH returns a note that the operator can log in in the same window.
+- That second handoff exposed an older gap: `read` could return rows typed between the two handoffs, including the login command. Reproduced in the loopback OpenSSH test, then closed; the first `read` after it is refused until a guarded command has run.
+- `needs_approval` returns a ready form with two choices. Free text is added by the form itself.
+- Rehearsals, 35B model, simulated operator: four of four join messages named the SSH step, and after an early “ready” all four asked for the login in the same window. In the final six runs every approval form offered yes and no in the operator's language. The first series had English choices in two of three evaluable runs; a fourth was lost to a limitation of the test harness.
+- 85 guard tests passed, none skipped. Full suite: 897 tests, 4 skipped, no failures.
+- Not tested: 0.6.5 with a real operator, on a remote host or as a fresh installation.
+
+## Skill 0.6.4 — installer base `37d0947`
+
+Not released. Same environment as 0.6.1. Installed for the operator test described under 0.6.5.
 
 - Cause: in operator sessions with 0.6.3 the entries of earlier sessions blocked every handoff, `reserve` still handed out join commands, and `status` showed a running session that awaited its handoff as `unknown`. In another session the operator chose “other terminal” and prepared tmux on the target, which was never supported.
 - Rule: only an open terminal that is not handed over or not recorded blocks input. Entries without a tmux process, including reservations nobody joined, block nothing and are cleared by the next `reserve`. Decided by the operator.

@@ -267,6 +267,7 @@ class Policy(unittest.TestCase):
         self.start()
         refused = self.call('type', 'logs', 'driver', 'auto', data=self.turn('touch made'), deny='needs_approval')
         self.assertIs(refused['typed'], False)
+        self.assertIn('"choices":["Yes","No"]', refused['hint'])
         self.assertEqual(self.screen(), 'lab$')
         self.assertEqual(self.guard()['guard'], 'idle')
         self.call('type', 'logs', 'driver', 'auto', data=self.turn('touch made', approved='yes'),

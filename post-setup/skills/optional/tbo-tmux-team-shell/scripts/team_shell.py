@@ -49,8 +49,9 @@ HINTS = {
     'bad_packet': 'Send one JSON object on stdin, for example {"text":"uptime"}. Optional: prompt, delay (1-1000), '
                   'approved (true, only after approval of this exact line).',
     'bad_text': 'One printable ASCII line. No ! before a word, no leading ^ or ~, no control marker. Rephrase it.',
-    'needs_approval': 'Nothing was typed. Use a plain read, or ask the operator now with this exact line in the '
-                      'question. Only after the yes repeat the call with "approved":true. It counts once.',
+    'needs_approval': 'Nothing was typed. Use a plain read, or ask the operator now in the question form: '
+                      '{"questions":[{"question":"EXACT LINE","choices":["Yes","No"]}]}, '
+                      'choices in their language. Only after the yes repeat the call with "approved":true. It counts once.',
     'handoff_required': 'After explicit handback in chat run: handoff NAME MODE.',
     'identity_first': 'Nothing was typed. The first line after a handoff is exactly {"text":"' + IDENTITY + '"}. '
                       'Submit it, read it and compare host, user and system with the agreed target.',
@@ -312,6 +313,7 @@ class Server:
         _, y, width, height, history = self.cursor
         floor = history + y
         self.line(prompt, None, floor)
+        row.pop('shown', None)  # Rows before this handoff may contain the private login.
         row.update(floor=floor, seen=[floor, width, height],
                    attended=dict(client=client, size=[width, height],
                                  prompt=digest(prompt)))
@@ -1108,8 +1110,12 @@ def handoff(reg, db, server, mode):
     if 'seen' not in row:
         server.start_here(row)
     row.update(mode=mode, prompt=digest(prompt), fresh=True, checked=int(time.time()))
-    return dict(prompt=prompt, mode=mode, ssh=server.cmd == 'ssh', first=IDENTITY,
-                next=f'type {server.name} {MODES[mode]}')
+    result = dict(prompt=prompt, mode=mode, ssh=server.cmd == 'ssh', first=IDENTITY,
+                  next=f'type {server.name} {MODES[mode]}')
+    if not result['ssh']:
+        result['note'] = ('This is the local shell of the Hermes host. For a remote target type nothing: the operator runs '
+                          'ssh USER@HOST in this same window, types clear and writes ready. Then call handoff again.')
+    return result
 
 
 def stop_all(reg, db):

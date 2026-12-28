@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- [Team Shell 0.6.5](docs/MANUAL_TEAM_SHELL.md): the join message lists the login as its own step with `ssh USER@HOST`. After a handoff without login you log in in the same window instead of starting over; output from before that handoff can no longer be read. Approvals are asked with Yes and No to click.
+
 - [Team Shell 0.6.4](docs/MANUAL_TEAM_SHELL.md): the guard cleans up by itself. Records without a running tmux process no longer block anything and are cleared with the next reservation, also after a pod restart. A terminal that is still open is named before you log in. The shared session now always runs in the webapp terminal; the question about the meeting point is gone.
 
 - [Team Shell 0.6.3](docs/MANUAL_TEAM_SHELL.md): the guard accepts an approval only for the line it has just refused, and once. Before, a model could mark later lines as approved without asking. Hermes now also stops searching once the cause is clear and repeats the failed operation after a repair. **After installing or upgrading, set the [input lock](post-setup/skills/optional/tbo-tmux-team-shell/references/helper.md#input-lock) once;** the guard reports if it is missing. Close all sessions before upgrading.

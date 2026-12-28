@@ -1,6 +1,6 @@
 # Team Shell: who types and who presses Enter?
 
-**v0.6.4** · [A4 quick reference in English](TEAM_SHELL_EN.pdf) · [A4 auf Deutsch](TEAM_SHELL_DE.pdf)
+**v0.6.5** · [A4 quick reference in English](TEAM_SHELL_EN.pdf) · [A4 auf Deutsch](TEAM_SHELL_DE.pdf)
 
 Share one dedicated tmux pane with Hermes. Choose **Debug** for an investigation, **Teaching** to learn each step, **Observe** to keep the keyboard, or **Manual Enter** to review every line before you run it.
 
@@ -16,7 +16,7 @@ In a fresh chat, ask for **Team Shell** or use `/tbo-tmux-team-shell` where supp
 
 1. **What are we doing?** Pick **Debug** (recommended), **Teaching**, **Observe** or **Manual Enter**.
 2. **What is to be done?** Name the host, the question and where to stop: “Find which filesystem holds `/var` on lab1; don't change anything.” Hermes asks back if this is unclear.
-3. **Run the command Hermes sends, log in, say ready.** Paste the command into the webapp terminal, before any login, and wait for the green bar with the session name. **Log in only inside this terminal:** the shared session always runs beside the chat, never on the target, and a login started elsewhere cannot be handed over. Type `clear`, then write **ready** in chat. That hands Hermes the keyboard for the chosen mode.
+3. **Run the command Hermes sends, log in, say ready.** Paste the command into the webapp terminal, before any login, and wait for the green bar with the session name. **Log in only inside this terminal:** the shared session always runs beside the chat, never on the target, and a login started elsewhere cannot be handed over. For a remote target run `ssh USER@HOST` right there. If you say ready too early, just log in in the same window and say ready again. Type `clear`, then write **ready** in chat. That hands Hermes the keyboard for the chosen mode.
 
 Hermes asks the first two together and skips what you have already said. Answering them agrees to private tracking of this session, not to changes. Hermes cleans up by itself: records without a running tmux process are cleared, also after a pod restart. Only a terminal that is still open and not handed over interrupts the start, and Hermes names it. You normally close the session. Only one person or agent may type at a time.
 
@@ -24,7 +24,7 @@ Hermes asks the first two together and skips what you have already said. Answeri
 
 ### Connect privately, then hand over
 
-Before upgrading or rolling back, close dedicated sessions with the current guard and verify the inventory. Do not replace the helper under an active writer or delete the register. Version 0.6.4 reads older registers. Versions before 0.6.3 cannot read entries that it has used.
+Before upgrading or rolling back, close dedicated sessions with the current guard and verify the inventory. Do not replace the helper under an active writer or delete the register. Version 0.6.5 reads older registers. Versions before 0.6.3 cannot read entries that it has used.
 
 Remote driving needs a direct SSH connection to an ordinary Bash account whose prompt ends in `$`. Root prompts are refused.
 
@@ -38,7 +38,7 @@ In **Debug** and **Teaching**, the [guard](../post-setup/skills/optional/tbo-tmu
 
 Typing defaults to **30 ms per character**. After typing, Hermes waits **at least 2 seconds** before Enter. Change both for the session with `#speed-hermes` and `#wait-hermes`. The guard enforces them; the model's own response time comes on top. Before Enter it rechecks the exact line, prompt, attachment and pinned context before submitting in a separate step. A changed context, unexpected prompt, loss of attendance or failed check means **no more keys**, not a switch to Manual Enter. Resolve the discrepancy together and explicitly hand back control before resuming.
 
-All task commands and results stay in the agreed visible pane. No hidden diagnostics. Any write, including preparation, needs separate approval **before Hermes types it**, even if you will press Enter. In Debug and Teaching the guard submits only diagnostics it recognizes. For anything else, such as `sudo` or an unfamiliar tool, Hermes shows you the exact line and asks first. Each yes counts for one line, once. Hermes may then open its own approval window, which expires after about five minutes. Recognition catches slips; it is not a sandbox.
+All task commands and results stay in the agreed visible pane. No hidden diagnostics. Any write, including preparation, needs separate approval **before Hermes types it**, even if you will press Enter. In Debug and Teaching the guard submits only diagnostics it recognizes. For anything else, such as `sudo` or an unfamiliar tool, Hermes shows you the exact line and asks first, with **Yes** and **No** to click or free text. Each yes counts for one line, once. Hermes may then open its own approval window, which expires after about five minutes. Recognition catches slips; it is not a sandbox.
 
 The GIFs illustrate the chat and terminal side by side using local lab output. They are not recordings of a live operator or a production system. Each mode includes a practice exercise.
 

@@ -11,7 +11,7 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen.canvas import Canvas
 
-VERSION = 'v0.6.4'
+VERSION = 'v0.6.5'
 FONTS = Path('/usr/share/fonts/truetype/dejavu')
 INK, GREEN, RED = Color(.078, .192, .29), Color(0, .42, .404), Color(.592, .173, .125)
 ROSE, MIST, RULE = Color(.996, .941, .914), Color(.929, .961, .965), Color(.576, .718, .714)
@@ -27,7 +27,7 @@ SHEETS = {
         start=('Sitzung starten', [
             'Zwei Fragen: Was machen wir? Was ist auf welchem Host zu tun?',
             'Dann Hermes’ Befehl im Webapp-Terminal ausführen, nie am Ziel. Auf die grüne Leiste warten.',
-            'Erst darin privat am Ziel anmelden. Hermes liest und tippt dabei nichts.',
+            'Im selben Fenster privat anmelden: ssh BENUTZER@HOST. Hermes liest und tippt dabei nichts.',
             'Fernziel: direktes SSH, normales Bash-Konto, Prompt endet mit $. Root (#) geht nicht.',
             'clear tippen, Eingabezeile leer lassen, dann im Chat „bereit“ schreiben: Hermes übernimmt.',
             'Hermes prüft danach Host, Benutzer und System mit einem sichtbaren Befehl.']),
@@ -66,7 +66,7 @@ SHEETS = {
         start=('Start a session', [
             'Two questions: What are we doing? What is to be done, on which host?',
             'Then run Hermes’ command in the webapp terminal, never on the target. Wait for the green bar.',
-            'Only then log in privately, inside it. Hermes neither reads nor types meanwhile.',
+            'In the same window log in privately: ssh USER@HOST. Hermes neither reads nor types meanwhile.',
             'Remote target: direct SSH, ordinary Bash account, prompt ending in $. Root (#) is refused.',
             'Type clear, leave the command line empty, then write “ready” in chat: Hermes takes over.',
             'Hermes then verifies host, user and system with one visible command.']),

@@ -1,7 +1,7 @@
 ---
 name: tbo-tmux-team-shell
 description: Use for shared tmux sessions, teaching and guided debugging.
-version: 0.6.4
+version: 0.6.5
 ---
 # Team Shell
 
@@ -49,7 +49,11 @@ python3 -I -B SCRIPT wait web1 3     # whole seconds before Enter, 1-30, default
 
 Now send one ordinary chat message and end your turn; no form, no question. It contains task, mode, target and pace (“30 ms, Enter after 2 s” unless changed) in one line, then the returned `join` command in its own block, then in the operator's language:
 
-> Run this command in the webapp terminal, before any login, and wait for the green bar. Log in to the target inside it as an ordinary user, type `clear`, then write **ready** here. With that you hand me the keyboard for Debug.
+> 1. Run this command in the **webapp terminal**, before any login, and wait for the green bar.
+> 2. In the same window log in to the target as an ordinary user: `ssh USER@web1`
+> 3. Type `clear`, then write **ready** here. With that you hand me the keyboard for Debug.
+
+Name the real host in step 2; leave the step out only if the Hermes host itself is the target.
 
 If `status` showed `"lock": "missing"`, add one line: the [input lock](references/helper.md#input-lock) is not set up yet. Never set it yourself.
 
@@ -61,7 +65,7 @@ Then wait. Do not look, poll or probe.
 python3 -I -B SCRIPT handoff web1 debug
 ```
 
-For a remote target `ssh` must be true. If it is false or `not_ready`, the login happened elsewhere: ask the operator to log out there and use the join command.
+For a remote target `ssh` must be true. If it is false, type nothing: the operator only has to do steps 2 and 3 in the open window, then call `handoff` again. No `exit`, no new session.
 
 ## Every command
 
@@ -78,9 +82,9 @@ python3 -I -B SCRIPT submit web1 CLAIM
 python3 -I -B SCRIPT read web1
 ```
 
-After each handoff the guard accepts only the line above first. Compare host, user and system with the agreed target and stop on a mismatch. `read` waits up to ten seconds for the prompt. Inside the JSON write `"` as `\"`. Type every line without approval first. On `needs_approval` ask one question that contains this exact line; only after the yes repeat the call with `"approved":true`. It counts once, for that line only. Never answer for the operator. Manual Enter uses `manual` instead of `auto` and never `submit`.
+After each handoff the guard accepts only the line above first. Compare host, user and system with the agreed target and stop on a mismatch. `read` waits up to ten seconds for the prompt. Inside the JSON write `"` as `\"`. Type every line without approval first. On `needs_approval` ask in the question form with this exact line and the translated choices **Yes** and **No**, never as plain text: `{"questions":[{"question":"sudo systemctl restart nginx","choices":["Yes","No"]}]}`. Only after the yes repeat the call with `"approved":true`. It counts once, for that line only. Never answer for the operator. Manual Enter uses `manual` instead of `auto` and never `submit`.
 
-**Cause found?** Stop searching. Look at the lines you will change, then type the repair line as usual; the guard refuses it first. Ask once, with cause, exact line, effect and way back. Say that Hermes may open its own approval window after the yes, for about five minutes. Afterwards repeat what failed for the user; a running service alone is not “fixed”.
+**Cause found?** Stop searching. Look at the lines you will change, then type the repair line as usual; the guard refuses it first. Explain cause, effect and way back in one short message together with that question. Say that Hermes may open its own approval window after the yes, for about five minutes. Afterwards repeat what failed for the user; a running service alone is not “fixed”.
 
 **Pace.** Lines are typed at **30 ms per character** and Enter follows after at least **2 seconds**. `#speed-hermes N` and `#wait-hermes N` change this at any time with the two calls from step 3. Set each once; the guard keeps it for the session.
 

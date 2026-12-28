@@ -208,6 +208,12 @@ class AttendedShell(unittest.TestCase):
                 ' GlobalKnownHostsFile /dev/null\n IdentityAgent none\n IdentitiesOnly yes\n'
                 ' IdentityFile ./client\n PreferredAuthentications publickey\n'
                 ' ClearAllForwardings yes\n EscapeChar none\n')
+            # A handoff before the login only finds the local shell. The operator then logs in right here.
+            early = self.call('handoff', 'logs', 'debug')
+            self.assertFalse(early['ssh'])
+            self.assertIn('ssh USER@HOST', early['note'])
+            self.command(early['first'], '\nLinux\nlab$')
+            self.assertIn('Linux', self.call('read', 'logs')['lines'])
             # Only the simulated operator enters the login command.
             login = '/usr/bin/ssh -F lab.conf -tt lab'
             self.mux('logs', 'send-keys', '-t', '%0', login, 'Enter')
@@ -225,6 +231,8 @@ class AttendedShell(unittest.TestCase):
                 self.call('claim', 'logs', 'driver', 'auto', deny=True)
                 result = self.call('handoff', 'logs', 'debug')
                 self.assertEqual((result['prompt'], result['ssh']), ('lab$ ', True))
+                self.assertNotIn('note', result)
+                self.call('read', 'logs', deny='nothing_shared')  # never the private login
                 self.assertTrue(self.call('status')['sessions']['logs']['attended'])
                 self.command(result['first'], '\nLinux\nlab$')
                 self.call('type', 'logs', 'driver', 'auto', deny='bad_text',

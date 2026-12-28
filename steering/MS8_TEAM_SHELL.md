@@ -22,6 +22,8 @@
 
 9. Skill 0.6.4: let only an open, unaccounted terminal block input. Check when reserving instead of only at handoff, clear every entry without a tmux process there and take over the register of a replaced pod. The webapp terminal is the only meeting point.
 
+10. Skill 0.6.5: name the login as its own step, allow it in the open window after an early handoff and ask approvals with fixed choices.
+
 ## Operator contract and acceptance IDs
 
 | ID | Required behavior | Failure boundary |
