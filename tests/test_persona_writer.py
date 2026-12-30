@@ -7,6 +7,7 @@ import subprocess
 from pathlib import Path
 import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -178,6 +179,25 @@ def skills(*args):
             with self.subTest(body=body):
                 self.put('image/' + paths[1], body)
                 self.assert_native_refused(modules)
+
+    def test_adjacent_releases_never_mix(self):
+        flags = SimpleNamespace(isolated=True, no_site=True)
+        runtime = SimpleNamespace(flags=flags, dont_write_bytecode=True)
+        modules = writer._NATIVE_MODULES
+        changed = [path for path, digest in modules['1.1.2'].items() if digest != modules['1.1.1'][path]]
+        self.assertIn('hermes_cli/config_effective.py', changed)
+        for mixed in (None, *changed):
+            observed = dict(modules['1.1.2'])
+            if mixed:
+                observed[mixed] = modules['1.1.1'][mixed]
+            with self.subTest(mixed=mixed), patch.object(writer, 'sys', runtime), \
+                    patch.object(Path, 'read_bytes', lambda p: observed[str(p.relative_to('/opt/hermes'))]), \
+                    patch.object(writer, 'hashlib', SimpleNamespace(sha256=lambda d: SimpleNamespace(hexdigest=lambda: d))):
+                if mixed:
+                    with self.assertRaises(writer.ValidationError):
+                        writer.qualify_modules()
+                else:
+                    self.assertEqual(writer.qualify_modules(), observed)
 
     def test_isolated_program(self):
         self.component()

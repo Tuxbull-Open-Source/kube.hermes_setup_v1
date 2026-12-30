@@ -167,7 +167,7 @@ class Stock(unittest.TestCase):
         actual = self.run_python(
             "import sys; sys.path.append('/opt/hermes'); "
             "from hermes_cli.version_info import get_version_info; print(get_version_info().display_version)")
-        self.assertIn(actual.strip(), ('1.0.8', '1.1.1'))
+        self.assertIn(actual.strip(), ('1.0.8', '1.1.1', '1.1.2'))
         self.assertEqual(info['version'], actual.strip())
         self.assertEqual(info['local_only'], ['references/local', 'references/old'])
         self.assertEqual(info['effects']['Update']['Overwritten'], ['SKILL.md'])

@@ -250,7 +250,7 @@ class Capture(unittest.TestCase):
     def test_mixed_profiles_module_refused_before_native_imports(self):
         import persona_writer as writer
         path = 'hermes_cli/profiles_run_elsewhere.py'
-        for build, other in (('1.0.8', '1.1.1'), ('1.1.1', '1.0.8')):
+        for build, other in (('1.0.8', '1.1.1'), ('1.1.1', '1.0.8'), ('1.1.2', '1.0.8')):
             observed = dict(writer._NATIVE_MODULES[build])
             observed[path] = writer._NATIVE_MODULES[other][path]
             flags = SimpleNamespace(isolated=True, no_site=True)
@@ -275,7 +275,7 @@ class Capture(unittest.TestCase):
         code = code.replace("'/opt/data'", repr(str(self.home))).replace('rt.drop_privileges()', 'pass')
         stamp = json.loads((native_fixture.ROOT / 'install-stamp.json').read_text())
         build = stamp['displayVersion']
-        self.assertIn(build, ('1.0.8', '1.1.1'))
+        self.assertIn(build, ('1.0.8', '1.1.1', '1.1.2'))
         def capture(source=code, requested=build):
             return subprocess.run([sys.executable, '-I', '-S', '-B', '-', 'id', 'demo', '{}', requested],
                                   input=source.encode(), env=env, cwd=self.home, capture_output=True, timeout=15)
@@ -326,7 +326,8 @@ class Capture(unittest.TestCase):
                 patch.object(pc, 'gateway', return_value=response) as send:
             for candidate, expected in (
                     (image, '1.1.1'), (image.replace('1.1.1', '1.0.8'), '1.0.8'),
-                    (image.replace('1.1.1', '1.1.2'), 'unsupported'),
+                    (image.replace('1.1.1', '1.1.2'), '1.1.2'),
+                    (image.replace('1.1.1', '1.1.3'), 'unsupported'),
                     (image.replace('docker.io', 'registry'), 'unsupported'),
                     (image.replace(':v', ':'), 'unsupported'), (image[:-1], 'unsupported'),
                     (image.split('@')[0], 'unsupported'), (image + '\n', 'unsupported')):

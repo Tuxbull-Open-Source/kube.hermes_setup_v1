@@ -93,7 +93,7 @@ operation wrote it. Clearing neither retries nor undoes writes. Plan remaining w
 ### Stock and Curator locks
 
 Stock uses the **running image**, not the latest online release. Update and
-Reset require the verified native Hermes 1.0.8 or 1.1.1 adapter. Select one Stock
+Reset require the verified native Hermes 1.0.8, 1.1.1 or 1.1.2 adapter. Select one Stock
 package per plan. As with [TBO changes](#planning-tbo-changes), Update keeps
 local-only files and Reset deletes them. No Stock installation, removal or bulk update is offered.
 The build, module fingerprints and lock state must be verified. An unknown
@@ -157,7 +157,7 @@ live destination. `--json` returns a summary, not an export.
 
 The installer version and Hermes image version are independent. Evidence for
 activation and memory limits requires a supported, digest-pinned Hermes image
-(1.0.8 or 1.1.1) and a matching native implementation. If the target
+(1.0.8, 1.1.1 or 1.1.2) and a matching native implementation. If the target
 cannot supply that evidence, affected skills or memory files are blocked.
 Check the preview before scheduling downtime, especially on newer images.
 A missing native memory limit is not an unlimited allowance. Do not copy limits
