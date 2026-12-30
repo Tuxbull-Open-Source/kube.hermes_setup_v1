@@ -2,7 +2,9 @@
 
 ## Unreleased
 
-- **Hermes 1.1.2 support.** The Skill Manager offers Install, Update, Reset, Remove and lock changes again on Hermes 1.1.2. Before, it listed the skills read-only with “Curator lock status unavailable”. Persona capture and import recognize 1.1.2 as well. 1.0.8 and 1.1.1 stay supported; mixed or unknown builds are still refused. This does not upgrade the running gateway.
+## v0.9.3 — Hermes 1.1.2 support
+
+- **Hermes 1.1.2 support.** The Skill Manager offers Install, Update, Reset, Remove and lock changes again on Hermes 1.1.2. Before, it listed the skills read-only with “Curator lock status unavailable”. Persona capture and import recognize 1.1.2 as well. 1.0.8 and 1.1.1 stay supported; mixed or unknown builds are still refused. This does not upgrade the running gateway. (#68)
 
 ## v0.9.2 — Team Shell: clearer start, autonomous reads
 
