@@ -319,6 +319,14 @@ _NATIVE_HASHES = {
         'hermes_cli/managed_scope.py': 'b4aa0e8d38f71cf6a02500f991d017e4b9a0afe3e95b64e834b96c6bcedceaee',
         'hermes_cli/config_defaults.py': '47a25727e7e6c47f6b6ac8fedd5e58890ad16bb09e481b756fd50773d0e62df5',
     },
+    '1.1.2': {
+        'agent/skill_utils.py': 'b13a21c16a730f8d6dcd6515a94bb5621f88139419c2f5ccd019f84b7c13fef9',
+        'hermes_cli/config.py': '60bf742b9b53b7861a2d2215744e5a630ce5bd80271ca8b0e92a3ea8290d7472',
+        'hermes_cli/env_loader.py': '071f2f583dafa783390ceda6eff0c6c36533f2cd7a452847ed8963009151221a',
+        'hermes_cli/profiles_run_elsewhere.py': 'a8302e79b636adf8aacacc12cd4184babb5e1c90b1a08201d12e88ce603ba3fb',
+        'hermes_cli/managed_scope.py': 'b4aa0e8d38f71cf6a02500f991d017e4b9a0afe3e95b64e834b96c6bcedceaee',
+        'hermes_cli/config_defaults.py': '31b1d40f627ec914702a3f623ab2df3cc5697fc0b655c26c21cbcc04caef4c6c',
+    },
 }
 
 

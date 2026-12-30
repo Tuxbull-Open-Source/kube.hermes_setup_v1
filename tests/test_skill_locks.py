@@ -20,13 +20,26 @@ class BuildPins(unittest.TestCase):
     def test_exact_native_version_and_source(self):
         from types import SimpleNamespace
         for version, commit in [('1.0.8', 'a6a705983d77be85fa50121eb5f7768f4f6c321d'),
-                                ('1.1.1', '4f19896848cf7d09d934ec99c12f1c2e6c7de6ec')]:
+                                ('1.1.1', '4f19896848cf7d09d934ec99c12f1c2e6c7de6ec'),
+                                ('1.1.2', 'd8778557d325ba4ad5c7da02ec9717c7e7b72e66')]:
             build = SimpleNamespace(display_version=version, commit=commit, dirty=False)
             self.assertTrue(skill_runtime.qualified_build(build))
             for field, value in [('dirty', True), ('commit', '0' * 40), ('display_version', 'unknown'),
                                  ('display_version', '1.0.8' if version == '1.1.1' else '1.1.1')]:
                 bad = SimpleNamespace(**{**vars(build), field: value})
                 self.assertFalse(skill_runtime.qualified_build(bad))
+
+    def test_every_supported_build_has_complete_pins(self):
+        # A build missing from one table would be offered but fail later.
+        import persona_probe
+        import persona_writer
+        import skill_stock
+        for table in (skill_runtime._USAGE_DIGESTS, skill_runtime._LOCK_DIGESTS, skill_stock._SYNC_DIGESTS,
+                      persona_probe._NATIVE_HASHES, persona_writer._NATIVE_MODULES):
+            self.assertEqual(table.keys(), skill_runtime.NATIVE_COMMITS.keys())
+        for build, modules in persona_writer._NATIVE_MODULES.items():
+            self.assertEqual(modules.keys(), persona_writer._NATIVE_MODULES['1.0.8'].keys())
+            self.assertLessEqual(persona_probe._NATIVE_HASHES[build].items(), modules.items())
 
 
 class Locks(unittest.TestCase):
@@ -177,16 +190,17 @@ class Locks(unittest.TestCase):
     @unittest.skipUnless(Path('/opt/hermes/.venv/bin/python').is_file(), 'requires Hermes image')
     def test_native_individual_and_version_gate(self):
         before = self.usage.read_bytes()
-        def unsupported(config, *args, **kwargs):
-            for prefix in ('a67d75cf06cd12db', 'b38f7c3f07d2f6e2'):
-                kwargs['data'] = kwargs['data'].replace(prefix, '0000000000000000')
-            return self.gateway(config, *args, **kwargs)
-        with patch.object(app, 'kube', side_effect=unsupported):
-            view = self.view()
-            self.assertEqual(view.curator(self.name), 'Unknown')
-            self.assertFalse(view.choices(self.name))
-            self.assertFalse(view.lock_choice('ops/stock'))
-            self.assertEqual(self.usage.read_bytes(), before)
+        for table in (skill_runtime._USAGE_DIGESTS, skill_runtime._LOCK_DIGESTS):
+            def unsupported(config, *args, **kwargs):
+                for digest in table.values():
+                    kwargs['data'] = kwargs['data'].replace(digest, '0' * 64)
+                return self.gateway(config, *args, **kwargs)
+            with self.subTest(table=table), patch.object(app, 'kube', side_effect=unsupported):
+                view = self.view()
+                self.assertEqual(view.curator(self.name), 'Unknown')
+                self.assertFalse(view.choices(self.name))
+                self.assertFalse(view.lock_choice('ops/stock'))
+                self.assertEqual(self.usage.read_bytes(), before)
         with patch.object(app, 'kube', side_effect=self.gateway):
             self.command(keys='/ops/stock\n \nl\ns\ny\n')
             self.assertIn('Verified: ops/stock', self.command('apply', 'y\n'))

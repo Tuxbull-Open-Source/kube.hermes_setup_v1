@@ -290,6 +290,13 @@ def _replace(native, home, store, image, request, identity, build_version):
         return after
 
 
+_SYNC_DIGESTS = {
+    '1.0.8': 'c98316c7b04af31eca79ad30c694e304d4314343408c57581da9a5339aa753ee',
+    '1.1.1': 'c98316c7b04af31eca79ad30c694e304d4314343408c57581da9a5339aa753ee',
+    '1.1.2': '43278ddc9932dce5bf2a8332d7bc1b16c01ae68b032aeaeb4d8cb35a2418fece',
+}
+
+
 def _gateway(home, image, identity, request):
     import inspect
     path = request['path']
@@ -304,8 +311,7 @@ def _gateway(home, image, identity, request):
     from hermes_cli.version_info import get_version_info
     version = get_version_info()
     _check(qualified_build(version) and
-           hashlib.sha256(Path(native.__file__).read_bytes()).hexdigest() ==
-           'c98316c7b04af31eca79ad30c694e304d4314343408c57581da9a5339aa753ee',
+           hashlib.sha256(Path(native.__file__).read_bytes()).hexdigest() == _SYNC_DIGESTS[version.display_version],
            'Unsupported Hermes build.')
     # Read interfaces are exercised by the snapshot; check the two mutators
     # without invoking them during inspection.

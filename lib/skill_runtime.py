@@ -362,10 +362,17 @@ def lock_state(records, name):
 NATIVE_COMMITS = {
     '1.0.8': 'a6a705983d77be85fa50121eb5f7768f4f6c321d',
     '1.1.1': '4f19896848cf7d09d934ec99c12f1c2e6c7de6ec',
+    '1.1.2': 'd8778557d325ba4ad5c7da02ec9717c7e7b72e66',
 }
 _USAGE_DIGESTS = {
     '1.0.8': 'a67d75cf06cd12db9090e715df7b23927e84c6b221db5c8f5ee3069181a5a684',
     '1.1.1': 'b38f7c3f07d2f6e2a577cc545f5601cf61475bb0ed34286c1db1bfd840ec16fe',
+    '1.1.2': '6de7382fe949ed9afb9755ea29505f1b83b2414404568a752f89f45cdd42e3f2',
+}
+_LOCK_DIGESTS = {
+    '1.0.8': '65e6f9fdd75791bdf9396f0d053808bd15b08f2da2ce6608e2ab196c6d05392e',
+    '1.1.1': '65e6f9fdd75791bdf9396f0d053808bd15b08f2da2ce6608e2ab196c6d05392e',
+    '1.1.2': '19fd9486fd86d1ed667e7bd012730fff74570013de19fe5b541314ee0b5f752a',
 }
 
 
@@ -386,7 +393,7 @@ def native_locks(home):
         from tools import skill_usage, skill_lock
         for module, checksum in (
                 (skill_usage, _USAGE_DIGESTS[build.display_version]),
-                (skill_lock, '65e6f9fdd75791bdf9396f0d053808bd15b08f2da2ce6608e2ab196c6d05392e')):
+                (skill_lock, _LOCK_DIGESTS[build.display_version])):
             path = Path(module.__file__)
             if path.parent != Path('/opt/hermes/tools') or hashlib.sha256(path.read_bytes()).hexdigest() != checksum:
                 return None
