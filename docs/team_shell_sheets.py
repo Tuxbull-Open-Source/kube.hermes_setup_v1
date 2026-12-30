@@ -11,7 +11,7 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen.canvas import Canvas
 
-VERSION = 'v0.7.0'
+VERSION = 'v0.7.1'
 FONTS = Path('/usr/share/fonts/truetype/dejavu')
 INK, GREEN, RED = Color(.078, .192, .29), Color(0, .42, .404), Color(.592, .173, .125)
 ROSE, MIST, RULE = Color(.996, .941, .914), Color(.929, .961, .965), Color(.576, .718, .714)
@@ -30,11 +30,11 @@ SHEETS = {
             'Im selben Fenster privat anmelden: ssh BENUTZER@HOST. Hermes liest und tippt dabei nichts.',
             'Fernziel: direktes SSH, normales Bash-Konto, Prompt endet mit $. Root (#) geht nicht.',
             'clear tippen, Eingabezeile leer lassen, dann im Chat „bereit“ schreiben: Hermes übernimmt.',
-            'Hermes prüft danach Host, Benutzer und System mit einem sichtbaren Befehl.']),
+            'Hermes prüft dann sichtbar Host, Benutzer und System. In Observe liest Hermes nur mit.']),
         enter=('Wer drückt Enter?', [
             ('debug', 'Standard: Hermes führt sichtbare Leseprüfungen selbst aus.'),
             ('teaching', 'Ebenso, mit Erklärung vor und nach jedem Befehl. Fragen im Chat.'),
-            ('observe', 'Nur du tippst. Keine Tests durch Hermes. Je Befehl ein Codeblock.')]),
+            ('observe', 'Nur du tippst. Hermes liest laufend mit, berät und dokumentiert.')]),
         auto=('Automatisches Enter nur in Debug und Teaching', [
             'Hermes sendet nur erkannte Lesebefehle selbst ab, zum Beispiel df, ss oder systemctl status.',
             'Auch mit sudo. Alles andere braucht vor dem Tippen dein OK für genau diese Zeile.',
@@ -64,11 +64,11 @@ SHEETS = {
             'In the same window log in privately: ssh USER@HOST. Hermes neither reads nor types meanwhile.',
             'Remote target: direct SSH, ordinary Bash account, prompt ending in $. Root (#) is refused.',
             'Type clear, leave the command line empty, then write “ready” in chat: Hermes takes over.',
-            'Hermes then verifies host, user and system with one visible command.']),
+            'Hermes then visibly verifies host, user and system. In Observe it only reads along.']),
         enter=('Who presses Enter?', [
             ('debug', 'Default: Hermes runs visible read-only checks autonomously.'),
             ('teaching', 'Same, with explanations before and after each command. Q&A in chat.'),
-            ('observe', 'Only you type. No probes by Hermes. One code block per command.')]),
+            ('observe', 'Only you type. Hermes reads along, advises and documents.')]),
         auto=('Automatic Enter in Debug and Teaching only', [
             'Hermes submits only read commands it recognizes, such as df, ss or systemctl status.',
             'Also with sudo. Anything else needs your approval of that exact line before typing.',

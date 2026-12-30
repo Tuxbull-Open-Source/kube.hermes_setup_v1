@@ -730,8 +730,7 @@ class Simple(Policy):
 
     def test_handoff_rules(self):
         self.start()
-        for mode in ('observe', 'pair'):
-            self.call('handoff', 'logs', mode, deny=True)
+        self.call('handoff', 'logs', 'pair', deny='usage')
         self.call('stop', 'logs')
         self.call('handoff', 'logs', 'debug', deny='stopped')
         self.call('resume', 'logs', str(self.call('status')['revision']))
@@ -739,6 +738,166 @@ class Simple(Policy):
         self.call('handoff', 'logs', 'teaching')
         self.call('type', 'logs', 'auto', data={'text': 'id'}, deny='identity_first')
         self.call('type', 'logs', 'auto', data={'text': IDENTITY})
+
+    def operate(self, *lines):
+        """The operator types in the shared pane."""
+        for line in lines:
+            self.mux('logs', 'send-keys', '-t', '%0', line, 'Enter')
+            time.sleep(.3)
+
+    def test_observe_reads_along_and_never_types(self):
+        self.start()
+        self.operate('echo BEFORE', 'clear')
+        result = self.call('handoff', 'logs', 'observe')
+        self.assertEqual((result['mode'], result['next']), ('observe', 'read logs'))
+        self.assertNotIn('first', result)
+        self.operate('echo ONE')
+        self.assertIn('ONE', self.call('read', 'logs')['lines'])
+        self.operate("PS1='other$ '", 'echo TWO', 'echo password=hunter2')
+        begin = time.monotonic()
+        text = '\n'.join(self.call('read', 'logs')['lines'])
+        self.assertLess(time.monotonic() - begin, 5)  # does not wait for the prompt of the handoff
+        self.assertIn('TWO', text)
+        self.assertNotIn('BEFORE', text)
+        self.assertNotIn('hunter2', text)
+        before = self.screen()
+        self.call('type', 'logs', 'auto', data={'text': 'id'}, deny='mode_mismatch')
+        self.call('claim', 'logs', 'driver', 'auto', deny='mode_mismatch')
+        self.call('menu', 'logs', 'driver', 'Up', deny='mode_mismatch')
+        self.assertEqual(self.screen(), before)
+
+    def test_observe_continues_after_resize_and_stops_on_marker(self):
+        self.start()
+        self.call('handoff', 'logs', 'observe')
+        self.mux('logs', 'resize-window', '-x', '70', '-y', '20')
+        self.operate('echo PRIVATE')
+        self.assertIn('handoff', self.call('read', 'logs', deny='pane_resized')['hint'])
+        self.call('handoff', 'logs', 'observe')
+        self.operate('echo AFTER')
+        text = '\n'.join(self.call('read', 'logs')['lines'])
+        self.assertIn('AFTER', text)
+        self.assertNotIn('PRIVATE', text)
+        self.operate('#stop-hermes')
+        self.call('read', 'logs', deny='marker_present')
+        self.call('stop', 'logs')
+        self.call('read', 'logs', deny='stopped')
+
+    def watcher(self):
+        """Run the blocking watch like a background job of the agent."""
+        job = subprocess.Popen([sys.executable, '-I', '-B', str(base.SCRIPT), str(self.root), 'watch', 'logs'],
+                               cwd=self.home, env=self.env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, text=True)
+        self.addCleanup(job.stdout.close)
+        self.addCleanup(job.wait, 5)
+        self.addCleanup(job.kill)
+        time.sleep(1.5)
+        return job
+
+    def woke(self, job):
+        return json.loads(job.communicate(timeout=8)[0])
+
+    def test_watch_wakes_once_per_finished_command(self):
+        self.start()
+        self.call('handoff', 'logs', 'observe')
+        job = self.watcher()
+        self.assertIn('already', self.call('watch', 'logs')['note'])
+        idle = self.call('read', 'logs')
+        self.assertNotIn('next', idle)
+        self.assertIn('end your turn', idle['note'])
+        self.operate('')  # an empty prompt is no news
+        self.mux('logs', 'send-keys', '-t', '%0', 'echo HALF')
+        time.sleep(3)
+        self.assertIsNone(job.poll())  # neither is a line still being typed
+        self.operate('')
+        result = self.woke(job)
+        self.assertEqual((result['new'], result['next']), (True, 'read logs'))
+        self.assertNotIn('HALF', json.dumps(result))
+        result = self.call('read', 'logs')
+        self.assertIn('HALF', result['lines'])
+        self.assertIn('watch logs', result['next'])  # nobody is watching any more
+        job = self.watcher()
+        time.sleep(1.5)
+        self.assertIsNone(job.poll())  # already read
+        self.operate('sleep 3; echo SLOW')
+        time.sleep(1)
+        self.assertIsNone(job.poll())
+        self.woke(job)
+        lines = self.call('read', 'logs')['lines']
+        self.assertIn('SLOW', lines)
+        self.assertNotIn('HALF', lines)  # only what is new
+        self.assertIn('HALF', self.call('read', 'logs', '60')['lines'])  # earlier rows on request
+
+    def test_read_before_the_handoff_names_the_handoff(self):
+        self.call('reserve', 'logs', 'audit', 'operator')
+        self.mux('logs', 'new-session', '-d', '-s', 'logs')
+        self.addCleanup(self.mux, 'logs', 'kill-server', check=False)
+        self.assertIn('handoff NAME', self.call('read', 'logs', deny='handoff_required')['hint'])
+
+    def test_observe_reads_long_output_in_order(self):
+        self.start()
+        self.call('handoff', 'logs', 'observe')
+        self.operate('seq 1000 1449')
+        time.sleep(.5)
+        seen, more = [], True
+        while more:
+            part = self.call('read', 'logs')
+            self.assertLessEqual(len(part['lines']), 200)
+            seen, more = seen + part['lines'], part['more']
+        self.assertEqual([line for line in seen if line.isdigit()], [str(n) for n in range(1000, 1450)])
+
+    def test_observe_follows_clear_without_earlier_rows(self):
+        self.start()
+        self.operate('seq 60', 'clear')
+        self.call('handoff', 'logs', 'observe')
+        self.operate('seq 80')
+        self.call('read', 'logs')
+        job = self.watcher()
+        self.operate('clear', 'echo AFTER')
+        self.woke(job)
+        text = '\n'.join(self.call('read', 'logs')['lines'])
+        self.assertIn('AFTER', text)
+        # A short history gives no hint. Neither a slow nor an immediate next command may lose rows.
+        for lines in (('clear', 'echo ONE; echo TWO'), ('clear; echo ONE; echo TWO; seq 9',)):
+            self.operate('clear')
+            self.call('handoff', 'logs', 'observe')
+            self.operate('seq 5')
+            self.call('read', 'logs')
+            self.operate(*lines)
+            shared = self.call('read', 'logs')['lines']
+            self.assertTrue({'ONE', 'TWO'} <= set(shared), shared)
+        # Dropping only the history leaves the screen: rows from before the handoff stay private.
+        self.operate('clear', 'seq 40', 'echo PRIVATE')
+        self.call('handoff', 'logs', 'observe')
+        self.operate("printf '\\033[3J'", 'echo SHARED')
+        text = '\n'.join(self.call('read', 'logs')['lines'])
+        self.assertIn('SHARED', text)
+        self.assertNotIn('PRIVATE', text)
+
+    def test_watch_ends_with_stop_mode_and_session(self):
+        self.start()
+        self.call('watch', 'logs', deny='mode_mismatch')
+        for action, reason in ((('stop', 'logs'), 'stopped'), (('mode', 'logs', 'debug'), 'mode_changed'), (None, 'closed')):
+            if self.guard()['guard'] == 'stopped':
+                self.call('resume', 'logs', str(self.call('status')['revision']))
+            self.call('handoff', 'logs', 'observe')
+            job = self.watcher()
+            if action:
+                self.call(*action)
+            else:
+                self.mux('logs', 'kill-server')
+            result = self.woke(job)
+            self.assertEqual((result['ended'], 'new' in result), (reason, False))
+
+    def test_leaving_observe_needs_a_new_handoff(self):
+        self.start()
+        self.call('handoff', 'logs', 'observe')
+        self.operate("PS1='other$ '")
+        self.call('mode', 'logs', 'debug')
+        self.call('type', 'logs', 'auto', data={'text': 'id'}, deny='handoff_required')
+        self.call('handoff', 'logs', 'teaching')
+        self.call('type', 'logs', 'auto', data={'text': 'id'}, deny='identity_first')
+        self.call('handoff', 'logs', 'observe')  # and back, without the identity line
+        self.operate('echo AGAIN')
+        self.assertIn('AGAIN', self.call('read', 'logs')['lines'])
 
     def test_pace_is_kept_for_the_session(self):
         self.start()

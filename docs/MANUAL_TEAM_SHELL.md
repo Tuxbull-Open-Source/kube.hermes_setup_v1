@@ -1,8 +1,8 @@
 # Team Shell: who types and who presses Enter?
 
-**v0.7.0** · [A4 quick reference in English](TEAM_SHELL_EN.pdf) · [A4 auf Deutsch](TEAM_SHELL_DE.pdf)
+**v0.7.1** · [A4 quick reference in English](TEAM_SHELL_EN.pdf) · [A4 auf Deutsch](TEAM_SHELL_DE.pdf)
 
-Share one dedicated tmux pane with Hermes. Choose **Debug** for an investigation, **Teaching** to learn each step, or **Observe** to keep the keyboard and run every command yourself.
+Share one dedicated tmux pane with Hermes. Choose **Debug** for an investigation, **Teaching** to learn each step, or **Observe** to keep the keyboard while Hermes reads along and advises. All three start with the same shared session.
 
 **Need to take over?** Send `#stop-hermes` in chat and wait for acknowledgment before typing. Hermes checks for Stop between actions, not in real time. Stop leaves partial input in place and does not interrupt a running command. **Emergency brake:** click into the terminal, then press `Ctrl+B`, then `D` to detach. Without focus the app may handle `Ctrl+B` itself. The guard sends nothing without your attached terminal.
 
@@ -20,15 +20,13 @@ In a fresh chat, ask for **Team Shell** or use `/tbo-tmux-team-shell` where supp
 
 1. **What are we doing?** Pick **Debug** (recommended), **Teaching** or **Observe**.
 2. **What is to be done?** Name the host, the question and where to stop: “Find which filesystem holds `/var` on lab1; don't change anything.” Hermes asks back if this is unclear.
-3. **Run the command Hermes sends, log in, say ready.** Paste the command into the webapp terminal, before any login, and wait for the green bar with the session name. **Log in only inside this terminal:** the shared session always runs beside the chat, never on the target, and a login started elsewhere cannot be handed over. For a remote target run `ssh USER@HOST` right there. If you say ready too early, just log in in the same window and say ready again. Type `clear`, then write **ready** in chat. That hands Hermes the keyboard for the chosen mode.
+3. **Run the command Hermes sends, log in, say ready.** Paste the command into the webapp terminal, before any login, and wait for the green bar with the session name. **Log in only inside this terminal:** the shared session always runs beside the chat, never on the target, and a login started elsewhere cannot be handed over. For a remote target run `ssh USER@HOST` right there. If you say ready too early, just log in in the same window and say ready again. Type `clear`, then write **ready** in chat. That hands Hermes the keyboard for Debug or Teaching. In Observe you keep it and Hermes may only read, from that point on.
 
 Hermes asks the first two together and skips what you have already said. Answering them agrees to private tracking of this session, not to changes. Hermes cleans up by itself: records without a running tmux process are cleared, also after a pod restart. Only a terminal that is still open and not handed over interrupts the start, and Hermes names it. You normally close the session. Only one person or agent may type at a time.
 
-**Observe exception:** for chat-only advice, skip reservation, connection and handoff. Share a sanitized excerpt or agree on an existing passive view. Hermes does not open a shell or probe a host. Active inventory checks wait until you leave Observe.
-
 ### Connect privately, then hand over
 
-Before upgrading or rolling back, close dedicated sessions with the current guard and verify the inventory. Do not replace the helper under an active writer or delete the register. Version 0.7.0 reads older registers. Versions before 0.6.3 cannot read entries that it has used.
+Before upgrading or rolling back, close dedicated sessions with the current guard and verify the inventory. Do not replace the helper under an active writer or delete the register. Version 0.7.1 reads older registers. Versions before 0.6.3 cannot read entries that it has used.
 
 Remote driving needs a direct SSH connection to an ordinary Bash account whose prompt ends in `$`. Root prompts are refused.
 
@@ -78,7 +76,7 @@ The GIFs illustrate the chat and terminal side by side using local lab output. T
 
 **In the GIF:** only the operator types. Sorting first brings equal names together for `uniq`. **Try it yourself: identify a mount point.**
 
-1. Choose `#mode-hermes observe`. Ask: “Help me compare my current directory with the mount that contains it.” You keep the keyboard. Hermes never types, sends keys or runs probes.
+1. Choose `#mode-hermes observe`. Ask: “Help me compare my current directory with the mount that contains it.” Open the session, log in and say ready as in the other modes. You keep the keyboard. Hermes reads along but never types; the guard refuses it.
 2. Ask for suggestions in chat. Hermes suggests one command at a time in its own fenced block. Review and run only what you choose. Start with:
 
    ```sh
@@ -91,7 +89,7 @@ The GIFs illustrate the chat and terminal side by side using local lab output. T
    df -h .
    ```
 
-3. Ask Hermes to compare the path with the `Mounted on` column using only visible output or sanitized results you share. If the evidence is missing, Hermes asks rather than checking independently.
+3. Ask Hermes in chat to compare the path with the `Mounted on` column. You need not paste anything: Hermes reads along after every finished command. It speaks up on errors, risks or useful hints and otherwise stays silent. It does not see a line before you press Enter; ask first if you are unsure. Every finished command starts one model request. Before a further private login send `#stop-hermes` and hand over again afterwards.
 4. Optionally ask for documentation in chat, such as a short runbook with the commands and what you learned.
 
 ## Chat controls
@@ -118,6 +116,6 @@ A replaced pod ends its local terminals but leaves the session records. The next
 
 ## Finish and verify logout
 
-Check for running jobs and nested logins. The agreed closer exits nested logins first, then the dedicated task shell. Hermes verifies closure against the tmux server and reports remaining sessions and owners. In Observe, any checks requiring active access stay pending. `Ctrl+B` then `D` only detaches. A lost connection leaves closure unverified.
+Check for running jobs and nested logins. The agreed closer exits nested logins first, then the dedicated task shell. Hermes verifies closure against the tmux server and reports remaining sessions and owners. `Ctrl+B` then `D` only detaches. A lost connection leaves closure unverified.
 
 To keep a session, explicitly say “Keep this session open.” It stays tracked under your responsibility and is rechecked at the next launch. If you want Hermes to log out instead, review the target, impact and recovery options and approve that action separately.

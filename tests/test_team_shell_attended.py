@@ -229,6 +229,13 @@ class AttendedShell(unittest.TestCase):
             with shell(channel, lab.size, self.home, self.env):
                 self.visible(login + '\nlab$')
                 self.call('claim', 'logs', 'driver', 'auto', deny=True)
+                # Observe over SSH: the login stays private, later rows are readable, input is not possible.
+                self.assertTrue(self.call('handoff', 'logs', 'observe')['ssh'])
+                self.assertNotIn('ssh -F', '\n'.join(self.call('read', 'logs')['lines']))
+                self.mux('logs', 'send-keys', '-t', '%0', 'echo WATCHED', 'Enter')
+                self.visible('\nWATCHED\nlab$')
+                self.assertIn('WATCHED', self.call('read', 'logs')['lines'])
+                self.call('claim', 'logs', 'driver', 'auto', deny='mode_mismatch')
                 result = self.call('handoff', 'logs', 'debug')
                 self.assertEqual((result['prompt'], result['ssh']), ('lab$ ', True))
                 self.assertNotIn('note', result)

@@ -2,8 +2,9 @@
 
 ## Unreleased
 
-- [Team Shell 0.7.0](docs/MANUAL_TEAM_SHELL.md): **Manual Enter is removed.** Debug, Teaching and Observe remain. To press Enter yourself, use Observe: Hermes suggests each command in chat and you run it. `#mode-hermes manual` and `#manual-hermes` no longer exist. Older registers stay readable.
-- Team Shell 0.7.0 starts more directly: if you name mode, host and problem in the first message, Hermes sends the join command without asking again.
+- [Team Shell 0.7.1](docs/MANUAL_TEAM_SHELL.md): **Observe uses the shared session like every mode.** You open it, log in and say ready; then you type while Hermes reads along after every finished command, speaks up when it matters, answers questions and writes documentation on request. The guard permits reading only, from the handoff on. Before, Observe was chat advice without a session.
+- **Manual Enter is removed.** Debug, Teaching and Observe remain. To press Enter yourself, use Observe. `#mode-hermes manual` and `#manual-hermes` no longer exist. Older registers stay readable.
+- Team Shell starts more directly: if you name mode, host and problem in the first message, Hermes sends the join command without asking again.
 
 ## v0.9.3 — Hermes 1.1.2 support
 

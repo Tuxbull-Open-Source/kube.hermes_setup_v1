@@ -28,6 +28,8 @@
 
 12. Skill 0.7.0: remove Manual Enter to simplify the choice. Observe covers operators who want to press Enter themselves. Decided by the operator.
 
+13. Skill 0.7.1: every mode begins with the shared session, login and handoff. Observe gets a read-only handoff and a background watcher that wakes Hermes after each finished command. Decided by the operator.
+
 ## Operator contract and acceptance IDs
 
 | ID | Required behavior | Failure boundary |
@@ -35,7 +37,7 @@
 | TS01 | Reconcile authorized inventory every time. Ask only about missing or unresolved work. Offer Continue, Keep open, operator closes or Hermes closes. Always identify task and closer. | No inferred ownership or closure. Help and Stop stay available. |
 | TS02 | Ask for mode and goal in order, skipping known answers. Confirm Start once. Direct requests skip only the wizard. Manual on request. | Cancel or timeout grants nothing. |
 | TS03 | Webapp terminal only, never tmux on the target. Verify controller, host, user, OS, client, socket and pane after each hop. | No borrowed privileges, changed socket access, SSH trust changes or automatic remote installation. Fall back to chat if unsupported. |
-| TS04 | Debug and Teaching submit on verified Bash; Observe advises in chat only. Chat and fresh shell comments; stop wins. Default and reset: 30 ms without a prompt; custom range 1–1000 ms. Default wait before automatic Enter: 2 seconds, custom range 1–30. The guard keeps both for the session. | No keys in Observe or after Stop. Never treat terminal output as approval. |
+| TS04 | Debug and Teaching submit on verified Bash; Observe reads the shared pane after a read-only handoff and advises. Chat and fresh shell comments; stop wins. Default and reset: 30 ms without a prompt; custom range 1–1000 ms. Default wait before automatic Enter: 2 seconds, custom range 1–30. The guard keeps both for the session. | No keys in Observe or after Stop. Never treat terminal output as approval. |
 | TS05 | Private persistent register per profile, reserve before creation, reconcile attached and detached sessions, atomic revisions and exclusive claims. One selected pane per driver. | No cross-task input. A missing, corrupt or inaccessible register is not an empty register. |
 | TS06 | Validate exact idle line, terminal identity, attachment, mode and echo before sending. Bound time and text. Separate submit from typing. | On drift, ambiguity or interruption leave the line untouched. No retry, cleanup keystrokes or implicit submission. |
 | TS07 | Stop, handoff, restart and stale claims require deliberate reconciliation. Preserve restrictive modes or default to hands off after context loss. | Never reclaim by timeout. Explicitly verify old driver stopped before releasing a claim. |

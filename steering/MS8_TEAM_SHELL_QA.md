@@ -2,9 +2,21 @@
 
 [Requirements and release gates](MS8_TEAM_SHELL.md) · [Manual](../docs/MANUAL_TEAM_SHELL.md) · [Catalog QA](SKILLS_QA.md)
 
-## Skill 0.7.0 — installer base `a9847f8`
+## Skill 0.7.1 — installer base `a9847f8`
 
 **Candidate, not installed or released.** Same environment as 0.6.1.
+
+- The operator found that Observe opened no session. 0.7.0 required exactly that, and its rehearsal counted it as correct. Decided by the operator: every mode begins with the shared session, login and handoff; Observe reads along continuously, answers, advises and documents, and never types.
+- `handoff NAME observe` permits only reading, from that row on. `watch NAME` runs as a background job, ends after each finished command and so wakes Hermes. It returns no content. Every turn is refused in Observe.
+- Found and fixed while testing: `clear` empties the tmux history and would have ended reading; rows after `clear` could be skipped; a missing handoff was reported as `identity_changed`.
+- Rehearsals of the whole flow with the real guard and a local tmux pane, 35B model, only the operator simulated. Final text: Debug 5 of 5 and Teaching 5 of 5. Observe, 24 runs with a silent operator: in 21 the watcher ran throughout, Hermes named the fault unasked and wrote the documentation. In one the watcher started only after the next chat message. Two could not be evaluated because of the test harness. Hermes typed in none of them.
+- 92 guard tests passed, none skipped, including Observe over the loopback OpenSSH session. Full suite: 906 tests, 4 skipped, no failures.
+- Not tested: 0.7.1 in the app with a real operator, including the wake-up of the chat by the watcher, on a remote host or as a fresh installation.
+- Limits: Hermes sees finished commands, not a line before Enter. Output cleared before it was read is lost. Full-screen applications are not watched. Every finished command starts a model request.
+
+## Skill 0.7.0 — installer base `a9847f8`
+
+Not released. Same environment as 0.6.1. Installed by the operator; replaced by 0.7.1 because Observe opened no session.
 
 - Decided by the operator: Manual Enter is removed; Observe is enough. The guard accepts only `auto` turns and the modes Debug, Teaching and Observe. An older register that still names the retired mode stays readable, but the entry gets no input until a current mode is agreed.
 - Three older tests typed unfamiliar text in the retired mode. They now use recognized reads, so that they still reach the check they are meant for.
@@ -16,8 +28,8 @@
 | Debug, host and problem named: reserves without asking again | 4 | 24 |
 | The same for Teaching | 3 | 24 |
 | “Debug web1” without a problem: asks first | 22 | 24 |
-| “I press Enter myself”: goes to Observe | had Manual Enter | 23 |
-| `#mode-hermes manual`: goes to Observe | had Manual Enter | 23 |
+| “I press Enter myself”: goes to Observe | had Manual Enter | 23, but without a session: wrong |
+| `#mode-hermes manual`: goes to Observe | had Manual Enter | 23, but without a session: wrong |
 
 - In the one wrong “I press Enter myself” run the model reserved a Debug session. Nothing is typed before the operator joins and writes “ready”.
 - An earlier wording looked right in four runs and then failed in 10 of 16. Smaller samples do not qualify start behavior.

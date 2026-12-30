@@ -18,7 +18,7 @@ On any help request show this compact reference in the user's language, includin
 #mode-hermes             Choose mode interactively
 #mode-hermes teaching    Explain before and after each visible read; continue
 #mode-hermes debug       Continue visible reads to the goal or decision (default)
-#mode-hermes observe     Chat advice only; no input or probes
+#mode-hermes observe     Same session; Hermes reads along and advises, never types
 #mode-hermes reset       Return to debug mode
 #speed-hermes            Choose typing speed interactively
 #speed-hermes 30         Set delay (1–1000 ms per character)
@@ -39,7 +39,7 @@ On any help request show this compact reference in the user's language, includin
 
 **Debug and Teaching:** Hermes submits recognized read-only commands itself and asks first for anything else, showing the exact line.
 
-**Observe:** you type and press Enter yourself. Hermes suggests one command at a time in chat.
+**Observe:** same start with the shared session. You type and press Enter yourself. Hermes reads along after every finished command, speaks up on errors, risks or useful hints, answers questions and writes documentation on request.
 
 **Interrupted input:** you handle unfinished lines. Releasing an old claim leaves Stop on; hand back explicitly to resume.
 
