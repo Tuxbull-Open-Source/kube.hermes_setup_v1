@@ -2,6 +2,28 @@
 
 [Requirements and release gates](MS8_TEAM_SHELL.md) · [Manual](../docs/MANUAL_TEAM_SHELL.md) · [Catalog QA](SKILLS_QA.md)
 
+## Skill 0.7.0 — installer base `a9847f8`
+
+**Candidate, not installed or released.** Same environment as 0.6.1.
+
+- Decided by the operator: Manual Enter is removed; Observe is enough. The guard accepts only `auto` turns and the modes Debug, Teaching and Observe. An older register that still names the retired mode stays readable, but the entry gets no input until a current mode is agreed.
+- Three older tests typed unfamiliar text in the retired mode. They now use recognized reads, so that they still reach the check they are meant for.
+- The start rules moved to the top of SKILL.md. First answers of the 35B model with the final text, simulated, 24 runs per case:
+
+| Launch | 0.6.6 | 0.7.0 |
+| --- | --- | --- |
+| Without a request: opens the two questions | 8 | 24 |
+| Debug, host and problem named: reserves without asking again | 4 | 24 |
+| The same for Teaching | 3 | 24 |
+| “Debug web1” without a problem: asks first | 22 | 24 |
+| “I press Enter myself”: goes to Observe | had Manual Enter | 23 |
+| `#mode-hermes manual`: goes to Observe | had Manual Enter | 23 |
+
+- In the one wrong “I press Enter myself” run the model reserved a Debug session. Nothing is typed before the operator joins and writes “ready”.
+- An earlier wording looked right in four runs and then failed in 10 of 16. Smaller samples do not qualify start behavior.
+- 84 guard tests passed, none skipped. Full suite: 898 tests, 4 skipped, no failures.
+- Not tested: 0.7.0 with a real operator, on a remote host or as a fresh installation.
+
 ## Skill 0.6.6 — installer base `37d0947`
 
 Prepared for v0.9.2 in PR #67. Same environment as 0.6.1. Installed by the operator.

@@ -299,10 +299,10 @@ class Policy(unittest.TestCase):
     # Modes ------------------------------------------------------------
     def test_mode_limits_the_claim(self):
         self.start()
-        for mode, allowed in (('observe', ()), ('manual', ('manual',)),
-                              ('debug', ('auto',)), ('teaching', ('auto',))):
+        for mode, allowed in (('observe', ()), ('debug', ('auto',)), ('teaching', ('auto',))):
             self.call('mode', 'logs', mode)
             self.assertEqual(self.guard()['mode'], mode)
+            self.call('type', 'logs', 'driver', 'manual', data=self.turn('id'), deny='usage')
             for value in ('manual', 'auto'):
                 if value in allowed:
                     self.call('claim', 'logs', 'driver', value)
@@ -311,20 +311,23 @@ class Policy(unittest.TestCase):
                     self.call('resume', 'logs', rev)
                 else:
                     self.call('claim', 'logs', 'driver', value, deny='mode_mismatch')
-        self.call('mode', 'logs', 'pair', deny='bad_request')
+        for mode in ('pair', 'manual'):
+            self.call('mode', 'logs', mode, deny='usage')
+            self.call('handoff', 'logs', mode, deny='usage')
+        self.assertEqual(self.guard()['mode'], 'teaching')
 
     def test_mode_is_required_and_fixed_during_a_claim(self):
         self.call('reserve', 'logs', 'audit', 'operator')
         self.call('cancel', 'logs', str(self.call('status')['revision']))
         self.start(mode=None)
         self.call('claim', 'logs', 'driver', 'auto', deny='mode_mismatch')
-        self.call('mode', 'logs', 'manual')
-        self.call('claim', 'logs', 'driver', 'manual')
+        self.call('mode', 'logs', 'teaching')
+        self.call('claim', 'logs', 'driver', 'auto')
         self.call('mode', 'logs', 'debug', deny='claim_active')
 
     def test_refused_turn_reports_that_nothing_was_typed(self):
         self.start()
-        self.call('mode', 'logs', 'manual')
+        self.call('mode', 'logs', 'observe')
         self.assertIs(self.call('type', 'logs', 'driver', 'auto', data=self.turn('id'),
                                 deny='mode_mismatch').get('typed'), False)
 
@@ -359,13 +362,18 @@ class Policy(unittest.TestCase):
         refuse('touch other', approved=True)
         self.assertFalse((self.home / 'made').exists())
 
-    def test_manual_line_reports_review_class(self):
+    def test_entry_from_retired_manual_mode(self):
+        """An older register stays readable, but such an entry gets no input until a current mode is agreed."""
         self.start()
-        self.call('mode', 'logs', 'manual')
-        self.assertTrue(self.call('type', 'logs', 'driver', 'manual', data=self.turn('id'))['knownRead'])
-        self.keys('C-c')
-        result = self.call('type', 'logs', 'driver', 'manual', data=self.turn('touch x'))
-        self.assertFalse(result['knownRead'] or result['submitted'])
+        path = self.root / 'inventory.json'
+        db = json.loads(path.read_text())
+        db['sessions']['logs']['mode'] = 'manual'
+        path.write_text(json.dumps(db))
+        self.assertEqual(self.guard()['mode'], 'manual')
+        self.call('type', 'logs', 'driver', 'auto', data=self.turn('id'), deny='mode_mismatch')
+        self.assertEqual(self.screen(), 'lab$')
+        self.call('mode', 'logs', 'debug')
+        self.run_line('id')
 
     def test_history_expansion_never_reaches_the_shell(self):
         self.start()
@@ -728,10 +736,9 @@ class Simple(Policy):
         self.call('handoff', 'logs', 'debug', deny='stopped')
         self.call('resume', 'logs', str(self.call('status')['revision']))
         self.call('type', 'logs', 'auto', data={'text': 'id'}, deny='handoff_required')
-        self.call('handoff', 'logs', 'manual')
-        self.call('type', 'logs', 'auto', data={'text': 'id'}, deny='mode_mismatch')
-        self.call('type', 'logs', 'manual', data={'text': 'id'}, deny='identity_first')
-        self.call('type', 'logs', 'manual', data={'text': IDENTITY})
+        self.call('handoff', 'logs', 'teaching')
+        self.call('type', 'logs', 'auto', data={'text': 'id'}, deny='identity_first')
+        self.call('type', 'logs', 'auto', data={'text': IDENTITY})
 
     def test_pace_is_kept_for_the_session(self):
         self.start()

@@ -24,11 +24,11 @@ Run `python3 -I -B SCRIPT ACTION ...`. The installed guard keeps its register, R
 | `init` | Create a new register. First use only, after approval. Never over existing or lost state. |
 | `status` | Read-only list of tasks, closers, modes and states. `untracked` counts extra sockets under ROOT, not all sessions on the host. States: `waiting` for the join command (ten minutes, then `ended`), `joined` and ready for handoff, `attached`, `detached`, `ended`, `unknown`. |
 | `reserve NAME TASK operator\|agent` | Record a session before it is created. TASK is an alias like NAME, e.g. `web503`. Returns the operator's `join` command. First clears every entry without a tmux process, also a `waiting` one, and lists them in `cleared`. Refuses if a terminal is still open but not handed over. A remote login that outlived its terminal is not detected. |
-| `handoff NAME debug\|teaching\|manual` | After explicit handback: pin server, mode, prompt and SSH client in one step. |
-| `type NAME auto\|manual` ⌨ | Type one line. Never sends Enter. Parallel drivers add their alias: `type NAME DRIVER auto`. |
+| `handoff NAME debug\|teaching` | After explicit handback: pin server, mode, prompt and SSH client in one step. |
+| `type NAME auto` ⌨ | Type one line. Never sends Enter. Parallel drivers add their alias: `type NAME DRIVER auto`. |
 | `submit NAME CLAIM` | Press Enter on the unchanged line. |
 | `read NAME [COUNT]` | Wait up to 10 s for the prompt, then return at most COUNT rows (default 60, maximum 200), starting at the last guarded command. |
-| `mode NAME debug\|teaching\|manual\|observe` | Change the agreed mode later. |
+| `mode NAME debug\|teaching\|observe` | Change the agreed mode later. |
 | `speed NAME MS` | Typing speed for the session, 1–1000 ms per character, default 30. |
 | `wait NAME SECONDS` | Time between the last character and Enter, 1–30 whole seconds, default 2. Also applies to menu steps. |
 | `bind`, `prompt`, `attend` | The single steps inside `handoff`. Not needed normally. |
@@ -57,8 +57,7 @@ The pin covers client, process, prompt and pane size and limits all reads to the
 ## One command
 
 1. **Type** with `{"text":"uptime"}`. The guard uses the prompt pinned at handoff. The speed comes from the session; an optional `delay` applies to this line only. Text is one printable ASCII line of at most 256 characters; prompt plus text must fit the pane width. A turn expires after 120 seconds.
-2. **Manual:** the turn ends here. Open the [confirmation menu](controls.md#manual-enter).
-   **Auto:** return to chat. Wait at least the returned `wait` seconds, check for Stop and new instructions.
+2. **Return to chat.** Wait at least the returned `wait` seconds, check for Stop and new instructions.
 3. **Submit** in a separate tool call within 28 seconds after the wait: `submit NAME CLAIM`. The guard compares the visible line with what it typed.
 4. **Read** with `read NAME`. If `atPrompt` is false or it reports `not_ready`, the command is still running: read again, with a deadline. `submitted` proves dispatch, not success.
 

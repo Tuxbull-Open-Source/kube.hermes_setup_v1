@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- [Team Shell 0.7.0](docs/MANUAL_TEAM_SHELL.md): **Manual Enter is removed.** Debug, Teaching and Observe remain. To press Enter yourself, use Observe: Hermes suggests each command in chat and you run it. `#mode-hermes manual` and `#manual-hermes` no longer exist. Older registers stay readable.
+- Team Shell 0.7.0 starts more directly: if you name mode, host and problem in the first message, Hermes sends the join command without asking again.
+
 ## v0.9.3 — Hermes 1.1.2 support
 
 - **Hermes 1.1.2 support.** The Skill Manager offers Install, Update, Reset, Remove and lock changes again on Hermes 1.1.2. Before, it listed the skills read-only with “Curator lock status unavailable”. Persona capture and import recognize 1.1.2 as well. 1.0.8 and 1.1.1 stay supported; mixed or unknown builds are still refused. This does not upgrade the running gateway. (#68)

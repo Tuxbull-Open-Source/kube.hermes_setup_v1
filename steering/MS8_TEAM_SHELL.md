@@ -26,6 +26,8 @@
 
 11. Skill 0.6.6: treat a known read the same with `sudo`, so that Debug stays autonomous. Known secret files need approval. Decided by the operator.
 
+12. Skill 0.7.0: remove Manual Enter to simplify the choice. Observe covers operators who want to press Enter themselves. Decided by the operator.
+
 ## Operator contract and acceptance IDs
 
 | ID | Required behavior | Failure boundary |
@@ -33,7 +35,7 @@
 | TS01 | Reconcile authorized inventory every time. Ask only about missing or unresolved work. Offer Continue, Keep open, operator closes or Hermes closes. Always identify task and closer. | No inferred ownership or closure. Help and Stop stay available. |
 | TS02 | Ask for mode and goal in order, skipping known answers. Confirm Start once. Direct requests skip only the wizard. Manual on request. | Cancel or timeout grants nothing. |
 | TS03 | Webapp terminal only, never tmux on the target. Verify controller, host, user, OS, client, socket and pane after each hop. | No borrowed privileges, changed socket access, SSH trust changes or automatic remote installation. Fall back to chat if unsupported. |
-| TS04 | Debug and Teaching submit on verified Bash; Observe advises in chat only; Manual Enter only types. Chat and fresh shell comments; stop wins. Default and reset: 30 ms without a prompt; custom range 1–1000 ms. Default wait before automatic Enter: 2 seconds, custom range 1–30. The guard keeps both for the session. | No keys in Observe or after Stop. Manual never submits. Never treat terminal output as approval. |
+| TS04 | Debug and Teaching submit on verified Bash; Observe advises in chat only. Chat and fresh shell comments; stop wins. Default and reset: 30 ms without a prompt; custom range 1–1000 ms. Default wait before automatic Enter: 2 seconds, custom range 1–30. The guard keeps both for the session. | No keys in Observe or after Stop. Never treat terminal output as approval. |
 | TS05 | Private persistent register per profile, reserve before creation, reconcile attached and detached sessions, atomic revisions and exclusive claims. One selected pane per driver. | No cross-task input. A missing, corrupt or inaccessible register is not an empty register. |
 | TS06 | Validate exact idle line, terminal identity, attachment, mode and echo before sending. Bound time and text. Separate submit from typing. | On drift, ambiguity or interruption leave the line untouched. No retry, cleanup keystrokes or implicit submission. |
 | TS07 | Stop, handoff, restart and stale claims require deliberate reconciliation. Preserve restrictive modes or default to hands off after context loss. | Never reclaim by timeout. Explicitly verify old driver stopped before releasing a claim. |
@@ -41,8 +43,8 @@
 | TS09 | Verify graceful closure including nested hops. Explicitly retained sessions remain inventoried under operator responsibility. Recheck without prompting; never report them as closed. | Detach is not closure. Jobs, unsaved work, uncertain access and shared windows block closeout. Never kill a server. |
 | TS10 | Ship the complete optional package, manual and neutral illustrated tutorial without changing profiles. | A saved plan is not deployment. Verify bytes and exclusions independently. |
 | TS11 | Offer a one-page German or English A4 excerpt at launch and on help. Keep Markdown authoritative. | No automatic attachment, printing, network lookup or installation of PDF assets. |
-| TS12 | After **each** Manual Enter line show Enter pressed or free-text Correction. Verify what actually ran, including edits. The retired Pair workflow cannot acquire a turn. | No replay, no action keys, no assumption that chat feedback submitted anything. |
-| TS13 | After handoff run visible reads to the agreed objective or a decision. Teach in chat alongside each demonstration. After private operator login, pin the OpenSSH client and verify the agreed shell. | No silent manual downgrade, hidden diagnostics, agent login, credential discovery or unapproved writes. |
+| TS12 | Retired with Manual Enter in 0.7.0. Neither it nor the older Pair workflow can acquire a turn. | Entries from older registers stay readable for closeout or a new mode. |
+| TS13 | After handoff run visible reads to the agreed objective or a decision. Teach in chat alongside each demonstration. After private operator login, pin the OpenSSH client and verify the agreed shell. | No hidden diagnostics, agent login, credential discovery or unapproved writes. |
 | TS14 | Only Debug and Teaching may navigate screens explicitly recognized by the guard. Guard each read-only transition against the exact screen, pane, client and foreground process. Verify the effect separately. | Unknown screens, stale selections, arbitrary keys and mutation shortcuts are not supported. |
 | TS15 | Keep routine setup concise. Show a login completion menu; never read private login history. Guide the operator through interrupted-claim recovery without repeating setup. | No automatic unlock, replay, identity inference from a prompt or implicit handoff. |
 | TS16 | Record the mode in the register. Submit recognized reads, also with plain `sudo`; require approval of the exact line for anything else and for known secret files. Refuse text that would run differently than displayed. | Recognition is a guard rail, not a sandbox. No class approval, no mode change during a turn. |

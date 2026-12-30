@@ -35,11 +35,11 @@ PACKET = '  with {"text":"uptime"} on stdin'
 USAGE = {
     'init': ((0,), ''), 'status': ((0,), ''), 'stop-all': ((0,), ''), 'rehost': ((1,), 'REVISION'),
     'reserve': ((3,), 'NAME TASK operator|agent'), 'bind': ((1,), 'NAME'),
-    'handoff': ((2,), 'NAME debug|teaching|manual'), 'mode': ((2,), 'NAME debug|teaching|manual|observe'),
+    'handoff': ((2,), 'NAME debug|teaching'), 'mode': ((2,), 'NAME debug|teaching|observe'),
     'speed': ((2,), 'NAME 1-1000  (milliseconds per character, default 30)'),
     'wait': ((2,), 'NAME 1-30  (whole seconds before Enter, default 2)'),
     'prompt': ((1,), 'NAME'), 'attend': ((2,), 'NAME REVISION  with {"prompt":"lab$ "} on stdin'),
-    'claim': ((3,), 'NAME DRIVER auto|manual'), 'type': ((1, 2, 3), 'NAME [DRIVER] auto|manual' + PACKET),
+    'claim': ((3,), 'NAME DRIVER auto'), 'type': ((1, 2, 3), 'NAME [DRIVER] auto' + PACKET),
     'submit': ((2,), 'NAME CLAIM'), 'read': ((1, 2), 'NAME [COUNT]'),
     'menu': ((3,), 'NAME DRIVER KEY'), 'press': ((1,), 'NAME  with {"claim":"ID"} on stdin'),
     'stop': ((1,), 'NAME'), 'recover': ((2,), 'NAME REVISION'), 'resume': ((2,), 'NAME REVISION'),
@@ -86,7 +86,8 @@ def usage(action, *args):
     counts, call = USAGE.get(action, ((), None))
     known = {'speed': lambda: pace(args[1], 1000), 'wait': lambda: pace(args[1], 30),
              'reserve': lambda: args[2] in ('operator', 'agent'),
-             'type': lambda: len(args) == 1 or args[-1] in ('auto', 'manual')}
+             'handoff': lambda: args[1] in ('debug', 'teaching'), 'mode': lambda: args[1] in MODES,
+             'type': lambda: len(args) == 1 or args[-1] == 'auto'}
     if len(args) not in counts or not known.get(action, lambda: True)():
         error = Refused('usage')
         error.hint = f'{action} {call}'.strip() if call is not None else 'Actions: ' + ' '.join(USAGE)
@@ -107,10 +108,10 @@ def check_file(fd):
             and st.st_nlink == 1 and stat.S_IMODE(st.st_mode) == 0o600)
 
 
-# Which kind of turn each agreed mode permits. Observe permits none.
 # Milliseconds per character and seconds before Enter, unless the session agreed otherwise.
 DELAY, WAIT = 30, 2
-MODES = {'debug': 'auto', 'teaching': 'auto', 'manual': 'manual', 'observe': None}
+# Which kind of turn each agreed mode permits. Observe permits none.
+MODES = {'debug': 'auto', 'teaching': 'auto', 'observe': None}
 
 
 def validate(db):
@@ -122,7 +123,8 @@ def validate(db):
         require(set(row) - {'pair', 'attended', 'floor', 'mode', 'seen', 'shown', 'moved', 'prompt', 'fresh', 'delay', 'wait',
                             'refused'}
                 == {'task', 'closer', 'identity', 'state', 'claim', 'checked'})
-        require(row.get('mode', 'debug') in MODES and row.get('moved', True) is True
+        # Older registers may still name the retired mode manual. It permits no turn.
+        require(row.get('mode', 'debug') in (*MODES, 'manual') and row.get('moved', True) is True
                 and row.get('fresh', True) is True)
         require(type(row.get('shown', 0)) is int and row.get('shown', 0) >= 0)
         require(all(re.fullmatch('[a-f0-9]{64}', row.get(field, '0' * 64)) for field in ('prompt', 'refused')))
@@ -826,14 +828,14 @@ def type_line(reg, server, packet, typed):
         with reg.locked() as db:
             row = db['sessions'][server.name]
             claim = own_claim(row, packet['claim'], 'typing' if index else 'claimed')
-            auto = claim['mode'] == 'auto'
+            require(claim['mode'] == 'auto', 'claim_invalid')
             pause = row.get('wait', WAIT)
             if not index:
                 check_text(text, 'attended' in row)
                 require('fresh' not in row or text == IDENTITY, 'identity_first')
                 # Approval counts only as the answer to the refusal of this very line, once.
                 refused = row.pop('refused', None)
-                if auto and not known_read(text) and not (packet.get('approved') and refused == digest(text)):
+                if not known_read(text) and not (packet.get('approved') and refused == digest(text)):
                     row['refused'] = digest(text)
                     reg.save(db)
                     raise Refused('needs_approval')
@@ -851,7 +853,7 @@ def type_line(reg, server, packet, typed):
                 continue  # Release lock and recheck Stop and ownership on every sample.
             boundary = observed
             require(len(prompt + text) < server.cursor[2] - 1, 'line_too_long')
-            remaining = (len(text) - index) * speed * 1_000_000 + (pause * SECOND if auto else 0)
+            remaining = (len(text) - index) * speed * 1_000_000 + pause * SECOND
             now = time.monotonic_ns()
             require(now + remaining < claim['expires'], 'claim_expired')
             if index < len(text):
@@ -861,21 +863,15 @@ def type_line(reg, server, packet, typed):
                 wait = max(speed / 1000 - (time.monotonic() - woke), .001)
                 echo_deadline = time.monotonic_ns() + speed * 1_000_000 + SECOND
             else:
-                if auto:
-                    ready = now + pause * SECOND
-                    claim.update(digest=fingerprint(prompt + text, row, server, boundary), ready=ready,
-                                 expires=min(claim['expires'], ready + SUBMIT_WINDOW))
-                    row['state'] = 'pending'
-                else:
-                    row.update(state='idle', claim=None)
+                ready = now + pause * SECOND
+                claim.update(digest=fingerprint(prompt + text, row, server, boundary), ready=ready,
+                             expires=min(claim['expires'], ready + SUBMIT_WINDOW))
+                row['state'] = 'pending'
                 row['checked'] = int(time.time())
                 reg.save(db)
             index += 1
-    result = {'submitted': False, 'pending': auto, 'resultVerified': False, 'knownRead': known_read(text),
-              'feedback': [] if auto else ['enter_pressed', 'correction']}
-    if auto:
-        result.update(claim=packet['claim'], wait=pause, next=f'submit {server.name} {packet["claim"]}')
-    return result
+    return {'submitted': False, 'pending': True, 'resultVerified': False, 'knownRead': known_read(text),
+            'claim': packet['claim'], 'wait': pause, 'next': f'submit {server.name} {packet["claim"]}'}
 
 
 def submit(reg, server, turn_id):

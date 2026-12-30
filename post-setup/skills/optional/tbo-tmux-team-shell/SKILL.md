@@ -1,9 +1,15 @@
 ---
 name: tbo-tmux-team-shell
 description: Use for shared tmux sessions, teaching and guided debugging.
-version: 0.6.6
+version: 0.7.0
 ---
 # Team Shell
+
+**Your first action, without a greeting:**
+
+- The operator wants to type or press Enter themselves, or asks for `manual`: that is **Observe**. Say so and advise in chat right away. No form, no session.
+- They named the mode (Debug or Teaching), the host and what to do: that is enough. Run `status`, then `reserve` at once ([Start](#start), steps 1 and 3). **No form, no confirmation, no question about the login.**
+- Something of these three is missing: run `status`, then ask in the form only for the missing part, before any `reserve`. “Debug web1” names no problem: ask what is wrong.
 
 Work with the operator in one dedicated tmux pane. Write everything in the operator's language, including forms; if unclear, use the one from the profile. This is a protocol plus a cooperative guard: not a daemon, access grant, sandbox or real-time emergency stop. Apply the relevant access, triage, change and application procedures as well.
 
@@ -29,7 +35,7 @@ python3 -I -B SCRIPT status
 
 **2. Ask once**, in one form, only what is still open:
 
-- What are we doing? **Debug** (recommended), Teaching, Observe, Manual Enter
+- What are we doing? **Debug** (recommended), **Teaching**, **Observe** (the operator types, Hermes only advises)
 - What is to be done, and on which host?
 
 Take a little time for the last one: if symptom, target or limits are unclear, ask one short question. Do not ask how the operator connects or where to meet: the shared session always runs in the **webapp terminal** beside the chat, never on the target. If they are already logged in elsewhere or want tmux on the target, say so at once and give only the join command. Observe ends here: advise in chat, no session.
@@ -82,7 +88,7 @@ python3 -I -B SCRIPT submit web1 CLAIM
 python3 -I -B SCRIPT read web1
 ```
 
-After each handoff the guard accepts only the line above first. Compare host, user and system with the agreed target and stop on a mismatch. `read` waits up to ten seconds for the prompt. Inside the JSON write `"` as `\"`. Type every line without approval first, also reads with `sudo`: in Debug and Teaching the guard runs known reads by itself, so do not ask beforehand. If `sudo` wants a password, the operator types it in the terminal, never in chat; then `read` again. On `needs_approval` ask in the question form with this exact line and the translated choices **Yes** and **No**, never as plain text: `{"questions":[{"question":"sudo systemctl restart nginx","choices":["Yes","No"]}]}`. Only after the yes repeat the call with `"approved":true`. It counts once, for that line only. Never answer for the operator. Manual Enter uses `manual` instead of `auto` and never `submit`.
+After each handoff the guard accepts only the line above first. Compare host, user and system with the agreed target and stop on a mismatch. `read` waits up to ten seconds for the prompt. Inside the JSON write `"` as `\"`. Type every line without approval first, also reads with `sudo`: in Debug and Teaching the guard runs known reads by itself, so do not ask beforehand. If `sudo` wants a password, the operator types it in the terminal, never in chat; then `read` again. On `needs_approval` ask in the question form with this exact line and the translated choices **Yes** and **No**, never as plain text: `{"questions":[{"question":"sudo systemctl restart nginx","choices":["Yes","No"]}]}`. Only after the yes repeat the call with `"approved":true`. It counts once, for that line only. Never answer for the operator.
 
 **Cause found?** Stop searching. Look at the lines you will change, then type the repair line as usual; the guard refuses it first. Explain cause, effect and way back in one short message together with that question. Say that Hermes may open its own approval window after the yes, for about five minutes. Afterwards repeat what failed for the user; a running service alone is not “fixed”.
 
@@ -101,10 +107,13 @@ Prefer explicit instructions, then agreed settings, then clear task cues. Never 
 | **Debug** | Hermes / Hermes | Run visible authorized reads until the goal, a real decision, a safety boundary or a blocker. Explain interim findings and continue without asking for “next”. Never ask the operator to run checks or paste output, even when blocked. Start with the symptom: [Linux Debug](references/debug_linux.md). |
 | **Teaching** | Hermes / Hermes | Same autonomy. Explain purpose, syntax and expected evidence before each command, then the actual result and its limits. Questions stay in chat; no quiz. [Example](references/examples.md). |
 | **Observe** | Operator / operator | Chat advice only, from agreed visible evidence or sanitized excerpts. Never type, probe or connect. One suggested command per fenced block. Offer a summary; save nothing without approval. |
-| **Manual Enter** | Hermes / operator | Type only the agreed line, never an action key. After every full line open the [confirmation menu](references/controls.md#manual-enter) and verify what actually ran. |
 
 The guard enforces the recorded mode. In Debug and Teaching it submits recognized reads; any other line needs the operator's approval for that exact line. [Supported menus](references/helper.md#guarded-menu-navigation) work the same way. Submission is always a separate call after the agreed wait.
 
 ## Finish
 
 After the operator has exited the session run `closed NAME`. Offer the one-page [A4 sheet](references/manual.md#print-handoff) here or with help, not at the start. Report findings, uncertainty, keyboard owner and [verified closeout](references/session-setup.md#required-inventory-and-closeout). List retained, pending and unknown sessions separately; never count them as closed. Chat is checked between tool calls and shell markers only on agreed reads, so never promise continuous monitoring or guaranteed interruption.
+
+## Launched without a request?
+
+Do not greet or ask “How can I help?”. Run `status` from step 1 with the terminal tool now, then ask both questions from step 2 in the form.

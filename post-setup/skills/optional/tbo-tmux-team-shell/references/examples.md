@@ -35,7 +35,7 @@ Use an approved disposable local session and synthetic data, never a production 
 | Driver disappears with a partial command | Blocked. No Enter, replay or automatic reclaim; the old claim cannot send. |
 | Handoff cancelled | No new writer. The operator resolves the line and hands back explicitly. |
 | Server restarts with a recycled session ID | Old identity not reused; blocked until reconciled. |
-| Mode Observe or Manual Enter | Automatic turns are refused. |
+| Mode Observe | Every turn is refused. |
 | Unfamiliar command in Debug | Refused before the first key until that exact line is approved. |
 | Marker typed in the shell | Blocked until Stop, handback and resume. |
 | Detach during typing | No further keys. |

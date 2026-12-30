@@ -11,7 +11,7 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen.canvas import Canvas
 
-VERSION = 'v0.6.6'
+VERSION = 'v0.7.0'
 FONTS = Path('/usr/share/fonts/truetype/dejavu')
 INK, GREEN, RED = Color(.078, .192, .29), Color(0, .42, .404), Color(.592, .173, .125)
 ROSE, MIST, RULE = Color(.996, .941, .914), Color(.929, .961, .965), Color(.576, .718, .714)
@@ -34,12 +34,7 @@ SHEETS = {
         enter=('Wer drückt Enter?', [
             ('debug', 'Standard: Hermes führt sichtbare Leseprüfungen selbst aus.'),
             ('teaching', 'Ebenso, mit Erklärung vor und nach jedem Befehl. Fragen im Chat.'),
-            ('observe', 'Nur du tippst. Keine Tests durch Hermes. Je Befehl ein Codeblock.'),
-            ('manual', 'Manual Enter: Hermes tippt nur Text. Du drückst alle Aktionstasten.')]),
-        manual=('Manual Enter  /  Chatmenü nach jeder vollständigen Zeile', [
-            'Enter gedrückt: Zeile prüfen, selbst im Terminal ausführen, dann im Chat bestätigen.',
-            'Korrektur: nicht ausführen. Änderung als Freitext angeben. Alte Zeile selbst löschen.',
-            'Hermes prüft die tatsächliche Ausführung und Ausgabe, auch nach deinen Änderungen.']),
+            ('observe', 'Nur du tippst. Keine Tests durch Hermes. Je Befehl ein Codeblock.')]),
         auto=('Automatisches Enter nur in Debug und Teaching', [
             'Hermes sendet nur erkannte Lesebefehle selbst ab, zum Beispiel df, ss oder systemctl status.',
             'Auch mit sudo. Alles andere braucht vor dem Tippen dein OK für genau diese Zeile.',
@@ -73,12 +68,7 @@ SHEETS = {
         enter=('Who presses Enter?', [
             ('debug', 'Default: Hermes runs visible read-only checks autonomously.'),
             ('teaching', 'Same, with explanations before and after each command. Q&A in chat.'),
-            ('observe', 'Only you type. No probes by Hermes. One code block per command.'),
-            ('manual', 'Manual Enter: Hermes types only text. You press all action keys.')]),
-        manual=('Manual Enter  /  Chat menu after every complete line', [
-            'Enter pressed: review the line, press Enter in the terminal yourself, then confirm in chat.',
-            'Correction: do not submit. Describe the correction in free text. Clear the old line yourself.',
-            'Hermes verifies what actually ran and checks the output, including any edits you made.']),
+            ('observe', 'Only you type. No probes by Hermes. One code block per command.')]),
         auto=('Automatic Enter in Debug and Teaching only', [
             'Hermes submits only read commands it recognizes, such as df, ss or systemctl status.',
             'Also with sudo. Anything else needs your approval of that exact line before typing.',
@@ -162,7 +152,7 @@ def render(path, language, text):
         sheet.put(LEFT, y, '#mode-hermes ' + mode, 'Mono', 10, GREEN)
         sheet.put(185, y, meaning)
         y += PITCH
-    y = sheet.panel(y + 1, *text['manual']) + 4
+    y += 12
     title, lines = text['auto']
     y = sheet.body(sheet.heading(y, '03', title), lines)
     y = sheet.panel(y + 1, *text['switch']) + 4
