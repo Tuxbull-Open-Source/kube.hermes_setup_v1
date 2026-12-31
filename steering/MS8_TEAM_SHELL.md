@@ -28,7 +28,7 @@
 
 12. Skill 0.7.0: remove Manual Enter to simplify the choice. Observe covers operators who want to press Enter themselves. Decided by the operator.
 
-13. Skill 0.7.1: every mode begins with the shared session, login and handoff. Observe gets a read-only handoff and a background watcher that wakes Hermes after each finished command. Decided by the operator.
+13. Skill 0.7.1: every mode begins with the shared session, login and handoff. Observe gets a read-only handoff and a background watcher that wakes Hermes after each finished command. The manual is rewritten and the synthetic GIFs are removed; real videos may follow. Decided by the operator.
 
 ## Operator contract and acceptance IDs
 
@@ -43,7 +43,7 @@
 | TS07 | Stop, handoff, restart and stale claims require deliberate reconciliation. Preserve restrictive modes or default to hands off after context loss. | Never reclaim by timeout. Explicitly verify old driver stopped before releasing a claim. |
 | TS08 | Keep logins private. Bound history and filter locally; announce diagnostics and explain evidence, impact and next check before continuing. | No raw history, command bodies or credentials in inventory. No recording by default. Separate change approval. |
 | TS09 | Verify graceful closure including nested hops. Explicitly retained sessions remain inventoried under operator responsibility. Recheck without prompting; never report them as closed. | Detach is not closure. Jobs, unsaved work, uncertain access and shared windows block closeout. Never kill a server. |
-| TS10 | Ship the complete optional package, manual and neutral illustrated tutorial without changing profiles. | A saved plan is not deployment. Verify bytes and exclusions independently. |
+| TS10 | Ship the complete optional package, manual and neutral examples without changing profiles. | A saved plan is not deployment. Verify bytes and exclusions independently. |
 | TS11 | Offer a one-page German or English A4 excerpt at launch and on help. Keep Markdown authoritative. | No automatic attachment, printing, network lookup or installation of PDF assets. |
 | TS12 | Retired with Manual Enter in 0.7.0. Neither it nor the older Pair workflow can acquire a turn. | Entries from older registers stay readable for closeout or a new mode. |
 | TS13 | After handoff run visible reads to the agreed objective or a decision. Teach in chat alongside each demonstration. After private operator login, pin the OpenSSH client and verify the agreed shell. | No hidden diagnostics, agent login, credential discovery or unapproved writes. |

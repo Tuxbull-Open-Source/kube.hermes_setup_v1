@@ -2,9 +2,16 @@
 
 ## Unreleased
 
-- [Team Shell 0.7.1](docs/MANUAL_TEAM_SHELL.md): **Observe uses the shared session like every mode.** You open it, log in and say ready; then you type while Hermes reads along after every finished command, speaks up when it matters, answers questions and writes documentation on request. The guard permits reading only, from the handoff on. Before, Observe was chat advice without a session.
-- **Manual Enter is removed.** Debug, Teaching and Observe remain. To press Enter yourself, use Observe. `#mode-hermes manual` and `#manual-hermes` no longer exist. Older registers stay readable.
-- Team Shell starts more directly: if you name mode, host and problem in the first message, Hermes sends the join command without asking again.
+## v0.9.4 — Team Shell: Observe reads along
+
+[Team Shell 0.7.1](docs/MANUAL_TEAM_SHELL.md) replaces 0.6.6. (#69)
+
+- **Observe works in the shared session.** You open it, log in and say ready as in every mode. Then you type while Hermes reads along after every finished command, names errors, answers questions and writes documentation on request. The guard refuses any input from Hermes. Before, Observe was chat advice without a session.
+- **Manual Enter is removed.** Debug, Teaching and Observe remain. To press Enter yourself, use Observe. `#mode-hermes manual` and `#manual-hermes` no longer exist.
+- **More direct start.** Name mode, host and task in the first message, and Hermes sends the join command without asking again.
+- **New manual.** Rewritten along the real sequence, with an example for each mode, troubleshooting and limits. The animated illustrations are gone. The printable [German](docs/TEAM_SHELL_DE.pdf) and [English](docs/TEAM_SHELL_EN.pdf) sheets are updated.
+
+**Upgrading:** close all Team Shell sessions first. Older registers stay readable. Older versions cannot read a session used in Observe with 0.7.1. If you have not set the [input lock](post-setup/skills/optional/tbo-tmux-team-shell/references/helper.md#input-lock) yet, do it once.
 
 ## v0.9.3 — Hermes 1.1.2 support
 
