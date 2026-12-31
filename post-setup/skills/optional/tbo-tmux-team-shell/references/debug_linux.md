@@ -18,7 +18,7 @@ In Linux Debug after authorized handoff, identity, distro and scope verification
 - **Nach dem Debugging** — start with Level 2. Remember the choice in this conversation. After reporting the diagnostic conclusion, before normal closeout, run Level 1 once if still authorized and safe. Do not wait for a repair. Reuse fresh evidence and report incidental observations separately. Never delay Stop, takeover or closure. If blocked mark deferred; no reconnection or background job.
 - **Ich melde mich, wenn ich das brauche** — go directly to Level 2. No reminder, automatic check or renewed offer for this task, including resume. Run only on explicit request.
 
-Skipping the timing choice does not authorize an overview. Continue only previously authorized targeted work if control and scope remain clear. Cancellation or uncertainty about control means hands off. Never repeat intake or timing on routine handback. An explicit health-check-only request needs no timing question or invented fault. Setup alone, Observe, Manual Enter and Teaching retain their own rules.
+Skipping the timing choice does not authorize an overview. Continue only previously authorized targeted work if control and scope remain clear. Cancellation or uncertainty about control means hands off. Never repeat intake or timing on routine handback. An explicit health-check-only request needs no timing question or invented fault. Setup alone, Observe and Teaching retain their own rules.
 
 ## Execution
 

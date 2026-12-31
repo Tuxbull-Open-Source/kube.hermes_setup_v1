@@ -9,6 +9,7 @@ from pathlib import Path
 import re
 import secrets
 import shlex
+import socket
 import stat
 import subprocess
 import sys
@@ -35,16 +36,18 @@ PACKET = '  with {"text":"uptime"} on stdin'
 USAGE = {
     'init': ((0,), ''), 'status': ((0,), ''), 'stop-all': ((0,), ''), 'rehost': ((1,), 'REVISION'),
     'reserve': ((3,), 'NAME TASK operator|agent'), 'bind': ((1,), 'NAME'),
-    'handoff': ((2,), 'NAME debug|teaching|manual'), 'mode': ((2,), 'NAME debug|teaching|manual|observe'),
+    'handoff': ((2,), 'NAME debug|teaching|observe'), 'mode': ((2,), 'NAME debug|teaching|observe'),
     'speed': ((2,), 'NAME 1-1000  (milliseconds per character, default 30)'),
     'wait': ((2,), 'NAME 1-30  (whole seconds before Enter, default 2)'),
     'prompt': ((1,), 'NAME'), 'attend': ((2,), 'NAME REVISION  with {"prompt":"lab$ "} on stdin'),
-    'claim': ((3,), 'NAME DRIVER auto|manual'), 'type': ((1, 2, 3), 'NAME [DRIVER] auto|manual' + PACKET),
-    'submit': ((2,), 'NAME CLAIM'), 'read': ((1, 2), 'NAME [COUNT]'),
+    'claim': ((3,), 'NAME DRIVER auto'), 'type': ((1, 2, 3), 'NAME [DRIVER] auto' + PACKET),
+    'submit': ((2,), 'NAME CLAIM'), 'read': ((1, 2), 'NAME [COUNT]'), 'watch': ((1,), 'NAME'),
     'menu': ((3,), 'NAME DRIVER KEY'), 'press': ((1,), 'NAME  with {"claim":"ID"} on stdin'),
     'stop': ((1,), 'NAME'), 'recover': ((2,), 'NAME REVISION'), 'resume': ((2,), 'NAME REVISION'),
     'release': ((2,), 'NAME REVISION'), 'cancel': ((2,), 'NAME REVISION'), 'closed': ((1,), 'NAME'),
 }
+LOST = ('The pane was resized or cleared. In Observe: once the operator has an empty prompt and says ready, '
+        'run handoff NAME observe again. In Debug and Teaching: stop, then ask for a new handback.')
 HINTS = {
     'bad_alias': 'NAME, TASK and DRIVER are short aliases such as web503: a-z, 0-9, - and _, first a letter, no spaces.',
     'bad_packet': 'Send one JSON object on stdin, for example {"text":"uptime"}. Optional: prompt, delay (1-1000), '
@@ -53,13 +56,15 @@ HINTS = {
     'needs_approval': 'Nothing was typed. Use a plain read, or ask the operator now in the question form: '
                       '{"questions":[{"question":"EXACT LINE","choices":["Yes","No"]}]}, '
                       'choices in their language. Only after the yes repeat the call with "approved":true. It counts once.',
-    'handoff_required': 'After explicit handback in chat run: handoff NAME MODE.',
+    'handoff_required': 'The handoff is missing. Once the operator has said ready in chat run: handoff NAME MODE.',
     'identity_first': 'Nothing was typed. The first line after a handoff is exactly {"text":"' + IDENTITY + '"}. '
                       'Submit it, read it and compare host, user and system with the agreed target.',
     'not_ready': 'The pane needs exactly one attached terminal and an idle Bash or SSH prompt.',
     'not_found': 'No register or no tmux server at this socket. Has the operator run the join command?',
     'name_taken': 'Choose another NAME or check status.', 'unknown_session': 'Check status for existing names.',
-    'mode_mismatch': 'The agreed mode forbids this turn. Clarify the mode in chat.',
+    'mode_changed': 'The operator left Observe. Continue in the new mode after a new handoff.',
+    'mode_mismatch': 'The agreed mode forbids this turn. In Observe only read; the operator types.',
+    'pane_resized': LOST, 'context_lost': LOST,
     'marker_present': 'A control marker was typed in the shell. Treat it as Stop.',
     'root_prompt': 'Root prompts are not supported. The operator logs in as an ordinary user.',
     'unsafe_prompt': 'The operator needs an empty Bash prompt ending in $.',
@@ -86,7 +91,8 @@ def usage(action, *args):
     counts, call = USAGE.get(action, ((), None))
     known = {'speed': lambda: pace(args[1], 1000), 'wait': lambda: pace(args[1], 30),
              'reserve': lambda: args[2] in ('operator', 'agent'),
-             'type': lambda: len(args) == 1 or args[-1] in ('auto', 'manual')}
+             'handoff': lambda: args[1] in MODES, 'mode': lambda: args[1] in MODES,
+             'type': lambda: len(args) == 1 or args[-1] == 'auto'}
     if len(args) not in counts or not known.get(action, lambda: True)():
         error = Refused('usage')
         error.hint = f'{action} {call}'.strip() if call is not None else 'Actions: ' + ' '.join(USAGE)
@@ -107,10 +113,10 @@ def check_file(fd):
             and st.st_nlink == 1 and stat.S_IMODE(st.st_mode) == 0o600)
 
 
-# Which kind of turn each agreed mode permits. Observe permits none.
 # Milliseconds per character and seconds before Enter, unless the session agreed otherwise.
 DELAY, WAIT = 30, 2
-MODES = {'debug': 'auto', 'teaching': 'auto', 'manual': 'manual', 'observe': None}
+# Which kind of turn each agreed mode permits. Observe permits none.
+MODES = {'debug': 'auto', 'teaching': 'auto', 'observe': None}
 
 
 def validate(db):
@@ -120,12 +126,15 @@ def validate(db):
     for key, row in db['sessions'].items():
         alias(key)
         require(set(row) - {'pair', 'attended', 'floor', 'mode', 'seen', 'shown', 'moved', 'prompt', 'fresh', 'delay', 'wait',
-                            'refused'}
+                            'refused', 'noted', 'past',
+                            'mark'}
                 == {'task', 'closer', 'identity', 'state', 'claim', 'checked'})
-        require(row.get('mode', 'debug') in MODES and row.get('moved', True) is True
+        # Older registers may still name the retired mode manual. It permits no turn.
+        require(row.get('mode', 'debug') in (*MODES, 'manual') and row.get('moved', True) is True
                 and row.get('fresh', True) is True)
-        require(type(row.get('shown', 0)) is int and row.get('shown', 0) >= 0)
-        require(all(re.fullmatch('[a-f0-9]{64}', row.get(field, '0' * 64)) for field in ('prompt', 'refused')))
+        require(all(type(row.get(field, 0)) is int and row.get(field, 0) >= 0
+                    for field in ('shown', 'noted', 'past')))
+        require(all(re.fullmatch('[a-f0-9]{64}', row.get(field, '0' * 64)) for field in ('prompt', 'refused', 'mark')))
         for field, limit in (('delay', 1000), ('wait', 30)):
             require(type(row.get(field, 1)) is int and 1 <= row.get(field, 1) <= limit)
         seen = row.get('seen', [0, 2, 2])
@@ -651,8 +660,110 @@ SENSITIVE = re.compile(r"""((?:password|passwd|passphrase|secret|token|api[_-]?k
                     r"""("[^"]*"|'[^']*'|[^\s,;"']+)|(\bbearer\s+)(\S+)""", re.I)
 
 
-def read_when_ready(reg, name, count):
+def follow(server, row):
+    """In Observe: keep the shared rows right when the operator clears the pane.
+
+    `clear` empties the history, so absolute row numbers start again at 0. History only
+    grows between clears. Rows from before the handoff can therefore be no lower on
+    the screen than `shown` minus the last known history size.
+    """
+    _, y, width, height, history = server.cursor
+    require(row['seen'][1:] == [width, height], 'pane_resized')
+    before = [row.get(field) for field in ('shown', 'noted', 'past')]
+    if history < row['past']:
+        row['shown'] = row['noted'] = max(0, row['shown'] - row['past'])
+        row.pop('mark', None)
+    elif history + y < row['noted'] or (
+            'mark' in row and digest(server.rows(row['noted'] - 1)[0].rstrip()) != row['mark']):
+        # Same history size, but the last row read is gone: also cleared.
+        row['noted'] = row['shown']
+        row.pop('mark', None)
+    row['past'] = history
+    return before != [row.get(field) for field in ('shown', 'noted', 'past')]
+
+
+def read_news(reg, db, server, row):
+    """Observe: the rows since the last read, oldest first and at most 200 at a time."""
+    if server.menu_ready:
+        return read_output(server, row, 200)
+    server.route(row)
+    follow(server, row)
+    end = server.cursor[4] + server.cursor[1] + 1
+    first = min(row['noted'], end - 1)
+    last = min(first + 200, end)
+    lines = server.rows(first)[:last - first]
+    no_marker(lines)
+    result = share(lines, 200)
+    # The cursor row stays unread: the operator may still be typing there.
+    row['noted'] = min(last, end - 1)
+    if row['noted'] > first:
+        row['mark'] = digest(lines[row['noted'] - 1 - first].rstrip())
+    reg.save(db)
+    result['more'] = last < end
+    if result['more']:
+        result['next'] = f'read {server.name}'
+    elif '@' + watch_name(server) not in Path('/proc/net/unix').read_text():
+        result['next'] = (f'watch {server.name}  (terminal tool with background=true and notify=true). Then tell the '
+                          'operator about any error, risk or wrong turn in these lines.')
+    elif len(lines) == 1:
+        result['note'] = 'Nothing new. The watcher is running and wakes you: end your turn now.'
+    return result
+
+
+def watch_name(server):
+    return 'team-shell-watch-' + digest(str(server.path))
+
+
+def watch(reg, name):
+    """Observe: block until the operator's command has finished. Reads only, reports no content."""
+    server = Server(reg, name)
+    guard = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+    try:  # One watcher per session. The kernel frees this name when the process ends.
+        guard.bind('\0' + watch_name(server))
+    except OSError:
+        return dict(watching=True, note='The watcher is already running and wakes you. End your turn now.')
+    last = since = None
+    first = True
+    while True:
+        try:
+            with reg.locked() as db:
+                row = db['sessions'][name]
+                require(row['state'] != 'stopped', 'stopped')
+                require(row.get('mode') == 'observe', 'mode_mismatch' if first else 'mode_changed')
+                require('noted' in row, 'handoff_required')
+                first = False
+                require(server.inspect() == row['identity'], 'identity_changed')
+                sample = None
+                if server.ready:  # Otherwise an editor, a local job or a detached terminal: wait.
+                    server.route(row)
+                    if follow(server, row):
+                        reg.save(db)
+                    x, y, _, _, history = server.cursor
+                    if row['noted'] < history + y:
+                        *done, prompt = server.rows(row['noted'])[:history + y - row['noted'] + 1]
+                        no_marker(done)
+                        if any(line.strip() and line.strip() != prompt.strip() for line in done):
+                            at_prompt = bool(re.search(r'[$#%>] ?$', prompt[:x])) and not prompt[x:].strip()
+                            sample = (at_prompt, digest('\n'.join([*done, prompt])))
+        except Refused as error:
+            if first:
+                raise
+            return dict(ended=error.code, hint=HINTS.get(error.code, 'Ask the operator what happened to the session.'))
+        except (KeyError, FileNotFoundError, subprocess.CalledProcessError):
+            if first:
+                raise
+            return dict(ended='closed', hint=f'The terminal is gone. Run closed {name} and finish.')
+        now = time.monotonic()
+        since = (since or now) if sample else None
+        if sample and (sample[0] and sample == last or now - since >= 60):
+            return dict(new=True, atPrompt=sample[0], next=f'read {name}')
+        last = sample
+        time.sleep(1)
+
+
+def read_when_ready(reg, name, count=None):
     """Wait up to ten seconds for the prompt. Recheck Stop and identity on every sample."""
+    news, count = count is None, count or '60'
     require(re.fullmatch('[1-9][0-9]{0,2}', count) and int(count) <= 200)
     server = Server(reg, name)
     deadline = time.monotonic() + 10
@@ -662,10 +773,16 @@ def read_when_ready(reg, name, count):
             row = db['sessions'][name]
             require('pair' not in row, 'legacy')
             require(row['state'] != 'stopped', 'stopped')
+            require(row['identity'] is not None, 'handoff_required')
             require(server.inspect() == row['identity'], 'identity_changed')
             try:
+                if row.get('mode') == 'observe' and 'noted' in row:
+                    if news:
+                        return read_news(reg, db, server, row)
+                    follow(server, row)
                 result = read_output(server, row, int(count))
-                if result['atPrompt'] or server.menu_ready or row['state'] == 'pending' or last:
+                # In Observe the operator drives: show what is there now.
+                if row.get('mode') == 'observe' or result['atPrompt'] or server.menu_ready or row['state'] == 'pending' or last:
                     return result
             except Refused as error:
                 require(error.code == 'not_ready' and server.clients == 1 and not last, error.code)
@@ -673,7 +790,7 @@ def read_when_ready(reg, name, count):
 
 
 def read_output(server, row, count):
-    """Share rows from the last guarded command onwards, never anything earlier."""
+    """Share rows from the last guarded command or the Observe handoff onwards, never anything earlier."""
     require(row['state'] != 'stopped', 'stopped')
     require('shown' in row, 'nothing_shared')
     require(row['state'] in ('idle', 'pending'), 'not_idle')
@@ -686,6 +803,13 @@ def read_output(server, row, count):
     else:
         lines = server.rows(row['shown'])[:history + y - row['shown'] + 1]
         at_prompt = row.get('prompt') == digest(lines[-1][:x].ljust(x))
+    if row.get('mode') == 'observe':
+        no_marker(lines)
+    return dict(share(lines, count), atPrompt=at_prompt)
+
+
+def share(lines, count):
+    """Mask obvious secrets in terminal rows."""
     masked, shared, private = 0, [], False
     for line in lines:
         line, found = ''.join(c if c.isprintable() else '?' for c in line.rstrip()), 1
@@ -696,8 +820,7 @@ def read_output(server, row, count):
             line, found = SENSITIVE.subn(lambda m: (m[1] or m[3]) + '[masked]', line)
         masked += found
         shared.append(line)
-    return dict(lines=shared[-count:], truncated=len(shared) > count, atPrompt=at_prompt,
-                masked=masked, untrusted=True)
+    return dict(lines=shared[-count:], truncated=len(shared) > count, masked=masked, untrusted=True)
 
 
 def inventory(reg, db):
@@ -826,14 +949,14 @@ def type_line(reg, server, packet, typed):
         with reg.locked() as db:
             row = db['sessions'][server.name]
             claim = own_claim(row, packet['claim'], 'typing' if index else 'claimed')
-            auto = claim['mode'] == 'auto'
+            require(claim['mode'] == 'auto', 'claim_invalid')
             pause = row.get('wait', WAIT)
             if not index:
                 check_text(text, 'attended' in row)
                 require('fresh' not in row or text == IDENTITY, 'identity_first')
                 # Approval counts only as the answer to the refusal of this very line, once.
                 refused = row.pop('refused', None)
-                if auto and not known_read(text) and not (packet.get('approved') and refused == digest(text)):
+                if not known_read(text) and not (packet.get('approved') and refused == digest(text)):
                     row['refused'] = digest(text)
                     reg.save(db)
                     raise Refused('needs_approval')
@@ -851,7 +974,7 @@ def type_line(reg, server, packet, typed):
                 continue  # Release lock and recheck Stop and ownership on every sample.
             boundary = observed
             require(len(prompt + text) < server.cursor[2] - 1, 'line_too_long')
-            remaining = (len(text) - index) * speed * 1_000_000 + (pause * SECOND if auto else 0)
+            remaining = (len(text) - index) * speed * 1_000_000 + pause * SECOND
             now = time.monotonic_ns()
             require(now + remaining < claim['expires'], 'claim_expired')
             if index < len(text):
@@ -861,21 +984,15 @@ def type_line(reg, server, packet, typed):
                 wait = max(speed / 1000 - (time.monotonic() - woke), .001)
                 echo_deadline = time.monotonic_ns() + speed * 1_000_000 + SECOND
             else:
-                if auto:
-                    ready = now + pause * SECOND
-                    claim.update(digest=fingerprint(prompt + text, row, server, boundary), ready=ready,
-                                 expires=min(claim['expires'], ready + SUBMIT_WINDOW))
-                    row['state'] = 'pending'
-                else:
-                    row.update(state='idle', claim=None)
+                ready = now + pause * SECOND
+                claim.update(digest=fingerprint(prompt + text, row, server, boundary), ready=ready,
+                             expires=min(claim['expires'], ready + SUBMIT_WINDOW))
+                row['state'] = 'pending'
                 row['checked'] = int(time.time())
                 reg.save(db)
             index += 1
-    result = {'submitted': False, 'pending': auto, 'resultVerified': False, 'knownRead': known_read(text),
-              'feedback': [] if auto else ['enter_pressed', 'correction']}
-    if auto:
-        result.update(claim=packet['claim'], wait=pause, next=f'submit {server.name} {packet["claim"]}')
-    return result
+    return {'submitted': False, 'pending': True, 'resultVerified': False, 'knownRead': known_read(text),
+            'claim': packet['claim'], 'wait': pause, 'next': f'submit {server.name} {packet["claim"]}'}
 
 
 def submit(reg, server, turn_id):
@@ -1071,7 +1188,7 @@ def acquire(reg, db, server, driver, value, menu=False):
 
 
 def latch(row):
-    for field in ('attended', 'seen', 'shown', 'prompt', 'fresh', 'refused'):
+    for field in ('attended', 'seen', 'shown', 'noted', 'past', 'mark', 'prompt', 'fresh', 'refused'):
         row.pop(field, None)
     if row['state'] == 'pending':
         del row['claim']['digest'], row['claim']['ready']
@@ -1132,7 +1249,6 @@ def handoff(reg, db, server, mode):
     """After explicit handback: bind, set the mode and pin the current prompt in one step."""
     row = db['sessions'][server.name]
     require('pair' not in row, 'legacy')
-    require(MODES.get(mode), 'mode_mismatch')
     ident = server.inspect()
     if row['state'] == 'reserved':
         row.update(identity=ident, state='idle')
@@ -1143,14 +1259,25 @@ def handoff(reg, db, server, mode):
     client, cursor, prompt = server.client(), server.cursor, server.prompt_row()
     require(server.inspect() == ident and server.client() == client and server.cursor == cursor
             and server.prompt_row() == prompt, 'context_changed')
+    if 'observe' in (mode, row.get('mode')):
+        # The operator was or will be driving. Pin the pane as it is now and share nothing earlier.
+        for field in ('attended', 'seen', 'shown', 'noted', 'past', 'mark', 'fresh'):
+            row.pop(field, None)
     if server.cmd == 'ssh' and 'attended' not in row:
         server.attend(row, prompt)
     server.route(row, prompt)
     if 'seen' not in row:
         server.start_here(row)
-    row.update(mode=mode, prompt=digest(prompt), fresh=True, checked=int(time.time()))
-    result = dict(prompt=prompt, mode=mode, ssh=server.cmd == 'ssh', first=IDENTITY,
-                  next=f'type {server.name} {MODES[mode]}')
+    row.update(mode=mode, prompt=digest(prompt), checked=int(time.time()))
+    result = dict(prompt=prompt, mode=mode, ssh=server.cmd == 'ssh')
+    if mode == 'observe':
+        _, y, width, height, history = cursor
+        here = history + y
+        row.update(shown=here, noted=here, past=history, seen=[here, width, height])
+        result['next'] = f'read {server.name}'
+    else:
+        row['fresh'] = True
+        result.update(first=IDENTITY, next=f'type {server.name} {MODES[mode]}')
     if not result['ssh']:
         result['note'] = ('This is the local shell of the Hermes host. For a remote target type nothing: the operator runs '
                           'ssh USER@HOST in this same window, types clear and writes ready. Then call handoff again.')
@@ -1215,7 +1342,9 @@ def main(root, action='', *args):
     if action in ('type', 'submit', 'press'):
         return turn(reg, action, *args)
     if action == 'read':
-        return read_when_ready(reg, *(args if len(args) == 2 else (*args, '60')))
+        return read_when_ready(reg, *args)
+    if action == 'watch':
+        return watch(reg, *args)
     proof = private_packet() if action == 'attend' else None
     with reg.locked(stopping=action in ('stop', 'stop-all'), foreign=action in ('status', 'rehost', 'reserve')) as db:
         rows = db['sessions']
@@ -1259,6 +1388,8 @@ def main(root, action='', *args):
                 value, = rest
                 require(value in MODES)
                 require(row['claim'] is None, 'claim_active')
+                if row.get('mode') == 'observe' != value:
+                    row.pop('prompt', None)  # The operator was driving: typing needs a new handoff.
                 row['mode'] = value
             elif action in ('speed', 'wait'):
                 require(row['claim'] is None, 'claim_active')

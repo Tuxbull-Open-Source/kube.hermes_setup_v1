@@ -1,6 +1,6 @@
 # Entry, identity and handoff
 
-The Start steps in SKILL.md cover the normal case. Any setup beyond them needs approval for its exact operations, effects and recovery. In Observe use only existing passive evidence and mark deferred checks unknown. Verify the actual runtime, OS, effective user, tmux version and authority. A socket is not a security sandbox: never expose it over the network or change its permissions to gain access.
+The Start steps in SKILL.md cover the normal case. Any setup beyond them needs approval for its exact operations, effects and recovery. All modes, including Observe, use the same session and handoff. Verify the actual runtime, OS, effective user, tmux version and authority. A socket is not a security sandbox: never expose it over the network or change its permissions to gain access.
 
 ## Webapp terminal only
 
@@ -13,8 +13,8 @@ The join does not prove the destination. The operator navigates in every mode.
 **Say before login:** remote driving needs a direct `/usr/bin/ssh` from the dedicated pane into an ordinary Bash account whose prompt ends in `$`. Root prompts, nested hops and wrappers are not supported. Preserve host-key verification and access controls.
 
 1. **Private login.** Settle pending input. The operator connects **inside the joined terminal** or stays local. Until handoff: no screen, screenshots, scrollback, polling, keys or probes. If they are already logged in elsewhere, say at once that waiting does not help: log out there, run the join command, log in again.
-2. **One handoff.** Announce with the join command what “ready” means: display cleared, clean empty Bash prompt, no secrets visible, nobody else typing, keyboard to Hermes for the named mode. “Ready” after that announcement is the handoff; do not ask again. Without the announcement, or after Stop, ask one question first. “Logged in” alone or a conditional answer is not a handoff.
-3. **Pin and compare.** Call `handoff NAME MODE` once. For a remote target `ssh` must be true. First run only `hostname && id -un && uname -s`. The result, not the prompt, establishes identity. Compare host, user and OS with the agreed target. Stop on a mismatch, unexpected privilege or uncertainty and ask only about that.
+2. **One handoff.** Announce with the join command what “ready” means: display cleared, clean empty Bash prompt, no secrets visible, nobody else typing, keyboard to Hermes for the named mode, or read-only access in Observe. “Ready” after that announcement is the handoff; do not ask again. Without the announcement, or after Stop, ask one question first. “Logged in” alone or a conditional answer is not a handoff.
+3. **Pin and compare.** Call `handoff NAME MODE` once. For a remote target `ssh` must be true. First run only `hostname && id -un && uname -s`; in Observe suggest that line to the operator and read the result. The result, not the prompt, establishes identity. Compare host, user and OS with the agreed target. Stop on a mismatch, unexpected privilege or uncertainty and ask only about that.
 4. **Return control.** Verify no claim is pending, `release`, and let the operator log out privately. Resuming needs a new handoff and identity check.
 
 After context loss stay hands off until the inventory is reconciled and the operator hands back with a confirmed mode.
@@ -28,7 +28,7 @@ The register holds aliases, task, closer, mode, identity and state. It never hol
 - An entry without a tmux process is finished: it blocks nothing and the next `reserve` clears it. A terminal that is still open but not handed over or not recorded blocks input until resolved. Check only approved routes; never scan hosts or read unrelated panes.
 - For each unresolved session show task, host, session, state and closer. Offer **Continue**, **Keep open**, **I will close it** or **Hermes will close it**. Reuse decisions already made in this conversation.
 - Continuing keeps the named task and closer; it does not grant keyboard control. Parallel tasks are fine on separate servers, one input target at a time.
-- In Observe, during private login or while stopped, use existing records only and label them stale.
+- During private login or while stopped, use existing records only and label them stale.
 
 **At task end** the assigned closer checks jobs, unsaved work and nested logins, then exits each shell normally. If Hermes logs out, confirm target, impact and recovery gaps first. Never force termination, kill a server, erase history or send a blanket exit. Then:
 

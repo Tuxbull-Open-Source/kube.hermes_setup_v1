@@ -80,20 +80,20 @@ class TeamShell(unittest.TestCase):
     def screen(self, name='logs'):
         return self.mux(name, 'capture-pane', '-p', '-t', '%0')
 
-    def claim(self, mode='manual'):
-        self.call('mode', 'logs', 'manual' if mode == 'manual' else 'debug')
+    def claim(self, mode='auto'):
+        self.call('mode', 'logs', 'debug')
         return self.call('claim', 'logs', 'driver', mode)['claim']
 
     def packet(self, claim, text='printf OK'):
         return dict(claim=claim, prompt='lab$ ', text=text, delay=1)
 
-    def test_literal_manual_stop_and_recovery(self):
+    def test_literal_text_stop_and_recovery(self):
         self.start()
         token = self.claim()
-        self.call('claim', 'logs', 'second', 'manual', deny='not_idle')
+        self.call('claim', 'logs', 'second', 'auto', deny='not_idle')
         self.call('stop', 'logs')
         self.call('type', 'logs', data=self.packet(token), deny='stopped')
-        self.call('claim', 'logs', 'driver', 'manual', deny='stopped')
+        self.call('claim', 'logs', 'driver', 'auto', deny='stopped')
         self.assertEqual(self.screen(), 'lab$')
         status = self.call('status')
         rev = str(status['revision'])
@@ -105,14 +105,14 @@ class TeamShell(unittest.TestCase):
         item = self.call('status')['sessions']['logs']
         self.assertEqual(item['guard'], 'stopped')
         self.assertFalse(item['hasClaim'])
-        self.call('claim', 'logs', 'driver', 'manual', deny='stopped')
+        self.call('claim', 'logs', 'driver', 'auto', deny='stopped')
         self.call('resume', 'logs', rev, deny='stale_revision')
         self.call('resume', 'logs', str(current))
         self.call('type', 'logs', data=self.packet(token), deny='claim_invalid')
         text = "printf '%s' 'a;b'"
         packet = self.packet(self.claim(), text)
         self.call('type', 'logs', data=packet)
-        self.call('submit', 'logs', packet['claim'], deny=True)
+        self.call('submit', 'logs', packet['claim'], deny='too_early')
         self.assertEqual(self.screen(), 'lab$ ' + text)
         self.assertNotIn(text, (self.root / 'inventory.json').read_text())
 
@@ -169,9 +169,9 @@ class TeamShell(unittest.TestCase):
         self.assertEqual(self.screen('review'), 'lab$')
 
     def test_racing_claims(self):
-        self.start(mode='manual')
+        self.start()
         with concurrent.futures.ThreadPoolExecutor(2) as pool:
-            result = list(pool.map(lambda n: self.invoke('claim', 'logs', n, 'manual'), ['a', 'b']))
+            result = list(pool.map(lambda n: self.invoke('claim', 'logs', n, 'auto'), ['a', 'b']))
         self.assertEqual(sorted(p.returncode for p in result), [0, 2])
 
     def test_auto_delay_and_one_use(self):
@@ -198,7 +198,7 @@ class TeamShell(unittest.TestCase):
 
     def test_final_expiry(self):
         self.start()
-        data = self.packet(self.claim(), 'x')
+        data = self.packet(self.claim(), 'id')
         module = runpy.run_path(str(SCRIPT))
         registry = module['Registry'](self.root, False)
         self.addCleanup(os.close, registry.fd)
@@ -211,8 +211,9 @@ class TeamShell(unittest.TestCase):
                 clock.return_value = deadline
                 return point
             server.line = delayed
-            with self.assertRaises(module['Refused']):
+            with self.assertRaises(module['Refused']) as refused:
                 module['drive'](registry, server, data)
+        self.assertEqual(refused.exception.code, 'claim_expired')
         self.assertEqual(self.screen(), 'lab$')
 
     def test_expiry_during_submit_check(self):
@@ -297,22 +298,22 @@ class TeamShell(unittest.TestCase):
 
     def test_inventory_drift_during_typing(self):
         self.start()
-        data = dict(self.packet(self.claim(), 'abc'), delay=500)
+        data = dict(self.packet(self.claim(), 'uptime'), delay=500)
         with concurrent.futures.ThreadPoolExecutor(1) as pool:
             job = pool.submit(self.invoke, 'type', 'logs', data=data)
             for _ in range(40):
-                if self.screen() == 'lab$ a':
+                if self.screen() == 'lab$ u':
                     break
                 time.sleep(.025)
             self.drift()
             self.assertEqual(job.result().returncode, 2)
-        self.assertEqual(self.screen(), 'lab$ a')
+        self.assertEqual(self.screen(), 'lab$ u')
 
     def test_mismatch_and_controls(self):
         self.start()
         self.call('claim', 'logs', 'a', 'observe', deny='mode_mismatch')
         for text, code in [('x\n', 'bad_text'), ('x\r', 'bad_text'), ('x\t', 'bad_text'),
-                           ('x' * 200, 'line_too_long')]:
+                           ('echo ' + 'x' * 200, 'line_too_long')]:
             self.call('type', 'logs', data=self.packet(self.claim(), text), deny=code)
             self.assertEqual(self.screen(), 'lab$')
 
@@ -402,23 +403,6 @@ class TeamShell(unittest.TestCase):
         self.call('take', 'logs', deny=True)
         self.assertEqual(self.screen(), 'lab$')
         self.assertFalse(self.call('status')['sessions']['logs']['hasClaim'])
-
-    def test_manual_feedback_after_every_line(self):
-        self.start()
-        for text in ('echo FIRST', 'echo SECOND'):
-            packet = dict(self.packet(self.claim(), text), delay=30)
-            result = self.call('type', 'logs', data=packet)
-            self.assertEqual(result['feedback'], ['enter_pressed', 'correction'])
-            self.assertFalse(result['submitted'] or result['pending'])
-            self.assertTrue(self.screen().endswith('lab$ ' + text))
-            self.call('submit', 'logs', packet['claim'], deny=True)
-            # Simulate the operator editing and running the prepared line.
-            self.mux('logs', 'send-keys', '-t', '%0', '_EDITED', 'Enter')
-            for _ in range(40):
-                if self.screen().endswith('lab$'):
-                    break
-                time.sleep(.025)
-            self.assertEqual(self.screen().splitlines()[-2:], [text.split()[1] + '_EDITED', 'lab$'])
 
     def test_auto_rejects_nested_bash_with_same_prompt(self):
         self.start()

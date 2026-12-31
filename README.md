@@ -6,10 +6,10 @@ A lightweight Kubernetes installer for the official Hermes Agent 1.x image and i
 
 ## Quick start
 
-For a **new installation**, check the [prerequisites](#prerequisites) first. Run the scripts as your normal user. The guides on `main` can describe changes not yet published. If the tag below is unavailable, use the [latest published release](https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1/releases/latest). This example pins [installer v0.9.3](https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1/releases/tag/v0.9.3), not the Hermes application image.
+For a **new installation**, check the [prerequisites](#prerequisites) first. Run the scripts as your normal user. The guides on `main` can describe changes not yet published. If the tag below is unavailable, use the [latest published release](https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1/releases/latest). This example pins [installer v0.9.4](https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1/releases/tag/v0.9.4), not the Hermes application image.
 
 ```sh
-git clone --branch v0.9.3 --depth 1 https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1.git
+git clone --branch v0.9.4 --depth 1 https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1.git
 cd kube.hermes_setup_v1
 ./configure.sh
 ./maintenance.sh skill manage --initial  # Optional: edit the first-install selection offline
@@ -100,7 +100,7 @@ These skills are opt-in. Use the Skill Manager for the default profile or follow
 
 - [`tbo-ansible-galaxy-publishing`](post-setup/skills/optional/tbo-ansible-galaxy-publishing/SKILL.md) — Verify publisher authority, Galaxy namespace mappings and the role version users actually download.
 - [`tbo-installer-testing`](post-setup/skills/optional/tbo-installer-testing/SKILL.md) — Test fresh installs, upgrades and recovery. Check what users receive and what must stay unchanged.
-- [`tbo-tmux-team-shell`](post-setup/skills/optional/tbo-tmux-team-shell/SKILL.md) — Log in privately, then share a terminal. Let Hermes investigate or teach over interactive SSH, get advice while you work, or review each command before you run it. [Four modes and printable guides](docs/MANUAL_TEAM_SHELL.md).
+- [`tbo-tmux-team-shell`](post-setup/skills/optional/tbo-tmux-team-shell/SKILL.md) — Log in privately, then share a terminal. Let Hermes investigate or teach over interactive SSH, or keep the keyboard while Hermes reads along and advises. [Three modes and printable guides](docs/MANUAL_TEAM_SHELL.md).
 - [`tbo-git-publication-safety`](post-setup/skills/optional/tbo-git-publication-safety/SKILL.md) — Verify what leaves Git, confirm pushes, PRs and merges, and check release assets.
 - [`tbo-security-report-verification`](post-setup/skills/optional/tbo-security-report-verification/SKILL.md) — Check security report totals, spot missing data sources and distinguish reported actions from verified outcomes.
 - [`tbo-documentation-workflow`](post-setup/skills/optional/tbo-documentation-workflow/SKILL.md) — Write and review technical guides so readers can check prerequisites, follow the steps and verify the result.

@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+## v0.9.4 — Team Shell: Observe reads along
+
+[Team Shell 0.7.1](docs/MANUAL_TEAM_SHELL.md) replaces 0.6.6. (#69)
+
+- **Observe works in the shared session.** You open it, log in and say ready as in every mode. Then you type while Hermes reads along after every finished command, names errors, answers questions and writes documentation on request. The guard refuses any input from Hermes. Before, Observe was chat advice without a session.
+- **Manual Enter is removed.** Debug, Teaching and Observe remain. To press Enter yourself, use Observe. `#mode-hermes manual` and `#manual-hermes` no longer exist.
+- **More direct start.** Name mode, host and task in the first message, and Hermes sends the join command without asking again.
+- **New manual.** Rewritten along the real sequence, with an example for each mode, troubleshooting and limits. The animated illustrations are gone. The printable [German](docs/TEAM_SHELL_DE.pdf) and [English](docs/TEAM_SHELL_EN.pdf) sheets are updated.
+
+**Upgrading:** close all Team Shell sessions first. Older registers stay readable. Older versions cannot read a session used in Observe with 0.7.1. If you have not set the [input lock](post-setup/skills/optional/tbo-tmux-team-shell/references/helper.md#input-lock) yet, do it once.
+
 ## v0.9.3 — Hermes 1.1.2 support
 
 - **Hermes 1.1.2 support.** The Skill Manager offers Install, Update, Reset, Remove and lock changes again on Hermes 1.1.2. Before, it listed the skills read-only with “Curator lock status unavailable”. Persona capture and import recognize 1.1.2 as well. 1.0.8 and 1.1.1 stay supported; mixed or unknown builds are still refused. This does not upgrade the running gateway. (#68)

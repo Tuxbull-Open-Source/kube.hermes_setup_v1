@@ -2,6 +2,44 @@
 
 [Requirements and release gates](MS8_TEAM_SHELL.md) · [Manual](../docs/MANUAL_TEAM_SHELL.md) · [Catalog QA](SKILLS_QA.md)
 
+## Skill 0.7.1 — installer base `a9847f8`
+
+Prepared for v0.9.4. Same environment as 0.6.1. Installed by the operator.
+
+- Operator sessions in the app on a real host over SSH, with a larger hosted model:
+  - Observe: a root prompt was refused, the login as an ordinary user accepted. The watcher woke Hermes after nine finished commands. Hermes named a faulty service configuration unasked, followed the operator's repair and stayed silent once without a finding. It called no typing action. A change of the pane at the end paused reading as designed.
+  - Teaching: twelve lines, each new step explained before it ran. Seven reads with `sudo` ran without a question; three lines with tools the guard does not know were asked with Yes and No. One line was refused as too long and replaced by shorter ones.
+  - Debug: reported as working by the operator; no session record was reviewed.
+- The operator found that Observe opened no session. 0.7.0 required exactly that, and its rehearsal counted it as correct. Decided by the operator: every mode begins with the shared session, login and handoff; Observe reads along continuously, answers, advises and documents, and never types.
+- `handoff NAME observe` permits only reading, from that row on. `watch NAME` runs as a background job, ends after each finished command and so wakes Hermes. It returns no content. Every turn is refused in Observe.
+- Found and fixed while testing: `clear` empties the tmux history and would have ended reading; rows after `clear` could be skipped; a missing handoff was reported as `identity_changed`.
+- Rehearsals of the whole flow with the real guard and a local tmux pane, 35B model, only the operator simulated. Final text: Debug 5 of 5 and Teaching 5 of 5. Observe, 24 runs with a silent operator: in 21 the watcher ran throughout, Hermes named the fault unasked and wrote the documentation. In one the watcher started only after the next chat message. Two could not be evaluated because of the test harness. Hermes typed in none of them.
+- 92 guard tests passed, none skipped, including Observe over the loopback OpenSSH session. Full suite: 906 tests, 4 skipped, no failures.
+- Not tested: the 35B model in Observe with a real operator, documentation on request in the app, the `sudo` password prompt, a real pod restart and a fresh installation.
+- Limits: Hermes sees finished commands, not a line before Enter. Output cleared before it was read is lost. Full-screen applications are not watched. Every finished command starts a model request.
+
+## Skill 0.7.0 — installer base `a9847f8`
+
+Not released. Same environment as 0.6.1. Installed by the operator; replaced by 0.7.1 because Observe opened no session.
+
+- Decided by the operator: Manual Enter is removed; Observe is enough. The guard accepts only `auto` turns and the modes Debug, Teaching and Observe. An older register that still names the retired mode stays readable, but the entry gets no input until a current mode is agreed.
+- Three older tests typed unfamiliar text in the retired mode. They now use recognized reads, so that they still reach the check they are meant for.
+- The start rules moved to the top of SKILL.md. First answers of the 35B model with the final text, simulated, 24 runs per case:
+
+| Launch | 0.6.6 | 0.7.0 |
+| --- | --- | --- |
+| Without a request: opens the two questions | 8 | 24 |
+| Debug, host and problem named: reserves without asking again | 4 | 24 |
+| The same for Teaching | 3 | 24 |
+| “Debug web1” without a problem: asks first | 22 | 24 |
+| “I press Enter myself”: goes to Observe | had Manual Enter | 23, but without a session: wrong |
+| `#mode-hermes manual`: goes to Observe | had Manual Enter | 23, but without a session: wrong |
+
+- In the one wrong “I press Enter myself” run the model reserved a Debug session. Nothing is typed before the operator joins and writes “ready”.
+- An earlier wording looked right in four runs and then failed in 10 of 16. Smaller samples do not qualify start behavior.
+- 84 guard tests passed, none skipped. Full suite: 898 tests, 4 skipped, no failures.
+- Not tested: 0.7.0 with a real operator, on a remote host or as a fresh installation.
+
 ## Skill 0.6.6 — installer base `37d0947`
 
 Prepared for v0.9.2 in PR #67. Same environment as 0.6.1. Installed by the operator.
@@ -91,7 +129,7 @@ Published in PR #64. Linux, tmux 3.5a, Python 3.13 and Paramiko 5.1.0, disposabl
 
 ## Skill 0.5.0 — installer base `48ed723`
 
-The four mode illustrations use synthetic terminal exercises. The English and German A4 sheets cover session controls only. [Installer regression results for the earlier documentation update](INSTALLER_REGRESSION_390928F.md) are tracked separately.
+The mode illustrations of that time, removed in v0.9.4, used synthetic terminal exercises. The English and German A4 sheets cover session controls only. [Installer regression results for the earlier documentation update](INSTALLER_REGRESSION_390928F.md) are tracked separately.
 
 ### Guard and interactive SSH qualification
 
